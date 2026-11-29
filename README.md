@@ -59,6 +59,32 @@ Run `npm run check:deploy` on the server to check the server's side. If login st
 without the setting above.
 In local development use `localhost` for both (not `127.0.0.1` for one of them).
 
+## Tests
+Browser tests run the real app in a real browser (Chromium) against a stand-in API (`e2e/mock-api`), so no database or server is needed:
+
+```bash
+npx playwright install chromium   # once
+npm run test:e2e                  # everything (about 15 minutes with the dev server; faster after the first run)
+npx playwright test --project=phone               # phone layouts only (320, 360 and 390 px wide)
+npx playwright test --project=desktop auth habits  # chosen files
+npm run test:e2e:ui               # watch them run
+```
+Set `PLAYWRIGHT_CHROMIUM_PATH` to use a browser you already have. A failed test leaves a screenshot and a trace in `test-results/`.
+
+What they cover: signing in/out/up and the blocked-cookie message; ticking habits (with rollback when the server refuses); adding, editing and deleting habits with every
+schedule type; fixing past days and a habit's month calendar; every email-link page; settings and account actions; an accessibility scan (WCAG A/AA) of every page in light
+and dark; and **layout** checks (`mobile-layout`, `desktop-layout`): nothing runs off the screen at 320-1920 px, names are never cut off, columns line up, and tap targets are big
+enough. Those layout checks exist because of real bugs found on real screens.
+
+The stand-in API mirrors the real server's schedule rules, so a change to those rules (`loop-server/src/lib/schedule.ts`) should be mirrored in `e2e/mock-api/server.mjs`.
+The tests don't replace tests of the real server and database: those live in `loop-server`.
+
+## Layout
+- **Page frame:** the sidebar is flush with the left edge and full height (from 768px; below that a bottom tab bar); the page itself is centred and capped at 1200px (`components/layout/app-shell.tsx`).
+- **Phones:** the week strip gets the full width (its arrows sit in a row above), a habit's streak goes under its name, and stat cards are a 2x2 grid.
+- **Habits page:** one full-width card per time of day, laid out as a table (`habit-columns.ts`). Columns appear as there is room: streak from 640px, "how often" from 1024px, "last 7 days" from 1280px.
+- **Settings:** two cards across from 1024px.
+
 ## Where things live
 - `lib/auth-context.tsx`: who is signed in. `components/auth/`: login/register form and the gates that protect pages.
 - Route groups: `app/(auth)` for login/register, `app/(app)` for everything that needs an account.

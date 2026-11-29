@@ -1,0 +1,232 @@
+// A stand-in for the Loop API, used by the browser tests (npm run test:e2e).
+// It is stateful (sign-in sessions, habits, check-ins, schedules, past days) and mirrors the real server's rules
+// (loop-server/src/lib/schedule.ts) closely enough to exercise the whole UI without a database.
+// Test controls live under /__test/*.
+import http from "node:http";
+import { randomBytes } from "node:crypto";
+
+const PORT = Number(process.env.MOCK_API_PORT ?? 4000);
+/** "Today" is fixed so tests are repeatable. 2026-11-22 is a Sunday, so a weekdays-only habit is on a rest day. */
+export const TODAY = process.env.E2E_TODAY ?? "2026-11-22";
+const WEEK_STARTS_ON = 1;
+const GOOD_TOKEN = "good-token-0123456789abcdef"; // any email link with this token works; anything else is "expired"
+
+// ---------- dates and schedule rules (mirror loop-server/src/lib) ----------
+const parts = (d) => d.split("-").map(Number);
+const addDays = (d, n) => { const [y, m, dd] = parts(d); return new Date(Date.UTC(y, m - 1, dd + n)).toISOString().slice(0, 10); };
+const weekday = (d) => { const [y, m, dd] = parts(d); return new Date(Date.UTC(y, m - 1, dd)).getUTCDay(); };
+const startOfWeek = (d) => addDays(d, -((weekday(d) - WEEK_STARTS_ON + 7) % 7));
+const countIn = (set, from, to) => { let n = 0; for (let d = from; d <= to; d = addDays(d, 1)) if (set.has(d)) n++; return n; };
+const daysLeft = (d) => 7 - ((weekday(d) - WEEK_STARTS_ON + 7) % 7);
+const LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+function dueOn(s, d, set) {
+  if (s.type === "daily") return true;
+  if (s.type === "days") return s.days.includes(weekday(d));
+  const need = s.times - countIn(set, startOfWeek(d), addDays(d, -1));
+  return need > 0 && need >= daysLeft(d);
+}
+function streak(s, set, asOf) {
+  if (s.type === "daily") { let d = set.has(asOf) ? asOf : addDays(asOf, -1), n = 0; while (set.has(d)) { n++; d = addDays(d, -1); } return n; }
+  if (s.type === "days") {
+    const on = (x) => s.days.includes(weekday(x));
+    const before = (x) => { let y = addDays(x, -1); while (!on(y)) y = addDays(y, -1); return y; };
+    let d = on(asOf) && set.has(asOf) ? asOf : before(asOf), n = 0;
+    while (set.has(d)) { n++; d = before(d); }
+    return n;
+  }
+  const ws = startOfWeek(asOf);
+  let n = countIn(set, ws, asOf) >= s.times ? 1 : 0;
+  for (let w = addDays(ws, -7); countIn(set, w, addDays(w, 6)) >= s.times; w = addDays(w, -7)) n++;
+  return n;
+}
+function rate7(s, set, asOf) {
+  let counted = 0, done = 0;
+  for (let i = 6; i >= 0; i--) { const d = addDays(asOf, -i), isDone = set.has(d); if (isDone || dueOn(s, d, set)) { counted++; if (isDone) done++; } }
+  return counted ? Math.round((done / counted) * 100) : null;
+}
+
+// ---------- state ----------
+const run = (end, n) => Array.from({ length: n }, (_, i) => addDays(end, -i));
+function fresh() {
+  const habit = (id, name, group, time, schedule, dates) => ({ id, name, group, time, schedule, created: "2026-01-01", dates: new Set(dates) });
+  const demoHabits = [
+      habit("h1", "Wake up at 6:30", "Morning", "06:30", { type: "daily" }, run(TODAY, 22)),
+      habit("h2", "Drink 2 glasses of water", "Morning", "07:00", { type: "daily" }, run(TODAY, 15)),
+      habit("h3", "20-minute workout", "Morning", "07:30", { type: "weekly", times: 3 }, [addDays(TODAY, -5), TODAY]),
+      habit("h4", "Meditate for 10 minutes", "Morning", "08:00", { type: "daily" }, run(TODAY, 7)),
+      habit("h5", "Read 20 pages", "Afternoon", "13:00", { type: "daily" }, run(TODAY, 33)),
+      habit("h6", "Two-hour deep work block", "Afternoon", "15:00", { type: "days", days: [1, 2, 3, 4, 5] }, [-6, -5, -4, -3, -2].map((n) => addDays(TODAY, n))),
+      habit("h7", "Write a journal entry", "Evening", "21:00", { type: "daily" }, run(addDays(TODAY, -1), 12)),
+      habit("h8", "No screens after 10 PM", "Evening", "22:00", { type: "daily" }, run(addDays(TODAY, -1), 3)),
+    ];
+  const state = {
+    users: new Map([["demo@loop.local", { id: "u1", email: "demo@loop.local", password: "password123", name: null, emailVerified: true, pendingEmail: null, timezone: "Asia/Kolkata", locale: "en", weekStartsOn: WEEK_STARTS_ON, reminderEnabled: true, reminderTime: "20:00" }]]),
+    sessions: new Map(),
+    nextId: 100,
+    blockCookie: false, // simulate a browser that refuses the sign-in cookie
+    failNext: [], // [{ method, match, status }]: make the next matching request fail
+  };
+  state.users.get("demo@loop.local").habits = demoHabits; // each user owns their habits; a new account starts with none
+  return state;
+}
+let S = fresh();
+
+// ---------- helpers ----------
+const dto = (h, asOf = TODAY) => ({
+  id: h.id, name: h.name, group: h.group, time: h.time, done: h.dates.has(asOf),
+  streak: streak(h.schedule, h.dates, asOf), streakUnit: h.schedule.type === "weekly" ? "week" : "day",
+  schedule: h.schedule, due: dueOn(h.schedule, asOf, h.dates),
+  ...(h.schedule.type === "weekly" ? { weekDone: countIn(h.dates, startOfWeek(asOf), asOf), weekTarget: h.schedule.times } : {}),
+  rate7: rate7(h.schedule, h.dates, asOf),
+  history: Array.from({ length: 7 }, (_, i) => h.dates.has(addDays(asOf, i - 7))),
+});
+function dayStats(u, date) {
+  let total = 0, done = 0;
+  for (const h of u.habits) {
+    if (h.created > date) continue;
+    const isDone = h.dates.has(date);
+    if (isDone || dueOn(h.schedule, date, h.dates)) { total++; if (isDone) done++; }
+  }
+  return { total, done, percent: total ? Math.round((done / total) * 100) : 0 };
+}
+const avg = (days) => { const real = days.filter((d) => d.total > 0); return real.length ? Math.round(real.reduce((s, d) => s + d.percent, 0) / real.length) : null; };
+const userDto = (u) => ({ id: u.id, email: u.email, emailVerified: u.emailVerified, pendingEmail: u.pendingEmail, name: u.name, timezone: u.timezone, locale: u.locale, weekStartsOn: u.weekStartsOn, reminderEnabled: u.reminderEnabled, reminderTime: u.reminderTime });
+
+function readBody(req) { return new Promise((resolve) => { let b = ""; req.on("data", (c) => (b += c)); req.on("end", () => { try { resolve(b ? JSON.parse(b) : {}); } catch { resolve({}); } }); }); }
+const cookieOf = (req) => /(?:^|;\s*)loop_session=([^;]+)/.exec(req.headers.cookie ?? "")?.[1];
+const sessionUser = (req) => { const email = S.sessions.get(cookieOf(req) ?? ""); return email ? S.users.get(email) : undefined; };
+
+class HttpError extends Error { constructor(status, code, message) { super(message); this.status = status; this.code = code; } }
+const bad = (message) => new HttpError(400, "VALIDATION_ERROR", message);
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+function newSession(res, email) {
+  const token = randomBytes(16).toString("hex");
+  S.sessions.set(token, email);
+  if (!S.blockCookie) res.setHeader("Set-Cookie", `loop_session=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000`);
+  return token;
+}
+
+// ---------- routes ----------
+async function route(req, res, url, user) {
+  const { pathname: path, searchParams: q } = url;
+  const m = req.method;
+  const body = ["POST", "PATCH", "PUT", "DELETE"].includes(m) ? await readBody(req) : {};
+  const habitById = (id) => { const h = (user?.habits ?? []).find((x) => x.id === id); if (!h) throw new HttpError(404, "NOT_FOUND", "Habit not found"); return h; };
+  const need = () => { if (!user) throw new HttpError(401, "UNAUTHENTICATED", "Please sign in"); return user; };
+  let r;
+
+  // --- test controls ---
+  if (path === "/__test/reset") { S = fresh(); return [200, { ok: true }]; }
+  if (path === "/__test/config") { if ("blockCookie" in body) S.blockCookie = !!body.blockCookie; if (body.failNext) S.failNext = body.failNext; return [200, { ok: true }]; }
+  if (path === "/__test/session") { const token = randomBytes(16).toString("hex"); S.sessions.set(token, "demo@loop.local"); return [200, { token }]; }
+
+  // --- auth ---
+  if (m === "POST" && path === "/api/v1/auth/register") {
+    if (!EMAIL_RE.test(body.email ?? "")) throw bad("Enter a valid email");
+    if ((body.password ?? "").length < 8) throw bad("Use at least 8 characters");
+    const email = body.email.trim().toLowerCase();
+    if (S.users.has(email)) throw new HttpError(409, "EMAIL_TAKEN", "An account with that email already exists");
+    const u = { habits: [], id: `u${S.users.size + 1}`, email, password: body.password, name: body.name || null, emailVerified: false, pendingEmail: null, timezone: body.timezone ?? "Asia/Kolkata", locale: "en", weekStartsOn: WEEK_STARTS_ON, reminderEnabled: true, reminderTime: "20:00" };
+    S.users.set(email, u); newSession(res, email);
+    return [201, userDto(u)];
+  }
+  if (m === "POST" && path === "/api/v1/auth/login") {
+    const u = S.users.get((body.email ?? "").trim().toLowerCase());
+    if (!u || u.password !== body.password) throw new HttpError(401, "INVALID_CREDENTIALS", "Incorrect email or password");
+    newSession(res, u.email);
+    return [200, userDto(u)];
+  }
+  if (m === "POST" && path === "/api/v1/auth/logout") { S.sessions.delete(cookieOf(req) ?? ""); res.setHeader("Set-Cookie", "loop_session=; Path=/; Max-Age=0"); return [204];
+  }
+  if (m === "POST" && path === "/api/v1/auth/forgot-password") return [204];
+  for (const p of ["reset-password", "verify-email", "confirm-email-change", "unsubscribe-reminders"]) {
+    if (m === "POST" && path === `/api/v1/auth/${p}`) {
+      if (body.token !== GOOD_TOKEN) throw new HttpError(400, "INVALID_TOKEN", p === "unsubscribe-reminders" ? "This unsubscribe link is invalid." : "This link is invalid or has expired.");
+      if (p === "reset-password" && (body.password ?? "").length < 8) throw bad("Use at least 8 characters");
+      return [204];
+    }
+  }
+
+  // --- me ---
+  if (path === "/api/v1/me") {
+    const u = need();
+    if (m === "GET") return [200, userDto(u)];
+    if (m === "PATCH") { for (const k of ["name", "timezone", "reminderEnabled", "reminderTime", "locale", "weekStartsOn"]) if (k in body) u[k] = body[k]; return [200, userDto(u)]; }
+    if (m === "DELETE") { if (body.password !== u.password) throw new HttpError(403, "WRONG_PASSWORD", "Password is incorrect"); S.users.delete(u.email); res.setHeader("Set-Cookie", "loop_session=; Path=/; Max-Age=0"); return [204]; }
+  }
+  if (m === "POST" && path === "/api/v1/me/password") { const u = need(); if (body.currentPassword !== u.password) throw new HttpError(403, "WRONG_PASSWORD", "Password is incorrect"); u.password = body.newPassword; return [204]; }
+  if (m === "POST" && path === "/api/v1/me/email") { const u = need(); if (body.password !== u.password) throw new HttpError(403, "WRONG_PASSWORD", "Password is incorrect"); u.pendingEmail = body.newEmail; return [204]; }
+  if (m === "DELETE" && path === "/api/v1/me/email") { need().pendingEmail = null; return [204]; }
+  if (m === "POST" && path === "/api/v1/me/resend-verification") { need(); return [204]; }
+
+  // --- habits ---
+  if (path === "/api/v1/habits") {
+    need();
+    if (m === "GET") {
+      const date = q.get("date") ?? TODAY;
+      if (date > TODAY) throw bad("Can't look at a future day");
+      return [200, { today: TODAY, date, habits: user.habits.filter((h) => h.created <= date).sort((a, b) => a.time.localeCompare(b.time)).map((h) => dto(h, date)) }];
+    }
+    if (m === "POST") {
+      if (!(body.name ?? "").trim()) throw bad("Name is required");
+      const h = { id: `h${S.nextId++}`, name: body.name.trim(), group: body.group, time: body.time, schedule: body.schedule ?? { type: "daily" }, created: TODAY, dates: new Set() };
+      user.habits.push(h);
+      return [201, dto(h)];
+    }
+  }
+  if ((r = /^\/api\/v1\/habits\/([^/]+)$/.exec(path))) {
+    need(); const h = habitById(r[1]);
+    if (m === "GET") return [200, dto(h)];
+    if (m === "PATCH") { for (const k of ["name", "group", "time", "schedule"]) if (k in body) h[k] = body[k]; return [200, dto(h)]; }
+    if (m === "DELETE") { user.habits = user.habits.filter((x) => x !== h); return [204]; }
+  }
+  if ((r = /^\/api\/v1\/habits\/([^/]+)\/completions$/.exec(path)) && m === "GET") {
+    need(); const h = habitById(r[1]); const month = q.get("month") ?? TODAY.slice(0, 7);
+    return [200, { habitId: h.id, month, dates: [...h.dates].filter((d) => d.startsWith(month)).sort(), startDate: h.created, today: TODAY }];
+  }
+  if ((r = /^\/api\/v1\/habits\/([^/]+)\/completions\/([^/]+)$/.exec(path)) && (m === "PUT" || m === "DELETE")) {
+    need(); const h = habitById(r[1]); const date = r[2] === "today" ? TODAY : r[2];
+    if (m === "PUT") {
+      if (date > TODAY) throw bad("Can't record a check-in for a future date");
+      if (date < h.created) throw bad("This habit didn't exist yet on that day");
+      h.dates.add(date);
+    } else h.dates.delete(date);
+    return [200, dto(h, date)];
+  }
+
+  // --- analytics ---
+  if (path === "/api/v1/analytics/week") {
+    need(); const start = startOfWeek(q.get("date") ?? TODAY);
+    return [200, { days: Array.from({ length: 7 }, (_, i) => { const d = addDays(start, i); const st = dayStats(user, d); return { date: Number(d.slice(8)), isoDate: d, label: LABELS[weekday(d)], percent: d > TODAY ? null : st.percent, total: d > TODAY ? 0 : st.total, isToday: d === TODAY }; }) }];
+  }
+  if (path === "/api/v1/analytics/overview") {
+    need(); const start = startOfWeek(TODAY);
+    const thisWeek = [], lastWeek = [];
+    for (let d = start; d <= TODAY; d = addDays(d, 1)) { thisWeek.push(dayStats(user, d)); lastWeek.push(dayStats(user, addDays(d, -7))); }
+    const rate = avg(thisWeek), prev = avg(lastWeek);
+    const best = user.habits.map((h) => ({ h, s: streak(h.schedule, h.dates, TODAY) })).sort((a, b) => b.s - a.s)[0];
+    return [200, { completionRate: rate, lastWeekRate: prev, delta: rate !== null && prev !== null ? rate - prev : null, checkIns: thisWeek.reduce((s, d) => s + d.done, 0), perfectDays: thisWeek.filter((d) => d.total > 0 && d.percent === 100).length, bestStreak: best ? { habitId: best.h.id, name: best.h.name, streak: best.s, unit: best.h.schedule.type === "weekly" ? "week" : "day" } : null }];
+  }
+  if (path === "/api/v1/analytics/heatmap") {
+    need(); const n = Number(q.get("days") ?? 84);
+    return [200, { days: Array.from({ length: n }, (_, i) => { const d = addDays(TODAY, i - n + 1); const p = dayStats(user, d).percent; return { date: d, level: !p ? 0 : Math.min(4, Math.ceil(p / 25)) }; }) }];
+  }
+  throw new HttpError(404, "NOT_FOUND", `No route for ${m} ${path}`);
+}
+
+http.createServer(async (req, res) => {
+  const url = new URL(req.url, "http://x");
+  res.setHeader("content-type", "application/json");
+  res.setHeader("cache-control", "no-store");
+  try {
+    const fi = S.failNext.findIndex((f) => f.method === req.method && url.pathname.includes(f.match));
+    if (fi >= 0 && !url.pathname.startsWith("/__test")) { S.failNext.splice(fi, 1); throw new HttpError(500, "INTERNAL", "Injected failure"); }
+    const [status, payload] = await route(req, res, url, sessionUser(req));
+    res.statusCode = status; res.end(payload === undefined ? "" : JSON.stringify(payload));
+  } catch (e) {
+    res.statusCode = e.status ?? 500;
+    res.end(JSON.stringify({ error: { code: e.code ?? "INTERNAL", message: e.message } }));
+  }
+}).listen(PORT, () => console.log(`mock API on ${PORT}, today = ${TODAY}`));

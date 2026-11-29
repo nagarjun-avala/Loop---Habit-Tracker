@@ -1,0 +1,36 @@
+import { defineConfig, devices } from "@playwright/test";
+
+/**
+ * Browser tests for the web app. They run the real app against a stand-in API (e2e/mock-api), so no database is needed.
+ *   npx playwright install chromium   (once)
+ *   npm run test:e2e
+ *
+ * "desktop" runs the feature tests; "phone" runs the layout tests at phone sizes.
+ */
+const chromium = process.env.PLAYWRIGHT_CHROMIUM_PATH; // optional: use a browser you already have
+
+export default defineConfig({
+  testDir: "./e2e",
+  timeout: 60_000,
+  expect: { timeout: 10_000 },
+  fullyParallel: false,
+  workers: 1, // the stand-in API holds one shared state, reset before every test
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : [["list"]],
+  globalSetup: "./e2e/support/global-setup.ts",
+  use: {
+    baseURL: "http://localhost:3000",
+    trace: "retain-on-failure",
+    screenshot: "only-on-failure",
+    launchOptions: chromium ? { executablePath: chromium } : {},
+  },
+  projects: [
+    { name: "desktop", testIgnore: /mobile-layout/, use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } } },
+    { name: "phone", testMatch: /mobile-layout/, use: { ...devices["Pixel 7"], viewport: { width: 360, height: 740 } } },
+  ],
+  webServer: [
+    { command: "node e2e/mock-api/server.mjs", url: "http://localhost:4000/__test/config", reuseExistingServer: !process.env.CI, timeout: 30_000 },
+    // API_ORIGIN makes the app forward /api/v1 to the stand-in, exactly as it does to your real API in production
+    { command: "npm run dev", url: "http://localhost:3000/login", env: { API_ORIGIN: "http://localhost:4000" }, reuseExistingServer: !process.env.CI, timeout: 180_000 },
+  ],
+});

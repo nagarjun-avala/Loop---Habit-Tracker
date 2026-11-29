@@ -1,0 +1,144 @@
+import type { Page } from "@playwright/test";
+import { expect, openToday, ring, test } from "./support/test";
+
+/** A box measured only once it has stopped moving (dialogs scale in when they open). */
+async function settled(target: ReturnType<Page["locator"]>) {
+  let last = JSON.stringify(await target.boundingBox());
+  for (let i = 0; i < 20; i++) {
+    await target.page().waitForTimeout(80);
+    const now = JSON.stringify(await target.boundingBox());
+    if (now === last) break;
+    last = now;
+  }
+  return JSON.parse(last) as { x: number; y: number; width: number; height: number };
+}
+
+// Layout checks at phone sizes. These exist because of real bugs: the Habits page ran off the right edge, week percentages
+// collided, habit names wrapped onto three lines, and option labels broke in two. Run with: npx playwright test --project=phone
+
+const PAGES: { name: string; path: string; ready: (p: Page) => ReturnType<Page["locator"]> }[] = [
+  { name: "Today", path: "/", ready: (p) => ring(p) },
+  { name: "Habits", path: "/habits", ready: (p) => p.getByText("8 habits") },
+  { name: "Analytics", path: "/analytics", ready: (p) => p.getByRole("heading", { name: "By habit" }) },
+  { name: "Settings", path: "/settings", ready: (p) => p.getByRole("heading", { name: "Daily reminder" }) },
+];
+
+const sidewaysOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+for (const width of [320, 360, 390]) {
+  test.describe(`${width}px wide`, () => {
+    test.use({ viewport: { width, height: 740 } });
+
+    for (const scheme of ["light", "dark"] as const) {
+      for (const p of PAGES) {
+        test(`${p.name} fits the screen (${scheme})`, async ({ signedIn: page }) => {
+          await page.emulateMedia({ colorScheme: scheme });
+          await page.goto(p.path);
+          await expect(p.ready(page)).toBeVisible();
+          expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
+        });
+      }
+    }
+
+    test("Today: the seven days fit side by side and their text fits inside them", async ({ signedIn: page }) => {
+      await openToday(page);
+      const days = page.locator('ol[aria-label="Week"] button');
+      await expect(days).toHaveCount(7);
+      const boxes = await days.evaluateAll((els) =>
+        els.map((e) => {
+          const r = e.getBoundingClientRect();
+          const percent = e.lastElementChild as HTMLElement;
+          return { left: r.left, right: r.right, percentFits: percent.scrollWidth <= percent.clientWidth };
+        })
+      );
+      boxes.forEach((b, i) => {
+        expect(b.left, `day ${i + 1} starts on screen`).toBeGreaterThanOrEqual(0);
+        expect(b.right, `day ${i + 1} ends on screen`).toBeLessThanOrEqual(width + 0.5);
+        expect(b.percentFits, `day ${i + 1}'s percentage fits in its box`).toBe(true);
+        if (i < 6) expect(b.right, `day ${i + 1} doesn't touch day ${i + 2}`).toBeLessThanOrEqual(boxes[i + 1]!.left + 0.5);
+      });
+    });
+
+    test("Today, editing a past day: the header buttons stay on screen", async ({ signedIn: page }) => {
+      await openToday(page);
+      await page.getByRole("button", { name: /^Fri 20/ }).click();
+      await expect(page.getByText("Editing a past day")).toBeVisible();
+      expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
+      for (const name of ["Back to today", "Add habit", "Toggle theme"]) {
+        const b = (await page.getByRole("button", { name }).first().boundingBox())!;
+        expect(b.x, `"${name}" starts on screen`).toBeGreaterThanOrEqual(0);
+        expect(b.x + b.width, `"${name}" ends on screen`).toBeLessThanOrEqual(width + 0.5);
+      }
+    });
+
+    test("Today and Habits: habit names take at most two lines", async ({ signedIn: page }) => {
+      for (const path of ["/", "/habits"]) {
+        await page.goto(path);
+        await expect(page.locator("li p.text-base").first()).toBeVisible();
+        const lines = await page.locator("li p.text-base").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight))));
+        expect(lines.length).toBeGreaterThan(0);
+        expect(Math.max(...lines), `${path}: longest name, in lines`).toBeLessThanOrEqual(2);
+      }
+    });
+
+    test("Today: a streak never breaks across lines", async ({ signedIn: page }) => {
+      await openToday(page);
+      // an inline element is drawn as one box per piece of text; a break across lines would put the pieces at different heights
+      const lineCounts = await page.locator("li span.sm\\:hidden").evaluateAll((els) => els.map((e) => new Set([...e.getClientRects()].map((r) => Math.round(r.top))).size));
+      expect(lineCounts.length).toBeGreaterThan(0);
+      expect(Math.max(...lineCounts)).toBe(1);
+    });
+
+    test("Habits: every row's buttons are on screen", async ({ signedIn: page }) => {
+      await page.goto("/habits");
+      await expect(page.getByText("8 habits")).toBeVisible();
+      const rights = await page.locator('button[aria-label^="Delete "], button[aria-label^="Edit "], button[aria-label^="History for "]').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().right));
+      expect(rights).toHaveLength(24);
+      expect(Math.max(...rights)).toBeLessThanOrEqual(width);
+    });
+
+    test("Add habit dialog: choices stay on one line and inside the dialog", async ({ signedIn: page }) => {
+      await openToday(page);
+      await page.getByRole("button", { name: "Add habit" }).click();
+      const dialog = page.getByRole("dialog");
+      const frame = await settled(dialog);
+      const inside = (b: { x: number; width: number }) => b.x >= frame.x - 0.5 && b.x + b.width <= frame.x + frame.width + 0.5;
+
+      for (const name of ["Morning", "Afternoon", "Evening", "Every day", "Some days", "Per week"]) {
+        const b = (await dialog.getByRole("radio", { name }).boundingBox())!;
+        expect(b.height, `"${name}" is on one line`).toBeLessThan(48);
+        expect(inside(b), `"${name}" is inside the dialog`).toBe(true);
+      }
+      await dialog.getByRole("radio", { name: "Some days" }).click();
+      const chips = await dialog.getByRole("group", { name: "Days of the week" }).getByRole("button").evaluateAll((els) => els.map((e) => ({ x: e.getBoundingClientRect().x, width: e.getBoundingClientRect().width })));
+      expect(chips).toHaveLength(7);
+      chips.forEach((c, i) => {
+        expect(inside(c), `day chip ${i + 1} is inside the dialog`).toBe(true);
+        if (i < 6) expect(c.x + c.width, `day chips ${i + 1} and ${i + 2} don't overlap`).toBeLessThanOrEqual(chips[i + 1]!.x + 0.5);
+      });
+      await dialog.getByRole("radio", { name: "Per week" }).click();
+      for (const name of ["Fewer times a week", "More times a week"]) expect(inside((await dialog.getByRole("button", { name }).boundingBox())!)).toBe(true);
+      expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
+    });
+
+    test("Analytics: the four stat cards sit two by two", async ({ signedIn: page }) => {
+      await page.goto("/analytics");
+      await expect(page.getByText("Completion rate")).toBeVisible();
+      const top = async (label: string) => (await page.getByText(label, { exact: true }).first().boundingBox())!.y;
+      expect(Math.abs((await top("Completion rate")) - (await top("Check-ins")))).toBeLessThan(2);
+      expect(Math.abs((await top("Perfect days")) - (await top("Best streak")))).toBeLessThan(2);
+      expect(await top("Perfect days")).toBeGreaterThan(await top("Completion rate") + 40);
+    });
+
+    test("tap targets are big enough for a thumb", async ({ signedIn: page }) => {
+      await openToday(page);
+      const boxes = await page.getByRole("checkbox").evaluateAll((els) => els.map((e) => ({ w: e.getBoundingClientRect().width, h: e.getBoundingClientRect().height })));
+      boxes.forEach((b) => {
+        expect(b.w).toBeGreaterThanOrEqual(44);
+        expect(b.h).toBeGreaterThanOrEqual(44);
+      });
+      const nav = await page.getByRole("navigation", { name: "Main" }).last().getByRole("link").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+      expect(Math.min(...nav)).toBeGreaterThanOrEqual(44);
+    });
+  });
+}

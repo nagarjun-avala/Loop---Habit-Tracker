@@ -10,19 +10,20 @@ const LEVEL_CLASS = [
 
 const DAY_LABELS = ["Mon", "", "Wed", "", "Fri", "", ""];
 
-/** `levels` is 0-4 per day, oldest first, grouped in columns of 7. */
+/** `levels` is 0-4 per day, oldest first, grouped in columns of 7. The squares grow to fill the card (up to a sensible size). */
 export function Heatmap({ levels }: { levels: number[] }) {
   return (
-    <div>
-      <div className="flex gap-2 overflow-x-auto pb-1">
+    <div className="mx-auto w-full max-w-lg">
+      <div className="flex gap-2">
+        {/* same row gap as the squares, and stretched to the same height, so each label lines up with its row */}
         <div className="grid grid-rows-7 gap-1 text-[11px] text-muted-foreground" aria-hidden>
           {DAY_LABELS.map((l, i) => (
-            <span key={i} className="flex h-4 items-center sm:h-5">{l}</span>
+            <span key={i} className="flex items-center">{l}</span>
           ))}
         </div>
-        <div className="grid grid-flow-col grid-rows-7 gap-1" role="img" aria-label="Habit completion over the last 12 weeks">
+        <div className="grid flex-1 auto-cols-fr grid-flow-col grid-rows-7 gap-1" role="img" aria-label="Habit completion over the last 12 weeks">
           {levels.map((lvl, i) => (
-            <span key={i} title={`${lvl * 25}% completed`} className={cn("h-4 w-4 rounded-[4px] sm:h-5 sm:w-5", LEVEL_CLASS[lvl])} />
+            <span key={i} title={`${lvl * 25}% completed`} className={cn("aspect-square w-full rounded-[4px]", LEVEL_CLASS[lvl])} />
           ))}
         </div>
       </div>

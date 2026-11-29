@@ -24,7 +24,7 @@ export function SettingsView() {
     <>
       <PageHeader eyebrow="Saved to your account" title="Settings" actions={<ThemeToggle />} />
 
-      <div className="flex max-w-2xl flex-col gap-6">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
         <SectionCard title="Profile" description={`Used in your daily greeting. Time zone: ${settings.timezone}.`}>
           <Field label="Your name" htmlFor="name">
             <Input id="name" maxLength={30} placeholder="e.g. Asha" value={settings.name} onChange={(e) => update({ name: e.target.value })} />

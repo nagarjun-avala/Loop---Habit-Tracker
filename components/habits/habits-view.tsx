@@ -9,6 +9,8 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { useHabits } from "@/lib/habits-context";
 import { groupOrder } from "@/lib/constants";
 import { AddHabitDialog } from "./add-habit-dialog";
+import { cn } from "@/lib/utils";
+import { HABIT_COLUMNS } from "./habit-columns";
 import { HabitManageRow } from "./habit-manage-row";
 
 export function HabitsView() {
@@ -36,12 +38,19 @@ export function HabitsView() {
           action={<AddHabitDialog trigger={addButton} />}
         />
       ) : (
-        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-3">
+        <div className="flex flex-col gap-6">
           {groupOrder.map((g) => {
             const items = habits.filter((h) => h.group === g);
             return (
-              <Card key={g} className="px-5 py-4 md:px-6 xl:col-span-1">
-                <h2 className="pb-1 pt-1 text-[15px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">{g}</h2>
+              <Card key={g} className="px-4 py-4 min-[360px]:px-5 md:px-6">
+                <div className={cn("pb-1 pt-1", HABIT_COLUMNS)}>
+                  <h2 className="text-[15px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">{g}</h2>
+                  {/* column headings: only as wide as the columns they sit over */}
+                  <span aria-hidden className="hidden text-xs font-semibold uppercase tracking-wide text-muted-foreground lg:block">How often</span>
+                  <span aria-hidden className="hidden text-xs font-semibold uppercase tracking-wide text-muted-foreground xl:block">Last 7 days</span>
+                  <span aria-hidden className="hidden text-right text-xs font-semibold uppercase tracking-wide text-muted-foreground sm:block">Streak</span>
+                  <span aria-hidden className="hidden sm:block" />
+                </div>
                 {items.length === 0 ? (
                   <p className="py-4 text-sm text-muted-foreground">Nothing scheduled.</p>
                 ) : (

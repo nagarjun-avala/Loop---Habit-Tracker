@@ -17,23 +17,25 @@ function detail(h: Habit) {
 }
 
 export function HabitRow({ habit, onToggle }: HabitRowProps) {
+  // A rest day is shown in the quieter text colour. (Fading the whole row with opacity made the text fail contrast.)
+  const rest = isRestDay(habit);
   return (
-    <li className={cn("flex items-center gap-3 border-b border-muted py-2.5 last:border-0 md:gap-4", isRestDay(habit) && "opacity-60")}>
+    <li className="flex items-center gap-3 border-b border-muted py-2.5 last:border-0 md:gap-4">
       <HabitCheck
         checked={habit.done}
         label={`Mark ${habit.name} ${habit.done ? "incomplete" : "done"}`}
         onToggle={() => onToggle(habit.id)}
       />
       <div className="min-w-0 flex-1">
-        <p className={cn("text-base font-medium", habit.done && "text-muted-foreground line-through")}>{habit.name}</p>
+        <p className={cn("text-base font-medium", (habit.done || rest) && "text-muted-foreground", habit.done && "line-through")}>{habit.name}</p>
         <p className="text-sm text-muted-foreground">
           {[habit.time, detail(habit)].filter(Boolean).join(" · ")}
           {/* phones: the streak goes here, on the second line, instead of taking width from the name */}
-          <span className="whitespace-nowrap font-semibold text-success sm:hidden"> · {streakLabel(habit)}</span>
+          <span className={cn("whitespace-nowrap font-semibold sm:hidden", rest ? "text-muted-foreground" : "text-success")}> · {streakLabel(habit)}</span>
         </p>
       </div>
       <StreakDots history={habit.history} className="hidden sm:flex" />
-      <p className="hidden w-[100px] shrink-0 text-right text-sm font-semibold text-success sm:block">{streakLabel(habit)}</p>
+      <p className={cn("hidden w-[100px] shrink-0 text-right text-sm font-semibold sm:block", rest ? "text-muted-foreground" : "text-success")}>{streakLabel(habit)}</p>
     </li>
   );
 }

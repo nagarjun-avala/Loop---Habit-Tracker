@@ -50,7 +50,7 @@ function AnalyticsContent({ habits }: { habits: Habit[] }) {
         />
       </div>
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <SectionCard title="This week" description="Share of habits completed each day">
           <div className="min-h-[230px]">
             <WeeklyBars days={week.data?.days ?? []} />
