@@ -19,6 +19,14 @@ export interface HabitDto {
   /** Missing from an API older than count goals. */
   goal?: Goal | null;
   amount?: number;
+  skipped?: boolean;
+}
+
+/** A break from every habit, "from" to "to" inclusive. */
+export interface PauseDto {
+  id: string;
+  from: string;
+  to: string;
 }
 
 export interface MeDto {
