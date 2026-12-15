@@ -41,7 +41,7 @@ export function WeekStrip({ days, selected, onSelect, onPrev, onNext, nextDisabl
         </Button>
       </div>
 
-      <ol className="grid grid-cols-7 gap-1.5 md:gap-2.5" aria-label="Week">
+      <ol className="grid grid-cols-7 gap-1 min-[360px]:gap-1.5 md:gap-2.5" aria-label="Week">
         {days.map((d) => {
           const future = d.percent === null;
           const rest = !future && d.total === 0; // nothing was expected that day
@@ -63,7 +63,7 @@ export function WeekStrip({ days, selected, onSelect, onPrev, onNext, nextDisabl
               >
                 <div className="text-xs opacity-80 md:text-[13px]">{d.label}</div>
                 <div className="my-0.5 font-display text-lg font-semibold md:text-xl">{d.date}</div>
-                <div className={cn("text-[11px] md:text-xs", future || rest ? "text-muted-foreground" : isSelected ? "font-semibold" : "font-semibold text-success")}>
+                <div className={cn("whitespace-nowrap text-[11px] tracking-tight md:text-xs md:tracking-normal", future || rest ? "text-muted-foreground" : isSelected ? "font-semibold" : "font-semibold text-success")}>
                   {future || rest ? "–" : `${d.percent}%`}
                 </div>
               </button>
