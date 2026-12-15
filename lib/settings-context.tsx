@@ -21,6 +21,10 @@ interface SettingsContextValue {
   status: LoadStatus;
   reload: () => Promise<void>;
   update: (patch: Editable) => void;
+  /** This device's IANA time zone ("" until known). May differ from the account's when travelling or on a second device. */
+  deviceTimezone: string;
+  /** Move the account to this device's time zone. */
+  adoptDeviceTimezone: () => Promise<void>;
 }
 
 const DEFAULTS: Settings = { name: "", timezone: "Asia/Kolkata", reminderEnabled: true, reminderTime: "20:00" };
@@ -42,10 +46,9 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   const reload = React.useCallback(async () => {
     setStatus("loading");
     try {
-      let me = await api.get<MeDto>("/me");
-      // "Today" is decided by the user's time zone, so keep the server in step with this device.
-      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      if (tz && tz !== me.timezone) me = await api.patch<MeDto>("/me", { timezone: tz }).catch(() => me);
+      // The account's time zone decides what "today" is. It is NOT copied from this device on every load, or a phone and laptop
+      // in different zones (or a VPN) would keep flipping it; the app asks first instead (TimezoneBanner).
+      const me = await api.get<MeDto>("/me");
       setSettings(fromMe(me));
       setStatus("ready");
     } catch {
@@ -69,7 +72,19 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     }, 400);
   }, []);
 
-  const value = React.useMemo(() => ({ settings, status, reload, update }), [settings, status, reload, update]);
+  const [deviceTimezone, setDeviceTimezone] = React.useState("");
+  React.useEffect(() => setDeviceTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone ?? ""), []);
+
+  const adoptDeviceTimezone = React.useCallback(async () => {
+    if (!deviceTimezone) return;
+    const me = await api.patch<MeDto>("/me", { timezone: deviceTimezone });
+    setSettings((s) => ({ ...s, timezone: me.timezone }));
+  }, [deviceTimezone]);
+
+  const value = React.useMemo(
+    () => ({ settings, status, reload, update, deviceTimezone, adoptDeviceTimezone }),
+    [settings, status, reload, update, deviceTimezone, adoptDeviceTimezone]
+  );
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
 }
 

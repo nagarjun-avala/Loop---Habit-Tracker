@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { MobileNav } from "./mobile-nav";
 import { NoticeBanner } from "./notice-banner";
 import { Sidebar } from "./sidebar";
+import { TimezoneBanner } from "./timezone-banner";
 import { VerifyEmailBanner } from "./verify-email-banner";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -43,6 +44,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           ) : (
             <>
               <VerifyEmailBanner />
+              <TimezoneBanner />
               {children}
             </>
           )}
