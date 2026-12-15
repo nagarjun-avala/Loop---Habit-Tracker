@@ -15,6 +15,7 @@ import { api } from "@/lib/api";
 import { ChangeEmailDialog } from "./change-email-dialog";
 import { ChangePasswordDialog } from "./change-password-dialog";
 import { DeleteAccountDialog } from "./delete-account-dialog";
+import { WeekStartSetting } from "./week-start-setting";
 
 export function SettingsView() {
   const { settings, update, flush } = useSettings();
@@ -25,10 +26,11 @@ export function SettingsView() {
       <PageHeader eyebrow="Saved to your account" title="Settings" actions={<ThemeToggle />} />
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
-        <SectionCard title="Profile" description={`Used in your daily greeting. Time zone: ${settings.timezone}.`}>
+        <SectionCard title="Profile" description={`Your name is used in your daily greeting. Time zone: ${settings.timezone}.`}>
           <Field label="Your name" htmlFor="name">
             <Input id="name" maxLength={30} placeholder="e.g. Asha" value={settings.name} onChange={(e) => update({ name: e.target.value })} />
           </Field>
+          <WeekStartSetting />
         </SectionCard>
 
         <SectionCard title="Appearance" description="Choose a theme, or follow your device.">
