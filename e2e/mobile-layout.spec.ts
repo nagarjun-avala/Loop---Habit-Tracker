@@ -121,6 +121,23 @@ for (const width of [320, 360, 390]) {
       expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
     });
 
+    test("Add habit dialog without a time: everything stays inside the dialog and the screen", async ({ signedIn: page }) => {
+      await openToday(page);
+      await page.getByRole("button", { name: "Add habit" }).click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByRole("switch", { name: "Set a time" }).click();
+      await dialog.getByRole("radio", { name: "Some days" }).click();
+      const frame = await settled(dialog);
+      expect(frame.height).toBeLessThanOrEqual(740 * 0.9 + 1); // never taller than the screen allows
+      for (const name of ["Set a time"]) {
+        const b = (await dialog.getByRole("switch", { name }).boundingBox())!;
+        expect(b.x + b.width).toBeLessThanOrEqual(frame.x + frame.width + 0.5);
+        expect(b.x).toBeGreaterThanOrEqual(frame.x - 0.5);
+      }
+      for (const name of ["Every day", "Some days", "Per week"]) expect((await dialog.getByRole("radio", { name }).boundingBox())!.height, `"${name}" on one line`).toBeLessThan(48);
+      expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
+    });
+
     test("Analytics: the four stat cards sit two by two", async ({ signedIn: page }) => {
       await page.goto("/analytics");
       await expect(page.getByText("Completion rate")).toBeVisible();

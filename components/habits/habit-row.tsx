@@ -29,7 +29,7 @@ export function HabitRow({ habit, onToggle }: HabitRowProps) {
       <div className="min-w-0 flex-1">
         <p className={cn("text-base font-medium", (habit.done || rest) && "text-muted-foreground", habit.done && "line-through")}>{habit.name}</p>
         <p className="text-sm text-muted-foreground">
-          {[habit.time, detail(habit)].filter(Boolean).join(" · ")}
+          {[habit.time, detail(habit)].filter(Boolean).join(" · ") || "Any time"}
           {/* phones: the streak goes here, on the second line, instead of taking width from the name */}
           <span className={cn("whitespace-nowrap font-semibold sm:hidden", rest ? "text-muted-foreground" : "text-success")}> · {streakLabel(habit)}</span>
         </p>

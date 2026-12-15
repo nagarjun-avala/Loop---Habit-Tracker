@@ -18,7 +18,7 @@ export function HabitManageRow({ habit }: { habit: Habit }) {
       <div className="min-w-0 flex-1">
         <p className="text-base font-medium sm:truncate">{habit.name}</p>
         <p className="text-sm text-muted-foreground sm:truncate">
-          {habit.time}
+          {habit.time ?? "Any time"}
           {/* below laptop width there is no separate "how often" column, so it goes under the name */}
           {habit.schedule.type !== "daily" && <span className="lg:hidden"> · {schedule}</span>}
         </p>

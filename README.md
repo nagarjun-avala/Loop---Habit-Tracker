@@ -28,6 +28,10 @@ so rest days never look like misses: "Not scheduled today" habits are dimmed and
 count as to-dos once you're running out of days, and streaks count scheduled days (or weeks that hit the target). The rules are computed on the server
 (`loop-server/src/lib/schedule.ts`); this app just shows them. Pick a schedule in the Add/Edit habit dialog (`components/habits/schedule-picker.tsx`).
 
+**Habits without a time ("Anytime").** In the Add/Edit dialog, switch **Set a time** off and the time choices disappear: the habit has no time, no time of day, and sits in an
+**Anytime** group after Morning, Afternoon and Evening. It keeps every repeat option (every day, chosen days, or N times a week), counts toward the day like any other habit,
+and is included, by name, in the daily reminder email when it still needs doing. The Habits page only shows an Anytime card once you have one.
+
 ## Sign-in
 The server keeps you signed in with an `httpOnly` session cookie, so no token is stored in the page.
 Use the same host name for the front end and API in development (both `localhost`), or the browser treats them as

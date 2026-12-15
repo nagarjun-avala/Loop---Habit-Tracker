@@ -4,8 +4,8 @@ export interface HabitDto {
   id: string;
   name: string;
   group: TimeOfDay;
-  /** 24-hour "HH:mm" */
-  time: string;
+  /** 24-hour "HH:mm", or null for an Anytime habit */
+  time: string | null;
   done: boolean;
   streak: number;
   /** the 7 days before today, oldest first */

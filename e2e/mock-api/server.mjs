@@ -73,8 +73,10 @@ function fresh() {
 let S = fresh();
 
 // ---------- helpers ----------
+// timed habits by time, then Anytime habits (no time) in the order they were made
+const byTime = (a, b) => (a.time && b.time ? a.time.localeCompare(b.time) : a.time ? -1 : b.time ? 1 : 0);
 const dto = (h, asOf = TODAY) => ({
-  id: h.id, name: h.name, group: h.group, time: h.time, done: h.dates.has(asOf),
+  id: h.id, name: h.name, group: h.group, time: h.time ?? null, done: h.dates.has(asOf),
   streak: streak(h.schedule, h.dates, asOf), streakUnit: h.schedule.type === "weekly" ? "week" : "day",
   schedule: h.schedule, due: dueOn(h.schedule, asOf, h.dates),
   ...(h.schedule.type === "weekly" ? { weekDone: countIn(h.dates, startOfWeek(asOf), asOf), weekTarget: h.schedule.times } : {}),
@@ -167,11 +169,12 @@ async function route(req, res, url, user) {
     if (m === "GET") {
       const date = q.get("date") ?? TODAY;
       if (date > TODAY) throw bad("Can't look at a future day");
-      return [200, { today: TODAY, date, habits: user.habits.filter((h) => h.created <= date).sort((a, b) => a.time.localeCompare(b.time)).map((h) => dto(h, date)) }];
+      return [200, { today: TODAY, date, habits: user.habits.filter((h) => h.created <= date).sort(byTime).map((h) => dto(h, date)) }];
     }
     if (m === "POST") {
       if (!(body.name ?? "").trim()) throw bad("Name is required");
-      const h = { id: `h${S.nextId++}`, name: body.name.trim(), group: body.group, time: body.time, schedule: body.schedule ?? { type: "daily" }, created: TODAY, dates: new Set() };
+      if (body.group !== "Anytime" && !body.time) throw bad("Pick a time, or choose Anytime");
+      const h = { id: `h${S.nextId++}`, name: body.name.trim(), group: body.group, time: body.group === "Anytime" ? null : body.time, schedule: body.schedule ?? { type: "daily" }, created: TODAY, dates: new Set() };
       user.habits.push(h);
       return [201, dto(h)];
     }
@@ -179,7 +182,12 @@ async function route(req, res, url, user) {
   if ((r = /^\/api\/v1\/habits\/([^/]+)$/.exec(path))) {
     need(); const h = habitById(r[1]);
     if (m === "GET") return [200, dto(h)];
-    if (m === "PATCH") { for (const k of ["name", "group", "time", "schedule"]) if (k in body) h[k] = body[k]; return [200, dto(h)]; }
+    if (m === "PATCH") {
+      for (const k of ["name", "group", "time", "schedule"]) if (k in body) h[k] = body[k];
+      if (h.group === "Anytime") h.time = null;
+      else if (!h.time) throw bad("Pick a time, or choose Anytime");
+      return [200, dto(h)];
+    }
     if (m === "DELETE") { user.habits = user.habits.filter((x) => x !== h); return [204]; }
   }
   if ((r = /^\/api\/v1\/habits\/([^/]+)\/completions$/.exec(path)) && m === "GET") {

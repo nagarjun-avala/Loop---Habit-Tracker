@@ -7,7 +7,7 @@ export const habitFromDto = (d: HabitDto): Habit => ({
   id: d.id,
   name: d.name,
   group: d.group,
-  time: formatTimeInput(d.time),
+  time: d.time ? formatTimeInput(d.time) : null,
   streak: d.streak,
   history: d.history,
   done: d.done,

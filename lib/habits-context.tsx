@@ -12,8 +12,8 @@ import type { Habit, Schedule, TimeOfDay } from "@/lib/types";
 export interface NewHabit {
   name: string;
   group: TimeOfDay;
-  /** "HH:mm" */
-  time: string;
+  /** "HH:mm", or null for an Anytime habit */
+  time: string | null;
   schedule: Schedule;
 }
 
@@ -33,7 +33,9 @@ interface HabitsContextValue {
   deleteHabit: (id: string) => Promise<void>;
 }
 
-const byTime = (a: Habit, b: Habit) => parseDisplayTime(a.time) - parseDisplayTime(b.time);
+// timed habits by time, Anytime habits after them (they keep the order they came in)
+const minutes = (h: Habit) => (h.time ? parseDisplayTime(h.time) : Number.MAX_SAFE_INTEGER);
+const byTime = (a: Habit, b: Habit) => minutes(a) - minutes(b);
 
 const HabitsContext = React.createContext<HabitsContextValue | null>(null);
 

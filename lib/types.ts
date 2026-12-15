@@ -1,4 +1,7 @@
-export type TimeOfDay = "Morning" | "Afternoon" | "Evening";
+/** Where a habit sits in the day. "Anytime" habits have no set time. */
+export type TimeOfDay = "Morning" | "Afternoon" | "Evening" | "Anytime";
+/** The groups that go with an actual time. */
+export type TimedGroup = Exclude<TimeOfDay, "Anytime">;
 
 /** How often a habit is expected. Weekdays are 0 = Sunday ... 6 = Saturday. */
 export type Schedule = { type: "daily" } | { type: "days"; days: number[] } | { type: "weekly"; times: number };
@@ -6,7 +9,8 @@ export type Schedule = { type: "daily" } | { type: "days"; days: number[] } | { 
 export interface Habit {
   id: string;
   name: string;
-  time: string;
+  /** Display time like "7:30 AM", or null for an Anytime habit. */
+  time: string | null;
   group: TimeOfDay;
   streak: number;
   /** last 7 days, oldest first */

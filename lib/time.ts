@@ -1,4 +1,4 @@
-import type { TimeOfDay } from "./types";
+import type { TimedGroup } from "./types";
 
 /** "7:30 AM" -> minutes since midnight */
 export function parseDisplayTime(t: string): number {
@@ -16,7 +16,7 @@ export function formatTimeInput(value: string): string {
   return `${hh % 12 || 12}:${String(mm).padStart(2, "0")} ${suffix}`;
 }
 
-export function groupForTime(value: string): TimeOfDay {
+export function groupForTime(value: string): TimedGroup {
   const hh = Number(value.split(":")[0]);
   return hh < 12 ? "Morning" : hh < 17 ? "Afternoon" : "Evening";
 }

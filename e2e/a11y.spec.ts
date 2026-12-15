@@ -51,6 +51,8 @@ for (const scheme of ["light", "dark"] as const) {
       await dialog.getByRole("radio", { name: "Some days" }).click();
       await expect(dialog).toHaveCSS("opacity", "1"); // finished animating in
       expect(await scan(page)).toEqual([]);
+      await dialog.getByRole("switch", { name: "Set a time" }).click(); // the no-time version of the form
+      expect(await scan(page)).toEqual([]);
     });
   });
 }

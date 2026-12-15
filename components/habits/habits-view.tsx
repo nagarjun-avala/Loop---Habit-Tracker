@@ -41,6 +41,7 @@ export function HabitsView() {
         <div className="flex flex-col gap-6">
           {groupOrder.map((g) => {
             const items = habits.filter((h) => h.group === g);
+            if (g === "Anytime" && items.length === 0) return null; // no empty "Anytime" card; the Add dialog is where you find it
             return (
               <Card key={g} className="px-4 py-4 min-[360px]:px-5 md:px-6">
                 <div className={cn("pb-1 pt-1", HABIT_COLUMNS)}>
