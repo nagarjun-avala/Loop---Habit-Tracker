@@ -39,14 +39,32 @@ const byTime = (a: Habit, b: Habit) => minutes(a) - minutes(b);
 
 const HabitsContext = React.createContext<HabitsContextValue | null>(null);
 
+/** This device's calendar day in the user's time zone, "YYYY-MM-DD". */
+function localDay(timeZone: string) {
+  try {
+    return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  } catch {
+    return new Date().toDateString();
+  }
+}
+
+/** How often an open tab checks whether midnight has passed. */
+const DAY_CHECK_MS = 60_000;
+
 export function HabitsProvider({ children }: { children: React.ReactNode }) {
-  const { status: settingsStatus } = useSettings();
+  const { status: settingsStatus, settings } = useSettings();
   const [habits, setHabits] = React.useState<Habit[]>([]);
   const [status, setStatus] = React.useState<LoadStatus>("loading");
   const [version, setVersion] = React.useState(0);
   const [today, setToday] = React.useState("");
   const habitsRef = React.useRef(habits);
   habitsRef.current = habits;
+  const todayRef = React.useRef(today);
+  todayRef.current = today;
+  // the local day the list was loaded on, so an open tab notices when midnight passes
+  const loadedOn = React.useRef("");
+  const timeZoneRef = React.useRef(settings.timezone);
+  timeZoneRef.current = settings.timezone;
   const inFlight = React.useRef(new Set<string>());
   const bump = () => setVersion((v) => v + 1);
 
@@ -54,6 +72,7 @@ export function HabitsProvider({ children }: { children: React.ReactNode }) {
     setStatus("loading");
     try {
       const res = await api.get<{ today: string; habits: HabitDto[] }>("/habits");
+      loadedOn.current = localDay(timeZoneRef.current);
       setToday(res.today);
       setHabits(res.habits.map(habitFromDto));
       setStatus("ready");
@@ -66,6 +85,7 @@ export function HabitsProvider({ children }: { children: React.ReactNode }) {
   const syncToday = React.useCallback(async () => {
     try {
       const res = await api.get<{ today: string; habits: HabitDto[] }>("/habits");
+      loadedOn.current = localDay(timeZoneRef.current);
       setToday(res.today);
       setHabits(res.habits.map(habitFromDto));
       setVersion((v) => v + 1);
@@ -79,15 +99,34 @@ export function HabitsProvider({ children }: { children: React.ReactNode }) {
     if (settingsStatus === "ready") void refresh();
   }, [settingsStatus, refresh]);
 
+  // A tab left open past midnight would otherwise keep showing yesterday. Re-read the list when the day changes,
+  // checking every minute and whenever the tab comes back into view.
+  React.useEffect(() => {
+    if (status !== "ready") return;
+    const check = () => {
+      if (document.visibilityState === "visible" && loadedOn.current && localDay(timeZoneRef.current) !== loadedOn.current) void syncToday();
+    };
+    const timer = setInterval(check, DAY_CHECK_MS);
+    document.addEventListener("visibilitychange", check);
+    window.addEventListener("focus", check);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", check);
+      window.removeEventListener("focus", check);
+    };
+  }, [status, syncToday]);
+
   const toggleHabit = React.useCallback(async (id: string) => {
     const before = habitsRef.current.find((h) => h.id === id);
     if (!before || inFlight.current.has(id)) return;
     inFlight.current.add(id);
 
     const next = !before.done;
+    // the day on screen, not the server's "today": if midnight just passed, the tap still applies to the day the user sees
+    const day = todayRef.current || "today";
     setHabits((hs) => hs.map((h) => (h.id === id ? toggledOptimistically(h, next) : h)));
     try {
-      const dto = next ? await api.put<HabitDto>(`/habits/${id}/completions/today`) : await api.del<HabitDto>(`/habits/${id}/completions/today`);
+      const dto = next ? await api.put<HabitDto>(`/habits/${id}/completions/${day}`) : await api.del<HabitDto>(`/habits/${id}/completions/${day}`);
       setHabits((hs) => hs.map((h) => (h.id === id ? habitFromDto(dto) : h)));
       bump();
     } catch {
