@@ -20,7 +20,7 @@ Add the front end's origin to the server's `CORS_ORIGIN` (default `http://localh
 - `/` Today: check off habits (saved instantly, rolled back if the server says no), add habits. Tap any earlier day in the week strip (arrows move between weeks) to see and fix that day. The "This week" card compares with the same days last week.
 - `/analytics` Analytics: week bars, 12-week heatmap, overview stats, per-habit rates (all from the server).
 - `/habits` Habits: edit or delete habits, and open a habit's month calendar to fix any day since it was created.
-- `/settings` Settings: name, theme, daily reminder (email, at your chosen time), plus Account (change email, change password, log out, delete account). Time zone is detected from the browser and sent to the server.
+- `/settings` Settings: name, theme, daily reminder (email, at your chosen time), plus Account (change email, change password, log out, delete account). Your days and reminders follow the account's time zone. If this device is in a different one, a banner offers to switch (or keep), so a second device or a VPN never changes it silently.
 
 ## Schedules
 Each habit is **every day**, **certain days** (e.g. weekdays), or **N times a week**. A habit counts on a day if it was expected or you did it anyway,
