@@ -37,7 +37,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = React.useState<Settings>(DEFAULTS);
   const [status, setStatus] = React.useState<LoadStatus>("loading");
   const pending = React.useRef<Editable>({});
-  const timer = React.useRef<ReturnType<typeof setTimeout>>();
+  const timer = React.useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const reload = React.useCallback(async () => {
     setStatus("loading");

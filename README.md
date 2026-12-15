@@ -1,6 +1,6 @@
 # Loop – Habit Tracker (front end)
 
-Next.js 14 (App Router) · TypeScript · Tailwind CSS · shadcn/ui · next-themes
+Next.js 15 (App Router) · React 19 · TypeScript · Tailwind CSS · shadcn/ui · next-themes
 
 This is the web app. It needs the **Loop server** (separate project, `loop-server`) running.
 
