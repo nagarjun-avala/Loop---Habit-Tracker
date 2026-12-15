@@ -20,6 +20,8 @@ export default defineConfig({
   globalSetup: "./e2e/support/global-setup.ts",
   use: {
     baseURL: "http://localhost:3000",
+    // the demo account's time zone, so the "your device is in another time zone" banner only shows in the tests about it
+    timezoneId: "Asia/Kolkata",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     launchOptions: chromium ? { executablePath: chromium } : {},
