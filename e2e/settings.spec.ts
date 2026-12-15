@@ -13,6 +13,27 @@ test.describe("profile and preferences", () => {
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Asha");
   });
 
+  test("an edit made just before reloading the page is not lost", async ({ signedIn: page }) => {
+    await page.goto("/settings");
+    await page.getByLabel("Your name").fill("Ravi");
+    await page.reload(); // well inside the typing pause, so only the save-on-leave can have stored it
+    await expect(page.getByLabel("Your name")).toHaveValue("Ravi");
+  });
+
+  test("an edit made just before logging out is saved first", async ({ signedIn: page }) => {
+    await page.goto("/settings");
+    const order: string[] = [];
+    page.on("request", (r) => {
+      const path = new URL(r.url()).pathname;
+      if (path === "/api/v1/me" && r.method() === "PATCH") order.push("save");
+      if (path === "/api/v1/auth/logout") order.push("logout");
+    });
+    await page.getByLabel("Your name").fill("Meera");
+    await page.getByRole("main").getByRole("button", { name: "Log out" }).click();
+    await expect(page).toHaveURL(/\/login/);
+    expect(order.slice(0, 2)).toEqual(["save", "logout"]);
+  });
+
   test("the theme can be chosen and is remembered", async ({ signedIn: page }) => {
     await page.goto("/settings");
     await page.getByRole("radio", { name: "Dark" }).click();

@@ -17,7 +17,7 @@ import { ChangePasswordDialog } from "./change-password-dialog";
 import { DeleteAccountDialog } from "./delete-account-dialog";
 
 export function SettingsView() {
-  const { settings, update } = useSettings();
+  const { settings, update, flush } = useSettings();
   const { user, logout, refreshUser } = useAuth();
 
   return (
@@ -72,7 +72,7 @@ export function SettingsView() {
           <div className="flex flex-wrap gap-3">
             <ChangeEmailDialog trigger={<Button variant="outline">Change email</Button>} />
             <ChangePasswordDialog trigger={<Button variant="outline">Change password</Button>} />
-            <Button variant="outline" onClick={() => void logout()}>
+            <Button variant="outline" onClick={() => void flush().then(logout)}>
               <LogOut className="h-4 w-4" aria-hidden /> Log out
             </Button>
           </div>
