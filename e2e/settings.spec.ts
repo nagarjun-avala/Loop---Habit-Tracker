@@ -118,3 +118,28 @@ test.describe("account", () => {
     await expect(page).toHaveURL(/\/login$/);
   });
 });
+
+test.describe("signed-in devices", () => {
+  const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
+  const WINDOWS = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0";
+
+  test("lists other devices and signs them out one at a time or all at once", async ({ signedIn: page, request }) => {
+    for (const userAgent of [IPHONE, WINDOWS]) await request.post("http://localhost:4000/__test/session", { data: { userAgent } });
+    await page.goto("/settings");
+    const list = page.getByRole("list", { name: "Signed-in devices" });
+    await expect(list.getByRole("listitem")).toHaveCount(3);
+    await expect(list).toContainText("This device");
+    await expect(list).toContainText("Safari on iPhone");
+
+    await page.getByRole("button", { name: "Sign out Safari on iPhone" }).click();
+    await expect(list.getByRole("listitem")).toHaveCount(2);
+    await page.reload();
+    await expect(list.getByRole("listitem")).toHaveCount(2);
+
+    await page.getByRole("button", { name: "Sign out all other devices" }).click();
+    await expect(list.getByRole("listitem")).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "Sign out all other devices" })).toHaveCount(0);
+    await page.reload();
+    await expect(list.getByRole("listitem")).toHaveCount(1); // and this device is still signed in
+  });
+});

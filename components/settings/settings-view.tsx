@@ -15,6 +15,7 @@ import { api } from "@/lib/api";
 import { ChangeEmailDialog } from "./change-email-dialog";
 import { ChangePasswordDialog } from "./change-password-dialog";
 import { DeleteAccountDialog } from "./delete-account-dialog";
+import { SignedInDevices } from "./signed-in-devices";
 
 export function SettingsView() {
   const { settings, update, flush } = useSettings();
@@ -82,6 +83,10 @@ export function SettingsView() {
               trigger={<Button variant="outline" className="mt-3 border-red-300 text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950">Delete account</Button>}
             />
           </div>
+        </SectionCard>
+
+        <SectionCard title="Signed-in devices" description="Browsers where you're signed in to Loop. Sign out any you don't recognise.">
+          <SignedInDevices />
         </SectionCard>
       </div>
     </>
