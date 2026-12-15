@@ -5,9 +5,9 @@ import { api } from "@/lib/api";
 import type { HabitDto } from "@/lib/api-types";
 import { notify } from "@/lib/notify";
 import { useSettings, type LoadStatus } from "@/lib/settings-context";
-import { habitFromDto, toggledOptimistically } from "@/lib/habit-mapper";
+import { habitFromDto, toggledOptimistically, withAmount } from "@/lib/habit-mapper";
 import { parseDisplayTime } from "@/lib/time";
-import type { Habit, Schedule, TimeOfDay } from "@/lib/types";
+import type { Goal, Habit, Schedule, TimeOfDay } from "@/lib/types";
 
 export interface NewHabit {
   name: string;
@@ -15,6 +15,8 @@ export interface NewHabit {
   /** "HH:mm", or null for an Anytime habit */
   time: string | null;
   schedule: Schedule;
+  /** A count goal, or null for done/not-done. Left out on an edit: unchanged. */
+  goal?: Goal | null;
 }
 
 interface HabitsContextValue {
@@ -28,6 +30,8 @@ interface HabitsContextValue {
   /** Quietly re-read today's habits (after editing a past day, which changes streaks). */
   syncToday: () => Promise<void>;
   toggleHabit: (id: string) => Promise<void>;
+  /** Count habits: set how far today got. */
+  setAmount: (id: string, amount: number) => Promise<void>;
   addHabit: (input: NewHabit) => Promise<void>;
   updateHabit: (id: string, input: Partial<NewHabit>) => Promise<void>;
   deleteHabit: (id: string) => Promise<void>;
@@ -137,6 +141,25 @@ export function HabitsProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  // +/- taps can overlap: each sends the absolute amount, and only the newest answer is applied
+  const amountSeq = React.useRef(new Map<string, number>());
+  const setAmount = React.useCallback(async (id: string, amount: number) => {
+    const before = habitsRef.current.find((h) => h.id === id);
+    if (!before?.goal || inFlight.current.has(id)) return;
+    const seq = (amountSeq.current.get(id) ?? 0) + 1;
+    amountSeq.current.set(id, seq);
+    const day = todayRef.current || "today";
+    setHabits((hs) => hs.map((h) => (h.id === id ? withAmount(h, amount) : h)));
+    try {
+      const dto = await api.put<HabitDto>(`/habits/${id}/progress/${day}`, { amount });
+      if (amountSeq.current.get(id) === seq) setHabits((hs) => hs.map((h) => (h.id === id ? habitFromDto(dto) : h)));
+      bump();
+    } catch {
+      if (amountSeq.current.get(id) === seq) setHabits((hs) => hs.map((h) => (h.id === id ? before : h)));
+      notify("Couldn’t update that habit. Try again.");
+    }
+  }, []);
+
   const addHabit = React.useCallback(async (input: NewHabit) => {
     const dto = await api.post<HabitDto>("/habits", { ...input, name: input.name.trim() });
     setHabits((hs) => [...hs, habitFromDto(dto)].sort(byTime));
@@ -162,8 +185,8 @@ export function HabitsProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = React.useMemo(
-    () => ({ habits, today, status, version, refresh, syncToday, toggleHabit, addHabit, updateHabit, deleteHabit }),
-    [habits, today, status, version, refresh, syncToday, toggleHabit, addHabit, updateHabit, deleteHabit]
+    () => ({ habits, today, status, version, refresh, syncToday, toggleHabit, setAmount, addHabit, updateHabit, deleteHabit }),
+    [habits, today, status, version, refresh, syncToday, toggleHabit, setAmount, addHabit, updateHabit, deleteHabit]
   );
   return <HabitsContext.Provider value={value}>{children}</HabitsContext.Provider>;
 }
