@@ -102,8 +102,15 @@ const dto = (h, asOf = TODAY, sk = skipsOf(h)) => ({
   position: h.position ?? null,
   icon: h.icon ?? null,
   color: h.color ?? null,
+  reminders: h.reminders ?? [],
   amount: h.goal ? Math.max(h.amounts?.get(asOf) ?? 0, h.dates.has(asOf) ? h.goal.target : 0) : h.dates.has(asOf) ? 1 : 0,
 });
+// like the real API: "HH:mm", at most 5, sorted, no repeats
+const remindersFrom = (r) => {
+  if (r === undefined) return [];
+  if (!Array.isArray(r) || r.length > 5 || r.some((t) => !/^([01]\d|2[0-3]):[0-5]\d$/.test(t))) throw bad("Reminders must be up to 5 HH:mm times");
+  return [...new Set(r)].sort();
+};
 const goalFrom = (g) => (g ? { target: g.target, unit: g.unit || null } : null);
 function dayStats(u, date) {
   let total = 0, done = 0;
@@ -233,7 +240,7 @@ async function route(req, res, url, user) {
     if (m === "POST") {
       if (!(body.name ?? "").trim()) throw bad("Name is required");
       if (body.group !== "Anytime" && !body.time) throw bad("Pick a time, or choose Anytime");
-      const h = { id: `h${S.nextId++}`, name: body.name.trim(), group: body.group, time: body.group === "Anytime" ? null : body.time, schedule: body.schedule ?? { type: "daily" }, goal: goalFrom(body.goal), icon: body.icon ?? null, color: body.color ?? null, amounts: new Map(), created: TODAY, dates: new Set() };
+      const h = { id: `h${S.nextId++}`, name: body.name.trim(), group: body.group, time: body.group === "Anytime" ? null : body.time, schedule: body.schedule ?? { type: "daily" }, goal: goalFrom(body.goal), icon: body.icon ?? null, color: body.color ?? null, reminders: remindersFrom(body.reminders), amounts: new Map(), created: TODAY, dates: new Set() };
       user.habits.push(h);
       return [201, dto(h)];
     }
@@ -265,6 +272,7 @@ async function route(req, res, url, user) {
       if ("group" in body && body.group !== h.group) h.position = null; // to the end of its new group, like the real API
       for (const k of ["name", "group", "time", "schedule", "icon", "color"]) if (k in body) h[k] = body[k];
       if ("goal" in body) h.goal = goalFrom(body.goal);
+      if ("reminders" in body) h.reminders = remindersFrom(body.reminders);
       if (h.group === "Anytime") h.time = null;
       else if (!h.time) throw bad("Pick a time, or choose Anytime");
       return [200, dto(h)];

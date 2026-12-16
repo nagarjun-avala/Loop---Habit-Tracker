@@ -1,7 +1,8 @@
 import * as React from "react";
-import { CalendarDays, GripVertical, Pencil, Trash2 } from "lucide-react";
+import { Bell, CalendarDays, GripVertical, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { describeSchedule, streakLabel } from "@/lib/schedule";
+import { formatTimeInput } from "@/lib/time";
 import type { Habit } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { DeleteHabitDialog } from "./delete-habit-dialog";
@@ -27,6 +28,7 @@ interface HabitManageRowProps {
 
 export function HabitManageRow({ habit, dragHandle, dragging, style, ref }: HabitManageRowProps) {
   const schedule = describeSchedule(habit.schedule);
+  const reminderList = habit.reminders.map(formatTimeInput).join(", ");
   const { ref: handleRef, ...handleProps } = dragHandle ?? {};
   return (
     <li
@@ -61,6 +63,13 @@ export function HabitManageRow({ habit, dragHandle, dragging, style, ref }: Habi
             {habit.goal && ` · Goal ${habit.goal.target}${habit.goal.unit ? ` ${habit.goal.unit}` : ""}`}
             {/* below laptop width there is no separate "how often" column, so it goes under the name */}
             {habit.schedule.type !== "daily" && <span className="lg:hidden"> · {schedule}</span>}
+            {habit.reminders.length > 0 && (
+              <span title={`Reminders at ${reminderList}`}>
+                {" · "}
+                <Bell className="inline h-3.5 w-3.5 align-[-2px]" aria-hidden />
+                <span className="sr-only">Reminders at</span> {reminderList}
+              </span>
+            )}
           </p>
         </div>
       </div>

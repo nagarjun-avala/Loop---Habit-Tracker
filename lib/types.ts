@@ -48,6 +48,8 @@ export interface Habit {
   icon: HabitIcon | null;
   /** Colour the user picked, or null for the neutral colour. */
   color: HabitColor | null;
+  /** Its own reminder times, 24-hour "HH:mm" sorted. Empty: none (it is in the daily reminder email). */
+  reminders: string[];
 }
 
 export interface DaySummary {

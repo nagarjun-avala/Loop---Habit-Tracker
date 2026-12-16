@@ -25,6 +25,7 @@ export const habitFromDto = (d: HabitDto): Habit => ({
   position: d.position ?? null,
   icon: iconFrom(d.icon),
   color: colorFrom(d.color),
+  reminders: d.reminders ?? [],
 });
 
 /**

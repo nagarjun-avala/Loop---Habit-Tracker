@@ -27,6 +27,8 @@ export interface HabitDto {
   /** Icon and colour keys (see lib/habit-look.ts). Missing from an API older than icons. */
   icon?: string | null;
   color?: string | null;
+  /** Its own reminder times, 24-hour "HH:mm" sorted. Missing from an API older than habit reminders. */
+  reminders?: string[];
 }
 
 /** A break from every habit, "from" to "to" inclusive. */
