@@ -40,6 +40,8 @@ export interface Habit {
   skipped: boolean;
   /** A note on the day shown, or null. */
   note: string | null;
+  /** Place in the user's own order (lowest first), or null if never put in order. */
+  position: number | null;
 }
 
 export interface DaySummary {

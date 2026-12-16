@@ -81,6 +81,8 @@ let S = fresh();
 // ---------- helpers ----------
 // timed habits by time, then Anytime habits (no time) in the order they were made
 const byTime = (a, b) => (a.time && b.time ? a.time.localeCompare(b.time) : a.time ? -1 : b.time ? 1 : 0);
+// like the real API: habits put in order first, by position; the rest by time
+const byOrder = (a, b) => (a.position != null && b.position != null ? a.position - b.position : a.position != null ? -1 : b.position != null ? 1 : byTime(a, b));
 /** A habit's skipped days: its own, plus every day of a break. */
 function skipsOf(h) {
   const out = new Set(h.skips ?? []);
@@ -97,6 +99,7 @@ const dto = (h, asOf = TODAY, sk = skipsOf(h)) => ({
   history: Array.from({ length: 7 }, (_, i) => h.dates.has(addDays(asOf, i - 7))),
   goal: h.goal ?? null,
   note: h.notes?.get(asOf) ?? null,
+  position: h.position ?? null,
   amount: h.goal ? Math.max(h.amounts?.get(asOf) ?? 0, h.dates.has(asOf) ? h.goal.target : 0) : h.dates.has(asOf) ? 1 : 0,
 });
 const goalFrom = (g) => (g ? { target: g.target, unit: g.unit || null } : null);
@@ -223,7 +226,7 @@ async function route(req, res, url, user) {
     if (m === "GET") {
       const date = q.get("date") ?? TODAY;
       if (date > TODAY) throw bad("Can't look at a future day");
-      return [200, { today: TODAY, date, habits: user.habits.filter((h) => h.created <= date).sort(byTime).map((h) => dto(h, date)) }];
+      return [200, { today: TODAY, date, habits: user.habits.filter((h) => h.created <= date).sort(byOrder).map((h) => dto(h, date)) }];
     }
     if (m === "POST") {
       if (!(body.name ?? "").trim()) throw bad("Name is required");
@@ -232,6 +235,15 @@ async function route(req, res, url, user) {
       user.habits.push(h);
       return [201, dto(h)];
     }
+  }
+  if (path === "/api/v1/habits/order" && m === "PUT") {
+    need();
+    const ids = body.ids ?? [];
+    if (!Array.isArray(ids) || ids.length === 0 || new Set(ids).size !== ids.length) throw bad("Each habit can be listed only once");
+    const listed = ids.map((id) => habitById(id));
+    const rest = user.habits.filter((h) => !ids.includes(h.id)).sort(byOrder);
+    [...listed, ...rest].forEach((h, i) => { h.position = i; });
+    return [200, { today: TODAY, date: TODAY, habits: user.habits.filter((h) => h.created <= TODAY).sort(byOrder).map((h) => dto(h)) }];
   }
   if (path === "/api/v1/habits/archived" && m === "GET") {
     need();
@@ -248,6 +260,7 @@ async function route(req, res, url, user) {
     need(); const h = habitById(r[1]);
     if (m === "GET") return [200, dto(h)];
     if (m === "PATCH") {
+      if ("group" in body && body.group !== h.group) h.position = null; // to the end of its new group, like the real API
       for (const k of ["name", "group", "time", "schedule"]) if (k in body) h[k] = body[k];
       if ("goal" in body) h.goal = goalFrom(body.goal);
       if (h.group === "Anytime") h.time = null;

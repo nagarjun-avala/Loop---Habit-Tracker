@@ -21,6 +21,7 @@ export const habitFromDto = (d: HabitDto): Habit => ({
   amount: d.amount ?? (d.done ? 1 : 0),
   skipped: d.skipped ?? false,
   note: d.note ?? null,
+  position: d.position ?? null,
 });
 
 /**
