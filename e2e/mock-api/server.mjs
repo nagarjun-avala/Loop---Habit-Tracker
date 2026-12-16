@@ -103,9 +103,15 @@ class HttpError extends Error { constructor(status, code, message) { super(messa
 const bad = (message) => new HttpError(400, "VALIDATION_ERROR", message);
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
-function newSession(res, email) {
+/** What the signed-in devices list shows about a session. */
+function meta(token, userAgent) {
+  (S.sessionMeta ??= new Map()).set(token, { id: token.slice(0, 24), userAgent, createdAt: new Date().toISOString() });
+}
+
+function newSession(res, email, userAgent = null) {
   const token = randomBytes(16).toString("hex");
   S.sessions.set(token, email);
+  meta(token, userAgent);
   if (!S.blockCookie) res.setHeader("Set-Cookie", `loop_session=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000`);
   return token;
 }
@@ -122,7 +128,8 @@ async function route(req, res, url, user) {
   // --- test controls ---
   if (path === "/__test/reset") { S = fresh(); return [200, { ok: true }]; }
   if (path === "/__test/config") { if ("blockCookie" in body) S.blockCookie = !!body.blockCookie; if (body.failNext) S.failNext = body.failNext; return [200, { ok: true }]; }
-  if (path === "/__test/session") { const token = randomBytes(16).toString("hex"); S.sessions.set(token, "demo@loop.local"); return [200, { token }]; }
+  // body.userAgent: what that "device" reported, for the signed-in devices list
+  if (path === "/__test/session") { const token = randomBytes(16).toString("hex"); S.sessions.set(token, "demo@loop.local"); meta(token, body.userAgent ?? null); return [200, { token }]; }
 
   // --- auth ---
   if (m === "POST" && path === "/api/v1/auth/register") {
@@ -131,13 +138,13 @@ async function route(req, res, url, user) {
     const email = body.email.trim().toLowerCase();
     if (S.users.has(email)) throw new HttpError(409, "EMAIL_TAKEN", "An account with that email already exists");
     const u = { habits: [], id: `u${S.users.size + 1}`, email, password: body.password, name: body.name || null, emailVerified: false, pendingEmail: null, timezone: body.timezone ?? "Asia/Kolkata", locale: "en", weekStartsOn: WEEK_STARTS_ON, reminderEnabled: true, reminderTime: "20:00" };
-    S.users.set(email, u); newSession(res, email);
+    S.users.set(email, u); newSession(res, email, req.headers["user-agent"] ?? null);
     return [201, userDto(u)];
   }
   if (m === "POST" && path === "/api/v1/auth/login") {
     const u = S.users.get((body.email ?? "").trim().toLowerCase());
     if (!u || u.password !== body.password) throw new HttpError(401, "INVALID_CREDENTIALS", "Incorrect email or password");
-    newSession(res, u.email);
+    newSession(res, u.email, req.headers["user-agent"] ?? null);
     return [200, userDto(u)];
   }
   if (m === "POST" && path === "/api/v1/auth/logout") { S.sessions.delete(cookieOf(req) ?? ""); res.setHeader("Set-Cookie", "loop_session=; Path=/; Max-Age=0"); return [204];
@@ -152,6 +159,18 @@ async function route(req, res, url, user) {
   }
 
   // --- me ---
+  if (path === "/api/v1/me/sessions" || (r = /^\/api\/v1\/me\/sessions\/([^/]+)$/.exec(path))) {
+    const u = need(); const mine = cookieOf(req);
+    const own = [...S.sessions].filter(([, email]) => email === u.email).map(([token]) => ({ token, ...(S.sessionMeta?.get(token) ?? { id: token.slice(0, 24), userAgent: null, createdAt: new Date().toISOString() }) }));
+    if (path === "/api/v1/me/sessions" && m === "GET") return [200, { sessions: own.map(({ token, ...s }) => ({ ...s, lastUsedAt: s.createdAt, current: token === mine })).sort((a, b) => Number(b.current) - Number(a.current)) }];
+    if (path === "/api/v1/me/sessions" && m === "DELETE") { const others = own.filter((s) => s.token !== mine); for (const s of others) S.sessions.delete(s.token); return [200, { signedOut: others.length }]; }
+    if (r && m === "DELETE") {
+      const s = own.find((x) => x.id === r[1]);
+      if (!s) throw new HttpError(404, "NOT_FOUND", "Session not found");
+      if (s.token === mine) throw new HttpError(400, "CURRENT_SESSION", "Use Log out to sign out of this device");
+      S.sessions.delete(s.token); return [204];
+    }
+  }
   if (path === "/api/v1/me") {
     const u = need();
     if (m === "GET") return [200, userDto(u)];

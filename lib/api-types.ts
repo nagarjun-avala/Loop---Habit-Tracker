@@ -18,6 +18,17 @@ export interface HabitDto {
   rate7: number | null;
 }
 
+/** A browser signed in to the account. */
+export interface SessionDto {
+  id: string;
+  userAgent: string | null;
+  createdAt: string;
+  /** Updated at most once an hour. */
+  lastUsedAt: string;
+  /** The browser asking. */
+  current: boolean;
+}
+
 /** A deleted habit that can be brought back. */
 export interface ArchivedHabitDto {
   id: string;
