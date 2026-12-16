@@ -3,7 +3,7 @@
 import * as React from "react";
 import { api } from "@/lib/api";
 import type { HabitDto } from "@/lib/api-types";
-import { habitFromDto, toggledOptimistically, withAmount } from "@/lib/habit-mapper";
+import { habitFromDto, skippedOptimistically, toggledOptimistically, withAmount } from "@/lib/habit-mapper";
 import { useHabits } from "@/lib/habits-context";
 import { notify } from "@/lib/notify";
 import type { Habit } from "@/lib/types";
@@ -14,7 +14,7 @@ import type { Habit } from "@/lib/types";
  * Editing a past day changes today's streaks too, so today's list is refreshed afterwards.
  */
 export function useDayHabits(date: string) {
-  const { today, habits: todayHabits, toggleHabit, setAmount: setTodayAmount, syncToday } = useHabits();
+  const { today, habits: todayHabits, toggleHabit, toggleSkip: toggleTodaySkip, setAmount: setTodayAmount, syncToday } = useHabits();
   const isToday = !date || date === today;
 
   const [past, setPast] = React.useState<{ date: string; habits: Habit[] } | null>(null);
@@ -89,5 +89,30 @@ export function useDayHabits(date: string) {
     [date, isToday, setTodayAmount, syncToday]
   );
 
-  return { habits, isToday, loading: !loaded && !error, error, toggle, setAmount };
+  const toggleSkip = React.useCallback(
+    async (id: string) => {
+      if (isToday) return toggleTodaySkip(id);
+      const current = pastRef.current;
+      const before = current?.date === date ? current.habits.find((h) => h.id === id) : undefined;
+      if (!before || inFlight.current.has(id)) return;
+      inFlight.current.add(id);
+      const patch = (fn: (h: Habit) => Habit) =>
+        setPast((p) => (p && p.date === date ? { ...p, habits: p.habits.map((h) => (h.id === id ? fn(h) : h)) } : p));
+      const skip = !before.skipped;
+      patch((h) => skippedOptimistically(h, skip));
+      try {
+        const dto = skip ? await api.put<HabitDto>(`/habits/${id}/skips/${date}`) : await api.del<HabitDto>(`/habits/${id}/skips/${date}`);
+        patch(() => habitFromDto(dto));
+        void syncToday();
+      } catch (e) {
+        patch(() => before);
+        notify(e instanceof Error ? e.message : "Couldn’t update that day. Try again.");
+      } finally {
+        inFlight.current.delete(id);
+      }
+    },
+    [date, isToday, toggleTodaySkip, syncToday]
+  );
+
+  return { habits, isToday, loading: !loaded && !error, error, toggle, setAmount, toggleSkip };
 }

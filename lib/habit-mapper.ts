@@ -19,6 +19,7 @@ export const habitFromDto = (d: HabitDto): Habit => ({
   rate7: d.rate7,
   goal: d.goal ?? null,
   amount: d.amount ?? (d.done ? 1 : 0),
+  skipped: d.skipped ?? false,
 });
 
 /**
@@ -30,6 +31,7 @@ export function toggledOptimistically(h: Habit, next: boolean): Habit {
   return {
     ...h,
     done: next,
+    skipped: false, // doing it anyway replaces a skip; unticking leaves the day expected
     // ticking a count habit fills it to its goal; unticking empties it
     amount: h.goal ? (next ? Math.max(h.amount, h.goal.target) : 0) : next ? 1 : 0,
     streak: h.schedule.type === "daily" ? Math.max(0, h.streak + step) : h.streak,
@@ -42,4 +44,11 @@ export function withAmount(h: Habit, amount: number): Habit {
   if (!h.goal) return h;
   const done = amount >= h.goal.target;
   return done === h.done ? { ...h, amount } : { ...toggledOptimistically(h, done), amount };
+}
+
+/** What the UI shows the instant you skip a day or take the skip back. */
+export function skippedOptimistically(h: Habit, skip: boolean): Habit {
+  if (!skip) return { ...h, skipped: false, due: h.schedule.type === "daily" ? true : h.due };
+  const cleared = h.done ? toggledOptimistically(h, false) : h;
+  return { ...cleared, skipped: true, due: false, amount: 0 };
 }

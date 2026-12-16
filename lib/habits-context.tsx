@@ -5,7 +5,7 @@ import { api } from "@/lib/api";
 import type { HabitDto } from "@/lib/api-types";
 import { notify } from "@/lib/notify";
 import { useSettings, type LoadStatus } from "@/lib/settings-context";
-import { habitFromDto, toggledOptimistically, withAmount } from "@/lib/habit-mapper";
+import { habitFromDto, skippedOptimistically, toggledOptimistically, withAmount } from "@/lib/habit-mapper";
 import { parseDisplayTime } from "@/lib/time";
 import type { Goal, Habit, Schedule, TimeOfDay } from "@/lib/types";
 
@@ -30,6 +30,8 @@ interface HabitsContextValue {
   /** Quietly re-read today's habits (after editing a past day, which changes streaks). */
   syncToday: () => Promise<void>;
   toggleHabit: (id: string) => Promise<void>;
+  /** Skip today for one habit, or take the skip back. */
+  toggleSkip: (id: string) => Promise<void>;
   /** Count habits: set how far today got. */
   setAmount: (id: string, amount: number) => Promise<void>;
   addHabit: (input: NewHabit) => Promise<void>;
@@ -143,6 +145,25 @@ export function HabitsProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const toggleSkip = React.useCallback(async (id: string) => {
+    const before = habitsRef.current.find((h) => h.id === id);
+    if (!before || inFlight.current.has(id)) return;
+    inFlight.current.add(id);
+    const skip = !before.skipped;
+    const day = todayRef.current || "today";
+    setHabits((hs) => hs.map((h) => (h.id === id ? skippedOptimistically(h, skip) : h)));
+    try {
+      const dto = skip ? await api.put<HabitDto>(`/habits/${id}/skips/${day}`) : await api.del<HabitDto>(`/habits/${id}/skips/${day}`);
+      setHabits((hs) => hs.map((h) => (h.id === id ? habitFromDto(dto) : h)));
+      bump();
+    } catch {
+      setHabits((hs) => hs.map((h) => (h.id === id ? before : h)));
+      notify("Couldn’t update that habit. Try again.");
+    } finally {
+      inFlight.current.delete(id);
+    }
+  }, []);
+
   // +/- taps can overlap: each sends the absolute amount, and only the newest answer is applied
   const amountSeq = React.useRef(new Map<string, number>());
   const setAmount = React.useCallback(async (id: string, amount: number) => {
@@ -193,8 +214,8 @@ export function HabitsProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = React.useMemo(
-    () => ({ habits, today, status, version, refresh, syncToday, toggleHabit, setAmount, addHabit, updateHabit, deleteHabit, restoreHabit }),
-    [habits, today, status, version, refresh, syncToday, toggleHabit, setAmount, addHabit, updateHabit, deleteHabit, restoreHabit]
+    () => ({ habits, today, status, version, refresh, syncToday, toggleHabit, toggleSkip, setAmount, addHabit, updateHabit, deleteHabit, restoreHabit }),
+    [habits, today, status, version, refresh, syncToday, toggleHabit, toggleSkip, setAmount, addHabit, updateHabit, deleteHabit, restoreHabit]
   );
   return <HabitsContext.Provider value={value}>{children}</HabitsContext.Provider>;
 }

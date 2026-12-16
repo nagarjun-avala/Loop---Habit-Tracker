@@ -14,6 +14,7 @@ import { AppearanceSetting } from "./appearance-setting";
 import { api } from "@/lib/api";
 import { ChangeEmailDialog } from "./change-email-dialog";
 import { ChangePasswordDialog } from "./change-password-dialog";
+import { BreakSetting } from "./break-setting";
 import { DeleteAccountDialog } from "./delete-account-dialog";
 import { SignedInDevices } from "./signed-in-devices";
 import { WeekStartSetting } from "./week-start-setting";
@@ -85,6 +86,10 @@ export function SettingsView() {
               trigger={<Button variant="outline" className="mt-3 border-red-300 text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950">Delete account</Button>}
             />
           </div>
+        </SectionCard>
+
+        <SectionCard title="Take a break" description="Going away or unwell? Nothing is expected on these days, your streaks are kept, and no reminders are sent.">
+          <BreakSetting />
         </SectionCard>
 
         <SectionCard title="Signed-in devices" description="Browsers where you're signed in to Loop. Sign out any you don't recognise.">

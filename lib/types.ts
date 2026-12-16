@@ -36,6 +36,8 @@ export interface Habit {
   goal: Goal | null;
   /** Count habits: how far the day shown got. */
   amount: number;
+  /** Skipped on the day shown (on its own, or during a break): not expected, and not a miss. */
+  skipped: boolean;
 }
 
 export interface DaySummary {
