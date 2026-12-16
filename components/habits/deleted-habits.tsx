@@ -9,7 +9,9 @@ import type { ArchivedHabitDto } from "@/lib/api-types";
 import { useHabits } from "@/lib/habits-context";
 import { notify } from "@/lib/notify";
 import { describeSchedule } from "@/lib/schedule";
+import { colorFrom, iconFrom } from "@/lib/habit-look";
 import { formatTimeInput } from "@/lib/time";
+import { HabitBadge } from "./habit-badge";
 
 const deletedOn = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 
@@ -50,6 +52,7 @@ export function DeletedHabits() {
       <ul>
         {items.map((h) => (
           <li key={h.id} className="flex items-center gap-3 border-b border-muted py-2 last:border-0">
+            <HabitBadge name={h.name} icon={iconFrom(h.icon)} color={colorFrom(h.color)} className="opacity-60 max-[359px]:hidden" />
             <div className="min-w-0 flex-1">
               <p className="text-base font-medium sm:truncate">{h.name}</p>
               <p className="text-sm text-muted-foreground sm:truncate">

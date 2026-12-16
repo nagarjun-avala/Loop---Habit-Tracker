@@ -24,6 +24,9 @@ export interface HabitDto {
   note?: string | null;
   /** Place in the user's own order, or null if never put in order. Missing from an API older than reordering. */
   position?: number | null;
+  /** Icon and colour keys (see lib/habit-look.ts). Missing from an API older than icons. */
+  icon?: string | null;
+  color?: string | null;
 }
 
 /** A break from every habit, "from" to "to" inclusive. */
@@ -51,6 +54,8 @@ export interface ArchivedHabitDto {
   group: TimeOfDay;
   time: string | null;
   schedule: Schedule;
+  icon?: string | null;
+  color?: string | null;
   /** When it was deleted (ISO instant). */
   archivedAt: string;
 }

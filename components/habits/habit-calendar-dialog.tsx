@@ -12,6 +12,7 @@ import { useHabits } from "@/lib/habits-context";
 import { notify } from "@/lib/notify";
 import type { Habit } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { HabitBadge } from "./habit-badge";
 
 /** A month calendar for one habit: tap any day since it was created to mark it done or not done. */
 export function HabitCalendarDialog({ habit, trigger }: { habit: Habit; trigger: React.ReactNode }) {
@@ -88,7 +89,10 @@ export function HabitCalendarDialog({ habit, trigger }: { habit: Habit; trigger:
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle className="pr-8">{habit.name}</DialogTitle>
+          <DialogTitle className="flex items-center gap-2.5 pr-8">
+            <HabitBadge name={habit.name} icon={habit.icon} color={habit.color} size="sm" />
+            <span className="min-w-0 break-words">{habit.name}</span>
+          </DialogTitle>
           <DialogDescription>Tap a day to mark it done or not done.</DialogDescription>
         </DialogHeader>
 
