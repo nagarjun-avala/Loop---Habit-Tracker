@@ -16,6 +16,7 @@ import { ChangeEmailDialog } from "./change-email-dialog";
 import { ChangePasswordDialog } from "./change-password-dialog";
 import { BreakSetting } from "./break-setting";
 import { DeleteAccountDialog } from "./delete-account-dialog";
+import { SignedInDevices } from "./signed-in-devices";
 import { WeekStartSetting } from "./week-start-setting";
 
 export function SettingsView() {
@@ -89,6 +90,8 @@ export function SettingsView() {
 
         <SectionCard title="Take a break" description="Going away or unwell? Nothing is expected on these days, your streaks are kept, and no reminders are sent.">
           <BreakSetting />
+        <SectionCard title="Signed-in devices" description="Browsers where you're signed in to Loop. Sign out any you don't recognise.">
+          <SignedInDevices />
         </SectionCard>
       </div>
     </>
