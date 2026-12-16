@@ -3,7 +3,7 @@
 import * as React from "react";
 import { api } from "@/lib/api";
 import type { HabitDto } from "@/lib/api-types";
-import { habitFromDto, toggledOptimistically } from "@/lib/habit-mapper";
+import { habitFromDto, toggledOptimistically, withAmount } from "@/lib/habit-mapper";
 import { useHabits } from "@/lib/habits-context";
 import { notify } from "@/lib/notify";
 import type { Habit } from "@/lib/types";
@@ -14,7 +14,7 @@ import type { Habit } from "@/lib/types";
  * Editing a past day changes today's streaks too, so today's list is refreshed afterwards.
  */
 export function useDayHabits(date: string) {
-  const { today, habits: todayHabits, toggleHabit, syncToday } = useHabits();
+  const { today, habits: todayHabits, toggleHabit, setAmount: setTodayAmount, syncToday } = useHabits();
   const isToday = !date || date === today;
 
   const [past, setPast] = React.useState<{ date: string; habits: Habit[] } | null>(null);
@@ -65,5 +65,29 @@ export function useDayHabits(date: string) {
     [date, isToday, toggleHabit, syncToday]
   );
 
-  return { habits, isToday, loading: !loaded && !error, error, toggle };
+  const amountSeq = React.useRef(new Map<string, number>());
+  const setAmount = React.useCallback(
+    async (id: string, amount: number) => {
+      if (isToday) return setTodayAmount(id, amount);
+      const current = pastRef.current;
+      const before = current?.date === date ? current.habits.find((h) => h.id === id) : undefined;
+      if (!before?.goal || inFlight.current.has(id)) return;
+      const seq = (amountSeq.current.get(id) ?? 0) + 1;
+      amountSeq.current.set(id, seq);
+      const patch = (fn: (h: Habit) => Habit) =>
+        setPast((p) => (p && p.date === date ? { ...p, habits: p.habits.map((h) => (h.id === id ? fn(h) : h)) } : p));
+      patch((h) => withAmount(h, amount));
+      try {
+        const dto = await api.put<HabitDto>(`/habits/${id}/progress/${date}`, { amount });
+        if (amountSeq.current.get(id) === seq) patch(() => habitFromDto(dto));
+        void syncToday();
+      } catch (e) {
+        if (amountSeq.current.get(id) === seq) patch(() => before);
+        notify(e instanceof Error ? e.message : "Couldn’t update that day. Try again.");
+      }
+    },
+    [date, isToday, setTodayAmount, syncToday]
+  );
+
+  return { habits, isToday, loading: !loaded && !error, error, toggle, setAmount };
 }

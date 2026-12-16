@@ -1,4 +1,4 @@
-import type { DaySummary, Schedule, TimeOfDay } from "./types";
+import type { DaySummary, Goal, Schedule, TimeOfDay } from "./types";
 
 export interface HabitDto {
   id: string;
@@ -16,6 +16,9 @@ export interface HabitDto {
   weekDone?: number;
   weekTarget?: number;
   rate7: number | null;
+  /** Missing from an API older than count goals. */
+  goal?: Goal | null;
+  amount?: number;
 }
 
 /** A browser signed in to the account. */

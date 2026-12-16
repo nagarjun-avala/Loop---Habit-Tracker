@@ -82,7 +82,10 @@ const dto = (h, asOf = TODAY) => ({
   ...(h.schedule.type === "weekly" ? { weekDone: countIn(h.dates, startOfWeek(asOf), asOf), weekTarget: h.schedule.times } : {}),
   rate7: rate7(h.schedule, h.dates, asOf),
   history: Array.from({ length: 7 }, (_, i) => h.dates.has(addDays(asOf, i - 7))),
+  goal: h.goal ?? null,
+  amount: h.goal ? Math.max(h.amounts?.get(asOf) ?? 0, h.dates.has(asOf) ? h.goal.target : 0) : h.dates.has(asOf) ? 1 : 0,
 });
+const goalFrom = (g) => (g ? { target: g.target, unit: g.unit || null } : null);
 function dayStats(u, date) {
   let total = 0, done = 0;
   for (const h of u.habits) {
@@ -193,7 +196,7 @@ async function route(req, res, url, user) {
     if (m === "POST") {
       if (!(body.name ?? "").trim()) throw bad("Name is required");
       if (body.group !== "Anytime" && !body.time) throw bad("Pick a time, or choose Anytime");
-      const h = { id: `h${S.nextId++}`, name: body.name.trim(), group: body.group, time: body.group === "Anytime" ? null : body.time, schedule: body.schedule ?? { type: "daily" }, created: TODAY, dates: new Set() };
+      const h = { id: `h${S.nextId++}`, name: body.name.trim(), group: body.group, time: body.group === "Anytime" ? null : body.time, schedule: body.schedule ?? { type: "daily" }, goal: goalFrom(body.goal), amounts: new Map(), created: TODAY, dates: new Set() };
       user.habits.push(h);
       return [201, dto(h)];
     }
@@ -214,6 +217,7 @@ async function route(req, res, url, user) {
     if (m === "GET") return [200, dto(h)];
     if (m === "PATCH") {
       for (const k of ["name", "group", "time", "schedule"]) if (k in body) h[k] = body[k];
+      if ("goal" in body) h.goal = goalFrom(body.goal);
       if (h.group === "Anytime") h.time = null;
       else if (!h.time) throw bad("Pick a time, or choose Anytime");
       return [200, dto(h)];
@@ -230,7 +234,18 @@ async function route(req, res, url, user) {
       if (date > TODAY) throw bad("Can't record a check-in for a future date");
       if (date < h.created) throw bad("This habit didn't exist yet on that day");
       h.dates.add(date);
-    } else h.dates.delete(date);
+      if (h.goal) (h.amounts ??= new Map()).set(date, Math.max(h.amounts.get(date) ?? 0, h.goal.target));
+    } else { h.dates.delete(date); h.amounts?.delete(date); }
+    return [200, dto(h, date)];
+  }
+  if ((r = /^\/api\/v1\/habits\/([^/]+)\/progress\/([^/]+)$/.exec(path)) && m === "PUT") {
+    need(); const h = habitById(r[1]); const date = r[2] === "today" ? TODAY : r[2];
+    if (!h.goal) throw bad("This habit has no count goal");
+    if (date > TODAY) throw bad("Can't record a check-in for a future date");
+    const amount = body.amount;
+    if (!Number.isInteger(amount) || amount < 0 || amount > 10000) throw bad("Invalid amount");
+    (h.amounts ??= new Map()).set(date, amount);
+    if (amount >= h.goal.target) h.dates.add(date); else h.dates.delete(date);
     return [200, dto(h, date)];
   }
 

@@ -19,6 +19,7 @@ export function HabitManageRow({ habit }: { habit: Habit }) {
         <p className="text-base font-medium sm:truncate">{habit.name}</p>
         <p className="text-sm text-muted-foreground sm:truncate">
           {habit.time ?? "Any time"}
+          {habit.goal && ` · Goal ${habit.goal.target}${habit.goal.unit ? ` ${habit.goal.unit}` : ""}`}
           {/* below laptop width there is no separate "how often" column, so it goes under the name */}
           {habit.schedule.type !== "daily" && <span className="lg:hidden"> · {schedule}</span>}
         </p>
