@@ -31,6 +31,8 @@ interface HabitsContextValue {
   addHabit: (input: NewHabit) => Promise<void>;
   updateHabit: (id: string, input: Partial<NewHabit>) => Promise<void>;
   deleteHabit: (id: string) => Promise<void>;
+  /** Bring back a deleted habit, with its history. */
+  restoreHabit: (id: string) => Promise<void>;
 }
 
 // timed habits by time, Anytime habits after them (they keep the order they came in)
@@ -161,9 +163,15 @@ export function HabitsProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const restoreHabit = React.useCallback(async (id: string) => {
+    const dto = await api.post<HabitDto>(`/habits/${id}/restore`, {});
+    setHabits((hs) => [...hs.filter((h) => h.id !== id), habitFromDto(dto)].sort(byTime));
+    bump();
+  }, []);
+
   const value = React.useMemo(
-    () => ({ habits, today, status, version, refresh, syncToday, toggleHabit, addHabit, updateHabit, deleteHabit }),
-    [habits, today, status, version, refresh, syncToday, toggleHabit, addHabit, updateHabit, deleteHabit]
+    () => ({ habits, today, status, version, refresh, syncToday, toggleHabit, addHabit, updateHabit, deleteHabit, restoreHabit }),
+    [habits, today, status, version, refresh, syncToday, toggleHabit, addHabit, updateHabit, deleteHabit, restoreHabit]
   );
   return <HabitsContext.Provider value={value}>{children}</HabitsContext.Provider>;
 }
