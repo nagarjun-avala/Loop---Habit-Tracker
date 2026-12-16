@@ -20,6 +20,7 @@ const PAGES: { name: string; path: string; ready: (p: Page) => ReturnType<Page["
   { name: "Today", path: "/", ready: (p) => ring(p) },
   { name: "Habits", path: "/habits", ready: (p) => p.getByText("8 habits") },
   { name: "Analytics", path: "/analytics", ready: (p) => p.getByRole("heading", { name: "By habit" }) },
+  { name: "Habit history", path: "/habits/h5", ready: (p) => p.getByRole("heading", { name: "History" }) },
   { name: "Settings", path: "/settings", ready: (p) => p.getByRole("heading", { name: "Daily reminder" }) },
 ];
 

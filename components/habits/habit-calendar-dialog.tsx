@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -15,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { HabitBadge } from "./habit-badge";
 
 /** A month calendar for one habit: tap any day since it was created to mark it done or not done. */
-export function HabitCalendarDialog({ habit, trigger }: { habit: Habit; trigger: React.ReactNode }) {
+export function HabitCalendarDialog({ habit, trigger, historyLink = true }: { habit: Habit; trigger: React.ReactNode; historyLink?: boolean }) {
   const { today, syncToday } = useHabits();
   const { user } = useAuth();
   const weekStartsOn = user?.weekStartsOn ?? 1;
@@ -141,9 +142,16 @@ export function HabitCalendarDialog({ habit, trigger }: { habit: Habit; trigger:
                 );
               })}
             </div>
-            <p className="mt-4 text-sm text-muted-foreground">
-              {ready ? `${count} ${count === 1 ? "day" : "days"} done in ${formatMonth(month).split(" ")[0]}` : "Loading…"}
-            </p>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm">
+              <p className="text-muted-foreground">
+                {ready ? `${count} ${count === 1 ? "day" : "days"} done in ${formatMonth(month).split(" ")[0]}` : "Loading…"}
+              </p>
+              {historyLink && (
+                <Link href={`/habits/${habit.id}`} className="rounded-sm font-medium text-success hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  Stats and full history
+                </Link>
+              )}
+            </div>
             {ready && data && data.notes.size > 0 && (
               <section aria-label="Notes this month" className="mt-4 border-t pt-3">
                 <h3 className="mb-2 text-sm font-semibold">Notes</h3>

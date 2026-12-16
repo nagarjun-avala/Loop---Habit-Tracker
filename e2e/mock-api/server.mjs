@@ -52,6 +52,52 @@ function rate7(s, set, asOf, sk = NONE) {
   return counted ? Math.round((done / counted) * 100) : null;
 }
 
+
+// ---------- habit history (mirrors loop-server/src/lib/history.ts) ----------
+function dayStatus(h, d, sk) {
+  if (d > TODAY) return "future";
+  if (d < h.created) return "none";
+  if (h.dates.has(d)) return "done";
+  if (sk.has(d)) return "skipped";
+  if (dueOn(h.schedule, d, h.dates, sk)) return d === TODAY ? "pending" : "missed";
+  return "rest";
+}
+const tally = (st) => { const done = st.filter((x) => x === "done").length, expected = done + st.filter((x) => x === "missed").length; return { done, expected, rate: expected ? Math.round((done / expected) * 100) : null }; };
+function streakRuns(h, sk) {
+  const unit = h.schedule.type === "weekly" ? "week" : "day";
+  let best = null, run = 0, from = "";
+  const extend = (a, b) => { if (run === 0) from = a; run++; if (!best || run >= best.length) best = { length: run, unit, from, to: b }; };
+  let first = h.created; for (const d of h.dates) if (d < first) first = d;
+  if (h.schedule.type === "weekly") {
+    for (let ws = startOfWeek(first); ws <= startOfWeek(TODAY); ws = addDays(ws, 7)) {
+      const ds = []; for (let i = 0; i < 7; i++) { const d = addDays(ws, i); if (d <= TODAY && h.dates.has(d)) ds.push(d); }
+      const t = weekTarget(h.schedule, sk, ws);
+      if (t === 0 && ds.length === 0) continue;
+      if (ds.length >= t) extend(ds[0] ?? ws, ds.at(-1) ?? ws); else if (ws !== startOfWeek(TODAY)) run = 0;
+    }
+  } else {
+    for (let d = first; d <= TODAY; d = addDays(d, 1)) {
+      if (h.schedule.type === "days" && !h.schedule.days.includes(weekday(d))) continue;
+      if (h.dates.has(d)) extend(d, d); else if (!sk.has(d) && d !== TODAY) run = 0;
+    }
+  }
+  return { best, current: run };
+}
+function history(h, year) {
+  const sk = skipsOf(h), goal = h.goal;
+  const amountOn = (d, st) => Math.max(h.amounts?.get(d) ?? 0, st === "done" ? goal.target : 0);
+  const days = [];
+  for (let d = `${year}-01-01`; d <= `${year}-12-31`; d = addDays(d, 1)) { const status = dayStatus(h, d, sk); days.push(goal ? { date: d, status, amount: amountOn(d, status) } : { date: d, status }); }
+  const sum = (l) => l.reduce((n, d) => n + (d.amount ?? 0), 0);
+  const months = Array.from({ length: 12 }, (_, i) => { const month = `${year}-${String(i + 1).padStart(2, "0")}`, l = days.filter((d) => d.date.startsWith(month)); return { month, ...tally(l.map((d) => d.status)), ...(goal ? { amount: sum(l) } : {}) }; });
+  const all = []; for (let d = h.created; d <= TODAY; d = addDays(d, 1)) all.push(dayStatus(h, d, sk));
+  const runs = streakRuns(h, sk);
+  let first = h.created; for (const d of h.dates) if (d < first) first = d;
+  return { habit: dto(h), year, firstYear: Number(first.slice(0, 4)), today: TODAY, startDate: h.created, days, months,
+    yearTotal: { ...tally(days.map((d) => d.status)), ...(goal ? { amount: sum(days) } : {}) },
+    allTime: { ...tally(all), checkIns: [...h.dates].filter((d) => d <= TODAY).length, bestStreak: runs.best, currentStreak: runs.current, streakUnit: h.schedule.type === "weekly" ? "week" : "day" } };
+}
+
 // ---------- state ----------
 const run = (end, n) => Array.from({ length: n }, (_, i) => addDays(end, -i));
 function fresh() {
@@ -278,6 +324,11 @@ async function route(req, res, url, user) {
       return [200, dto(h)];
     }
     if (m === "DELETE") { user.habits = user.habits.filter((x) => x !== h); (user.archived ??= []).unshift(Object.assign(h, { archivedAt: new Date().toISOString() })); return [204]; }
+  }
+  if ((r = /^\/api\/v1\/habits\/([^/]+)\/history$/.exec(path)) && m === "GET") {
+    need(); const h = habitById(r[1]); const year = Number(q.get("year") ?? TODAY.slice(0, 4));
+    if (year > Number(TODAY.slice(0, 4))) throw bad("That year hasn't happened yet");
+    return [200, history(h, year)];
   }
   if ((r = /^\/api\/v1\/habits\/([^/]+)\/completions$/.exec(path)) && m === "GET") {
     need(); const h = habitById(r[1]); const month = q.get("month") ?? TODAY.slice(0, 7);
