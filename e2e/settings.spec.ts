@@ -34,6 +34,21 @@ test.describe("profile and preferences", () => {
     expect(order.slice(0, 2)).toEqual(["save", "logout"]);
   });
 
+  test("the first day of the week is saved and orders the weekday picker", async ({ signedIn: page }) => {
+    await page.goto("/settings");
+    const done = saved(page, "weekStartsOn");
+    await page.getByLabel("Week starts on").selectOption("Sunday");
+    await done;
+    await page.reload();
+    await expect(page.getByLabel("Week starts on")).toHaveValue("0");
+
+    await openToday(page);
+    await page.getByRole("button", { name: "Add habit" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("radio", { name: "Some days" }).click();
+    await expect(dialog.getByRole("group", { name: "Days of the week" }).getByRole("button").first()).toHaveText("Sun");
+  });
+
   test("the theme can be chosen and is remembered", async ({ signedIn: page }) => {
     await page.goto("/settings");
     await page.getByRole("radio", { name: "Dark" }).click();

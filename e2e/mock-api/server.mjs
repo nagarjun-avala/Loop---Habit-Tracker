@@ -213,6 +213,17 @@ async function route(req, res, url, user) {
       return [201, dto(h)];
     }
   }
+  if (path === "/api/v1/habits/archived" && m === "GET") {
+    need();
+    return [200, { habits: (user.archived ?? []).map((h) => ({ id: h.id, name: h.name, group: h.group, time: h.time, schedule: h.schedule, archivedAt: h.archivedAt })) }];
+  }
+  if ((r = /^\/api\/v1\/habits\/([^/]+)\/restore$/.exec(path)) && m === "POST") {
+    need(); const i = (user.archived ?? []).findIndex((h) => h.id === r[1]);
+    if (i < 0) throw new HttpError(404, "NOT_FOUND", "Habit not found");
+    const [h] = user.archived.splice(i, 1); delete h.archivedAt;
+    user.habits.push(h);
+    return [200, dto(h)];
+  }
   if ((r = /^\/api\/v1\/habits\/([^/]+)$/.exec(path))) {
     need(); const h = habitById(r[1]);
     if (m === "GET") return [200, dto(h)];
@@ -223,7 +234,7 @@ async function route(req, res, url, user) {
       else if (!h.time) throw bad("Pick a time, or choose Anytime");
       return [200, dto(h)];
     }
-    if (m === "DELETE") { user.habits = user.habits.filter((x) => x !== h); return [204]; }
+    if (m === "DELETE") { user.habits = user.habits.filter((x) => x !== h); (user.archived ??= []).unshift(Object.assign(h, { archivedAt: new Date().toISOString() })); return [204]; }
   }
   if ((r = /^\/api\/v1\/habits\/([^/]+)\/completions$/.exec(path)) && m === "GET") {
     need(); const h = habitById(r[1]); const month = q.get("month") ?? TODAY.slice(0, 7);
