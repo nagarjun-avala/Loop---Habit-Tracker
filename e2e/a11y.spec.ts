@@ -8,6 +8,7 @@ const SIGNED_IN = [
   { name: "Today", path: "/", ready: (p: Page) => ring(p) },
   { name: "Habits", path: "/habits", ready: (p: Page) => p.getByText("8 habits") },
   { name: "Analytics", path: "/analytics", ready: (p: Page) => p.getByRole("heading", { name: "By habit" }) },
+  { name: "Habit history", path: "/habits/h5", ready: (p: Page) => p.getByRole("heading", { name: "History" }) },
   { name: "Settings", path: "/settings", ready: (p: Page) => p.getByRole("heading", { name: "Daily reminder" }) },
 ];
 

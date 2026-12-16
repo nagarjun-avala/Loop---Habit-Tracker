@@ -108,3 +108,35 @@ export interface MonthCompletions {
   startDate: string;
   today: string;
 }
+
+/** What happened to a habit on one day (see GET /habits/:id/history). */
+export type DayStatus = "done" | "missed" | "pending" | "skipped" | "rest" | "none" | "future";
+
+export interface Tally {
+  done: number;
+  /** done + missed: days that counted */
+  expected: number;
+  /** null when nothing counted */
+  rate: number | null;
+}
+
+export interface StreakRun {
+  length: number;
+  unit: "day" | "week";
+  /** first and last check-in of the run */
+  from: string;
+  to: string;
+}
+
+export interface HabitHistory {
+  habit: HabitDto;
+  year: number;
+  firstYear: number;
+  today: string;
+  startDate: string;
+  /** every day of the year, 1 January first; `amount` only for count habits */
+  days: { date: string; status: DayStatus; amount?: number }[];
+  months: (Tally & { month: string; amount?: number })[];
+  yearTotal: Tally & { amount?: number };
+  allTime: Tally & { checkIns: number; bestStreak: StreakRun | null; currentStreak: number; streakUnit: "day" | "week" };
+}
