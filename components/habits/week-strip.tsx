@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { WeekStripSkeleton } from "@/components/skeletons/blocks";
 import { formatRange } from "@/lib/calendar";
 import { cn } from "@/lib/utils";
 import type { DaySummary } from "@/lib/types";
@@ -15,15 +16,7 @@ interface WeekStripProps {
 }
 
 export function WeekStrip({ days, selected, onSelect, onPrev, onNext, nextDisabled }: WeekStripProps) {
-  if (days.length === 0) {
-    return (
-      <div className="grid grid-cols-7 gap-1.5 md:gap-2.5" aria-hidden>
-        {Array.from({ length: 7 }, (_, i) => (
-          <div key={i} className="h-[84px] animate-pulse rounded-2xl border bg-card" />
-        ))}
-      </div>
-    );
-  }
+  if (days.length === 0) return <WeekStripSkeleton />;
 
   const first = days[0]?.isoDate;
   const last = days[days.length - 1]?.isoDate;
