@@ -44,7 +44,7 @@ export function HabitRow({ habit, onToggle, onAmount, onSkip, onNote }: HabitRow
         label={`Mark ${habit.name} ${habit.done ? "incomplete" : "done"}`}
         onToggle={() => onToggle(habit.id)}
       />
-      <HabitBadge name={habit.name} icon={habit.icon} color={habit.color} className={cn("max-[359px]:hidden", rest && "opacity-60")} />
+      <HabitBadge name={habit.name} icon={habit.icon} color={habit.color} className={cn("max-[359px]:hidden lg:max-xl:hidden", rest && "opacity-60")} />
       <div className="min-w-0 flex-1">
         <p className={cn("text-base font-medium", (habit.done || rest) && "text-muted-foreground", habit.done && "line-through")}>{habit.name}</p>
         <p className="text-sm text-muted-foreground">
