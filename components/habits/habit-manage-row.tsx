@@ -5,6 +5,7 @@ import { describeSchedule, streakLabel } from "@/lib/schedule";
 import type { Habit } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { DeleteHabitDialog } from "./delete-habit-dialog";
+import { HabitBadge } from "./habit-badge";
 import { HabitCalendarDialog } from "./habit-calendar-dialog";
 import { HABIT_COLUMNS } from "./habit-columns";
 import { HabitFormDialog } from "./habit-form-dialog";
@@ -51,6 +52,8 @@ export function HabitManageRow({ habit, dragHandle, dragging, style, ref }: Habi
             <GripVertical className="h-4 w-4" aria-hidden />
           </button>
         )}
+        {/* only where the name column has room (tablets, wide screens); Today and Analytics show it at every width */}
+        <HabitBadge name={habit.name} icon={habit.icon} color={habit.color} size="sm" className="mr-2 hidden sm:flex lg:max-xl:hidden" />
         <div className="min-w-0 flex-1">
           <p className="text-base font-medium sm:truncate">{habit.name}</p>
           <p className="text-sm text-muted-foreground sm:truncate">

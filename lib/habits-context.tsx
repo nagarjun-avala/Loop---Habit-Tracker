@@ -3,6 +3,7 @@
 import * as React from "react";
 import { api } from "@/lib/api";
 import type { HabitDto } from "@/lib/api-types";
+import type { HabitColor, HabitIcon } from "@/lib/habit-look";
 import { notify } from "@/lib/notify";
 import { useSettings, type LoadStatus } from "@/lib/settings-context";
 import { habitFromDto, skippedOptimistically, toggledOptimistically, withAmount } from "@/lib/habit-mapper";
@@ -17,6 +18,9 @@ export interface NewHabit {
   schedule: Schedule;
   /** A count goal, or null for done/not-done. Left out on an edit: unchanged. */
   goal?: Goal | null;
+  /** Null for none. Left out on an edit: unchanged. */
+  icon?: HabitIcon | null;
+  color?: HabitColor | null;
 }
 
 interface HabitsContextValue {

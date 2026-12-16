@@ -13,6 +13,8 @@ import { timedGroups } from "@/lib/constants";
 import { groupForTime, toInputTime } from "@/lib/time";
 import { DAILY } from "@/lib/schedule";
 import type { Habit, Schedule, TimedGroup } from "@/lib/types";
+import type { HabitColor, HabitIcon } from "@/lib/habit-look";
+import { LookPicker } from "./look-picker";
 import { SchedulePicker } from "./schedule-picker";
 
 const MAX_NAME = 60;
@@ -39,6 +41,8 @@ export function HabitFormDialog({ trigger, habit }: HabitFormDialogProps) {
   const [hasGoal, setHasGoal] = React.useState(false);
   const [target, setTarget] = React.useState("8");
   const [unit, setUnit] = React.useState("");
+  const [icon, setIcon] = React.useState<HabitIcon | null>(null);
+  const [color, setColor] = React.useState<HabitColor | null>(null);
   const [goalError, setGoalError] = React.useState<string>();
   const [error, setError] = React.useState<string>();
   const [formError, setFormError] = React.useState<string>();
@@ -55,6 +59,8 @@ export function HabitFormDialog({ trigger, habit }: HabitFormDialogProps) {
       setHasGoal(!!habit?.goal);
       setTarget(String(habit?.goal?.target ?? 8));
       setUnit(habit?.goal?.unit ?? "");
+      setIcon(habit?.icon ?? null);
+      setColor(habit?.color ?? null);
       setGoalError(undefined);
       setError(undefined);
       setFormError(undefined);
@@ -83,8 +89,8 @@ export function HabitFormDialog({ trigger, habit }: HabitFormDialogProps) {
     setSubmitting(true);
     setFormError(undefined);
     try {
-      if (habit) await updateHabit(habit.id, { name, ...timing, schedule, goal });
-      else await addHabit({ name, ...timing, schedule, goal });
+      if (habit) await updateHabit(habit.id, { name, ...timing, schedule, goal, icon, color });
+      else await addHabit({ name, ...timing, schedule, goal, icon, color });
       setOpen(false);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Something went wrong. Try again.");
@@ -118,6 +124,7 @@ export function HabitFormDialog({ trigger, habit }: HabitFormDialogProps) {
                 }}
               />
             </Field>
+            <LookPicker name={name} icon={icon} color={color} onIconChange={setIcon} onColorChange={setColor} />
             <div className="flex items-center justify-between gap-4">
               <div>
                 <p className="text-sm font-semibold">Set a time</p>

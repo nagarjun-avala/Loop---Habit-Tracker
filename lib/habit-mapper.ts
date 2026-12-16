@@ -1,4 +1,5 @@
 import type { HabitDto } from "@/lib/api-types";
+import { colorFrom, iconFrom } from "@/lib/habit-look";
 import { formatTimeInput } from "@/lib/time";
 import type { Habit } from "@/lib/types";
 
@@ -22,6 +23,8 @@ export const habitFromDto = (d: HabitDto): Habit => ({
   skipped: d.skipped ?? false,
   note: d.note ?? null,
   position: d.position ?? null,
+  icon: iconFrom(d.icon),
+  color: colorFrom(d.color),
 });
 
 /**

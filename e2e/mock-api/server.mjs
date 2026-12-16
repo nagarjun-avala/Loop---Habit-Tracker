@@ -100,6 +100,8 @@ const dto = (h, asOf = TODAY, sk = skipsOf(h)) => ({
   goal: h.goal ?? null,
   note: h.notes?.get(asOf) ?? null,
   position: h.position ?? null,
+  icon: h.icon ?? null,
+  color: h.color ?? null,
   amount: h.goal ? Math.max(h.amounts?.get(asOf) ?? 0, h.dates.has(asOf) ? h.goal.target : 0) : h.dates.has(asOf) ? 1 : 0,
 });
 const goalFrom = (g) => (g ? { target: g.target, unit: g.unit || null } : null);
@@ -231,7 +233,7 @@ async function route(req, res, url, user) {
     if (m === "POST") {
       if (!(body.name ?? "").trim()) throw bad("Name is required");
       if (body.group !== "Anytime" && !body.time) throw bad("Pick a time, or choose Anytime");
-      const h = { id: `h${S.nextId++}`, name: body.name.trim(), group: body.group, time: body.group === "Anytime" ? null : body.time, schedule: body.schedule ?? { type: "daily" }, goal: goalFrom(body.goal), amounts: new Map(), created: TODAY, dates: new Set() };
+      const h = { id: `h${S.nextId++}`, name: body.name.trim(), group: body.group, time: body.group === "Anytime" ? null : body.time, schedule: body.schedule ?? { type: "daily" }, goal: goalFrom(body.goal), icon: body.icon ?? null, color: body.color ?? null, amounts: new Map(), created: TODAY, dates: new Set() };
       user.habits.push(h);
       return [201, dto(h)];
     }
@@ -247,7 +249,7 @@ async function route(req, res, url, user) {
   }
   if (path === "/api/v1/habits/archived" && m === "GET") {
     need();
-    return [200, { habits: (user.archived ?? []).map((h) => ({ id: h.id, name: h.name, group: h.group, time: h.time, schedule: h.schedule, archivedAt: h.archivedAt })) }];
+    return [200, { habits: (user.archived ?? []).map((h) => ({ id: h.id, name: h.name, group: h.group, time: h.time, schedule: h.schedule, icon: h.icon ?? null, color: h.color ?? null, archivedAt: h.archivedAt })) }];
   }
   if ((r = /^\/api\/v1\/habits\/([^/]+)\/restore$/.exec(path)) && m === "POST") {
     need(); const i = (user.archived ?? []).findIndex((h) => h.id === r[1]);
@@ -261,7 +263,7 @@ async function route(req, res, url, user) {
     if (m === "GET") return [200, dto(h)];
     if (m === "PATCH") {
       if ("group" in body && body.group !== h.group) h.position = null; // to the end of its new group, like the real API
-      for (const k of ["name", "group", "time", "schedule"]) if (k in body) h[k] = body[k];
+      for (const k of ["name", "group", "time", "schedule", "icon", "color"]) if (k in body) h[k] = body[k];
       if ("goal" in body) h.goal = goalFrom(body.goal);
       if (h.group === "Anytime") h.time = null;
       else if (!h.time) throw bad("Pick a time, or choose Anytime");
