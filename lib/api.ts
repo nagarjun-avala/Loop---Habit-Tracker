@@ -47,10 +47,28 @@ async function request<T>(method: string, path: string, body?: unknown, options:
   return json as T;
 }
 
+/** A file from the API (an export): its bytes and the name the server gave it. Errors come back as JSON like any other call. */
+async function download(path: string, fallbackName: string): Promise<{ blob: Blob; filename: string }> {
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}${path}`, { credentials: "include" });
+  } catch {
+    throw new ApiError(0, "NETWORK", "Can’t reach the server.");
+  }
+  if (!res.ok) {
+    const json = await res.json().catch(() => null);
+    if (res.status === 401) onUnauthorized?.();
+    throw new ApiError(res.status, json?.error?.code ?? "ERROR", json?.error?.message ?? res.statusText);
+  }
+  const name = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1];
+  return { blob: await res.blob(), filename: name ?? fallbackName };
+}
+
 export const api = {
   get: <T>(path: string) => request<T>("GET", path),
   post: <T>(path: string, body: unknown) => request<T>("POST", path, body),
   patch: <T>(path: string, body: unknown, options?: RequestOptions) => request<T>("PATCH", path, body, options),
   put: <T>(path: string, body?: unknown) => request<T>("PUT", path, body),
   del: <T = void>(path: string, body?: unknown) => request<T>("DELETE", path, body),
+  download,
 };

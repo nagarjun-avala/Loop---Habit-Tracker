@@ -252,6 +252,25 @@ async function route(req, res, url, user) {
     if (p.from >= TODAY) S.pauses = S.pauses.filter((x) => x !== p); else p.to = addDays(TODAY, -1);
     return [204];
   }
+  if (path === "/api/v1/me/export" && m === "GET") {
+    const u = need();
+    const format = url.searchParams.get("format") ?? "json";
+    if (format !== "json" && format !== "csv") throw bad("Invalid enum value. Expected 'json' | 'csv'");
+    res.setHeader("content-disposition", `attachment; filename="loop-export-${TODAY}.${format === "csv" ? "zip" : "json"}"`);
+    if (format === "csv") {
+      // not a real ZIP: the app only saves the bytes, so a stand-in body is enough to check what it does with them
+      res.setHeader("content-type", "application/zip");
+      return [200, Buffer.from("PK mock zip")];
+    }
+    const habits = u.habits ?? [];
+    return [200, {
+      format: "loop-export", version: 1, exportedAt: new Date().toISOString(), today: TODAY,
+      account: { email: u.email, name: u.name, timezone: u.timezone },
+      habits: habits.map((h) => ({ id: h.id, name: h.name, group: h.group, time: h.time, schedule: h.schedule })),
+      checkIns: habits.flatMap((h) => [...h.dates].map((date) => ({ habitId: h.id, date }))),
+      progress: [], skips: [], notes: [], pauses: S.pauses ?? [],
+    }];
+  }
   if (path === "/api/v1/me/sessions" || (r = /^\/api\/v1\/me\/sessions\/([^/]+)$/.exec(path))) {
     const u = need(); const mine = cookieOf(req);
     const own = [...S.sessions].filter(([, email]) => email === u.email).map(([token]) => ({ token, ...(S.sessionMeta?.get(token) ?? { id: token.slice(0, 24), userAgent: null, createdAt: new Date().toISOString() }) }));
@@ -398,7 +417,7 @@ http.createServer(async (req, res) => {
     const fi = S.failNext.findIndex((f) => f.method === req.method && url.pathname.includes(f.match));
     if (fi >= 0 && !url.pathname.startsWith("/__test")) { S.failNext.splice(fi, 1); throw new HttpError(500, "INTERNAL", "Injected failure"); }
     const [status, payload] = await route(req, res, url, sessionUser(req));
-    res.statusCode = status; res.end(payload === undefined ? "" : JSON.stringify(payload));
+    res.statusCode = status; res.end(payload === undefined ? "" : Buffer.isBuffer(payload) ? payload : JSON.stringify(payload));
   } catch (e) {
     res.statusCode = e.status ?? 500;
     res.end(JSON.stringify({ error: { code: e.code ?? "INTERNAL", message: e.message } }));
