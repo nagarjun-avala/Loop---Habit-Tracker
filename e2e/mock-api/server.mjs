@@ -96,6 +96,7 @@ const dto = (h, asOf = TODAY, sk = skipsOf(h)) => ({
   skipped: !h.dates.has(asOf) && sk.has(asOf),
   history: Array.from({ length: 7 }, (_, i) => h.dates.has(addDays(asOf, i - 7))),
   goal: h.goal ?? null,
+  note: h.notes?.get(asOf) ?? null,
   amount: h.goal ? Math.max(h.amounts?.get(asOf) ?? 0, h.dates.has(asOf) ? h.goal.target : 0) : h.dates.has(asOf) ? 1 : 0,
 });
 const goalFrom = (g) => (g ? { target: g.target, unit: g.unit || null } : null);
@@ -257,7 +258,7 @@ async function route(req, res, url, user) {
   }
   if ((r = /^\/api\/v1\/habits\/([^/]+)\/completions$/.exec(path)) && m === "GET") {
     need(); const h = habitById(r[1]); const month = q.get("month") ?? TODAY.slice(0, 7);
-    return [200, { habitId: h.id, month, dates: [...h.dates].filter((d) => d.startsWith(month)).sort(), startDate: h.created, today: TODAY }];
+    return [200, { habitId: h.id, month, dates: [...h.dates].filter((d) => d.startsWith(month)).sort(), notes: [...(h.notes ?? new Map())].filter(([d]) => d.startsWith(month)).sort(([a], [b]) => a.localeCompare(b)).map(([date, text]) => ({ date, text })), startDate: h.created, today: TODAY }];
   }
   if ((r = /^\/api\/v1\/habits\/([^/]+)\/completions\/([^/]+)$/.exec(path)) && (m === "PUT" || m === "DELETE")) {
     need(); const h = habitById(r[1]); const date = r[2] === "today" ? TODAY : r[2];
@@ -267,6 +268,15 @@ async function route(req, res, url, user) {
       h.dates.add(date); h.skips?.delete(date);
       if (h.goal) (h.amounts ??= new Map()).set(date, Math.max(h.amounts.get(date) ?? 0, h.goal.target));
     } else { h.dates.delete(date); h.amounts?.delete(date); }
+    return [200, dto(h, date)];
+  }
+  if ((r = /^\/api\/v1\/habits\/([^/]+)\/notes\/([^/]+)$/.exec(path)) && (m === "PUT" || m === "DELETE")) {
+    need(); const h = habitById(r[1]); const date = r[2] === "today" ? TODAY : r[2];
+    const text = m === "PUT" ? String(body.text ?? "").trim() : "";
+    if (text.length > 500) throw bad("Keep notes to 500 characters or fewer");
+    if (date > TODAY) throw bad("Can't add a note to a future day");
+    if (date < h.created) throw bad("This habit didn't exist yet on that day");
+    if (text) (h.notes ??= new Map()).set(date, text); else h.notes?.delete(date);
     return [200, dto(h, date)];
   }
   if ((r = /^\/api\/v1\/habits\/([^/]+)\/skips\/([^/]+)$/.exec(path)) && (m === "PUT" || m === "DELETE")) {

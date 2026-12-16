@@ -38,6 +38,8 @@ export interface Habit {
   amount: number;
   /** Skipped on the day shown (on its own, or during a break): not expected, and not a miss. */
   skipped: boolean;
+  /** A note on the day shown, or null. */
+  note: string | null;
 }
 
 export interface DaySummary {

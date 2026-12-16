@@ -112,8 +112,8 @@ export function TodayView() {
               <p className="py-6 text-sm text-muted-foreground">No habits existed on this day yet.</p>
             ) : (
               <>
-                {groupOrder.map((g) => <HabitGroup key={g} title={g} habits={listed.filter((h) => h.group === g)} onToggle={day.toggle} onAmount={day.setAmount} onSkip={day.toggleSkip} />)}
-                <HabitGroup title={isPast ? "Not scheduled that day" : "Not scheduled today"} habits={rest} onToggle={day.toggle} onAmount={day.setAmount} />
+                {groupOrder.map((g) => <HabitGroup key={g} title={g} habits={listed.filter((h) => h.group === g)} onToggle={day.toggle} onAmount={day.setAmount} onSkip={day.toggleSkip} onNote={day.setNote} />)}
+                <HabitGroup title={isPast ? "Not scheduled that day" : "Not scheduled today"} habits={rest} onToggle={day.toggle} onAmount={day.setAmount} onNote={day.setNote} />
               </>
             )}
           </Card>
