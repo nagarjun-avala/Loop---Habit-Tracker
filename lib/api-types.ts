@@ -18,6 +18,17 @@ export interface HabitDto {
   rate7: number | null;
 }
 
+/** A deleted habit that can be brought back. */
+export interface ArchivedHabitDto {
+  id: string;
+  name: string;
+  group: TimeOfDay;
+  time: string | null;
+  schedule: Schedule;
+  /** When it was deleted (ISO instant). */
+  archivedAt: string;
+}
+
 export interface MeDto {
   id: string;
   email: string;
