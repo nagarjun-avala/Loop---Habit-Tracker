@@ -20,6 +20,8 @@ export interface HabitDto {
   goal?: Goal | null;
   amount?: number;
   skipped?: boolean;
+  /** Missing from an API older than notes. */
+  note?: string | null;
 }
 
 /** A break from every habit, "from" to "to" inclusive. */
@@ -91,6 +93,8 @@ export interface MonthCompletions {
   month: string;
   /** days in that month with a check-in */
   dates: string[];
+  /** days in that month with a note, oldest first (missing from an API older than notes) */
+  notes?: { date: string; text: string }[];
   /** first day a check-in makes sense (the day the habit was created) */
   startDate: string;
   today: string;

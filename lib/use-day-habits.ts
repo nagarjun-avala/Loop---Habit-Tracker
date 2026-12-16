@@ -14,7 +14,7 @@ import type { Habit } from "@/lib/types";
  * Editing a past day changes today's streaks too, so today's list is refreshed afterwards.
  */
 export function useDayHabits(date: string) {
-  const { today, habits: todayHabits, toggleHabit, toggleSkip: toggleTodaySkip, setAmount: setTodayAmount, syncToday } = useHabits();
+  const { today, habits: todayHabits, toggleHabit, toggleSkip: toggleTodaySkip, setAmount: setTodayAmount, setNote: setTodayNote, syncToday } = useHabits();
   const isToday = !date || date === today;
 
   const [past, setPast] = React.useState<{ date: string; habits: Habit[] } | null>(null);
@@ -114,5 +114,16 @@ export function useDayHabits(date: string) {
     [date, isToday, toggleTodaySkip, syncToday]
   );
 
-  return { habits, isToday, loading: !loaded && !error, error, toggle, setAmount, toggleSkip };
+  // Rejects on failure, so the note editor stays open with what was typed.
+  const setNote = React.useCallback(
+    async (id: string, text: string) => {
+      if (isToday) return setTodayNote(id, text);
+      const trimmed = text.trim();
+      const dto = trimmed ? await api.put<HabitDto>(`/habits/${id}/notes/${date}`, { text: trimmed }) : await api.del<HabitDto>(`/habits/${id}/notes/${date}`);
+      setPast((p) => (p && p.date === date ? { ...p, habits: p.habits.map((h) => (h.id === id ? habitFromDto(dto) : h)) } : p));
+    },
+    [date, isToday, setTodayNote]
+  );
+
+  return { habits, isToday, loading: !loaded && !error, error, toggle, setAmount, toggleSkip, setNote };
 }

@@ -34,6 +34,8 @@ interface HabitsContextValue {
   toggleSkip: (id: string) => Promise<void>;
   /** Count habits: set how far today got. */
   setAmount: (id: string, amount: number) => Promise<void>;
+  /** Put a note on today (empty text removes it). Rejects on failure so the editor can stay open. */
+  setNote: (id: string, text: string) => Promise<void>;
   addHabit: (input: NewHabit) => Promise<void>;
   updateHabit: (id: string, input: Partial<NewHabit>) => Promise<void>;
   deleteHabit: (id: string) => Promise<void>;
@@ -183,6 +185,13 @@ export function HabitsProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const setNote = React.useCallback(async (id: string, text: string) => {
+    const day = todayRef.current || "today";
+    const trimmed = text.trim();
+    const dto = trimmed ? await api.put<HabitDto>(`/habits/${id}/notes/${day}`, { text: trimmed }) : await api.del<HabitDto>(`/habits/${id}/notes/${day}`);
+    setHabits((hs) => hs.map((h) => (h.id === id ? habitFromDto(dto) : h)));
+  }, []);
+
   const addHabit = React.useCallback(async (input: NewHabit) => {
     const dto = await api.post<HabitDto>("/habits", { ...input, name: input.name.trim() });
     setHabits((hs) => [...hs, habitFromDto(dto)].sort(byTime));
@@ -214,8 +223,8 @@ export function HabitsProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = React.useMemo(
-    () => ({ habits, today, status, version, refresh, syncToday, toggleHabit, toggleSkip, setAmount, addHabit, updateHabit, deleteHabit, restoreHabit }),
-    [habits, today, status, version, refresh, syncToday, toggleHabit, toggleSkip, setAmount, addHabit, updateHabit, deleteHabit, restoreHabit]
+    () => ({ habits, today, status, version, refresh, syncToday, toggleHabit, toggleSkip, setAmount, setNote, addHabit, updateHabit, deleteHabit, restoreHabit }),
+    [habits, today, status, version, refresh, syncToday, toggleHabit, toggleSkip, setAmount, setNote, addHabit, updateHabit, deleteHabit, restoreHabit]
   );
   return <HabitsContext.Provider value={value}>{children}</HabitsContext.Provider>;
 }
