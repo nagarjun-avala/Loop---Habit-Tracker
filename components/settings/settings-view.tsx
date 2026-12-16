@@ -14,10 +14,13 @@ import { AppearanceSetting } from "./appearance-setting";
 import { api } from "@/lib/api";
 import { ChangeEmailDialog } from "./change-email-dialog";
 import { ChangePasswordDialog } from "./change-password-dialog";
+import { BreakSetting } from "./break-setting";
 import { DeleteAccountDialog } from "./delete-account-dialog";
+import { SignedInDevices } from "./signed-in-devices";
+import { WeekStartSetting } from "./week-start-setting";
 
 export function SettingsView() {
-  const { settings, update } = useSettings();
+  const { settings, update, flush } = useSettings();
   const { user, logout, refreshUser } = useAuth();
 
   return (
@@ -25,10 +28,11 @@ export function SettingsView() {
       <PageHeader eyebrow="Saved to your account" title="Settings" actions={<ThemeToggle />} />
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
-        <SectionCard title="Profile" description={`Used in your daily greeting. Time zone: ${settings.timezone}.`}>
+        <SectionCard title="Profile" description={`Your name is used in your daily greeting. Time zone: ${settings.timezone}.`}>
           <Field label="Your name" htmlFor="name">
             <Input id="name" maxLength={30} placeholder="e.g. Asha" value={settings.name} onChange={(e) => update({ name: e.target.value })} />
           </Field>
+          <WeekStartSetting />
         </SectionCard>
 
         <SectionCard title="Appearance" description="Choose a theme, or follow your device.">
@@ -72,7 +76,7 @@ export function SettingsView() {
           <div className="flex flex-wrap gap-3">
             <ChangeEmailDialog trigger={<Button variant="outline">Change email</Button>} />
             <ChangePasswordDialog trigger={<Button variant="outline">Change password</Button>} />
-            <Button variant="outline" onClick={() => void logout()}>
+            <Button variant="outline" onClick={() => void flush().then(logout)}>
               <LogOut className="h-4 w-4" aria-hidden /> Log out
             </Button>
           </div>
@@ -82,6 +86,14 @@ export function SettingsView() {
               trigger={<Button variant="outline" className="mt-3 border-red-300 text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950">Delete account</Button>}
             />
           </div>
+        </SectionCard>
+
+        <SectionCard title="Take a break" description="Going away or unwell? Nothing is expected on these days, your streaks are kept, and no reminders are sent.">
+          <BreakSetting />
+        </SectionCard>
+
+        <SectionCard title="Signed-in devices" description="Browsers where you're signed in to Loop. Sign out any you don't recognise.">
+          <SignedInDevices />
         </SectionCard>
       </div>
     </>

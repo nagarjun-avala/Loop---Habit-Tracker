@@ -13,6 +13,42 @@ test.describe("profile and preferences", () => {
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Asha");
   });
 
+  test("an edit made just before reloading the page is not lost", async ({ signedIn: page }) => {
+    await page.goto("/settings");
+    await page.getByLabel("Your name").fill("Ravi");
+    await page.reload(); // well inside the typing pause, so only the save-on-leave can have stored it
+    await expect(page.getByLabel("Your name")).toHaveValue("Ravi");
+  });
+
+  test("an edit made just before logging out is saved first", async ({ signedIn: page }) => {
+    await page.goto("/settings");
+    const order: string[] = [];
+    page.on("request", (r) => {
+      const path = new URL(r.url()).pathname;
+      if (path === "/api/v1/me" && r.method() === "PATCH") order.push("save");
+      if (path === "/api/v1/auth/logout") order.push("logout");
+    });
+    await page.getByLabel("Your name").fill("Meera");
+    await page.getByRole("main").getByRole("button", { name: "Log out" }).click();
+    await expect(page).toHaveURL(/\/login/);
+    expect(order.slice(0, 2)).toEqual(["save", "logout"]);
+  });
+
+  test("the first day of the week is saved and orders the weekday picker", async ({ signedIn: page }) => {
+    await page.goto("/settings");
+    const done = saved(page, "weekStartsOn");
+    await page.getByLabel("Week starts on").selectOption("Sunday");
+    await done;
+    await page.reload();
+    await expect(page.getByLabel("Week starts on")).toHaveValue("0");
+
+    await openToday(page);
+    await page.getByRole("button", { name: "Add habit" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("radio", { name: "Some days" }).click();
+    await expect(dialog.getByRole("group", { name: "Days of the week" }).getByRole("button").first()).toHaveText("Sun");
+  });
+
   test("the theme can be chosen and is remembered", async ({ signedIn: page }) => {
     await page.goto("/settings");
     await page.getByRole("radio", { name: "Dark" }).click();
@@ -95,5 +131,30 @@ test.describe("account", () => {
     await expect(page).toHaveURL(/\/login$/);
     await page.goto("/");
     await expect(page).toHaveURL(/\/login$/);
+  });
+});
+
+test.describe("signed-in devices", () => {
+  const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
+  const WINDOWS = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0";
+
+  test("lists other devices and signs them out one at a time or all at once", async ({ signedIn: page, request }) => {
+    for (const userAgent of [IPHONE, WINDOWS]) await request.post("http://localhost:4000/__test/session", { data: { userAgent } });
+    await page.goto("/settings");
+    const list = page.getByRole("list", { name: "Signed-in devices" });
+    await expect(list.getByRole("listitem")).toHaveCount(3);
+    await expect(list).toContainText("This device");
+    await expect(list).toContainText("Safari on iPhone");
+
+    await page.getByRole("button", { name: "Sign out Safari on iPhone" }).click();
+    await expect(list.getByRole("listitem")).toHaveCount(2);
+    await page.reload();
+    await expect(list.getByRole("listitem")).toHaveCount(2);
+
+    await page.getByRole("button", { name: "Sign out all other devices" }).click();
+    await expect(list.getByRole("listitem")).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "Sign out all other devices" })).toHaveCount(0);
+    await page.reload();
+    await expect(list.getByRole("listitem")).toHaveCount(1); // and this device is still signed in
   });
 });

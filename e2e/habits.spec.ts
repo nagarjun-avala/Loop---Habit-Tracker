@@ -158,8 +158,20 @@ test.describe("managing habits", () => {
 
     await page.getByRole("button", { name: "Delete Wake up at 6:30" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Delete habit" }).click();
-    await expect(page.getByRole("listitem").filter({ hasText: "Wake up at 6:30" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Delete Wake up at 6:30" })).toHaveCount(0);
     await expect(page.getByText("7 habits")).toBeVisible();
+  });
+
+  test("a deleted habit can be restored with its streak", async ({ signedIn: page }) => {
+    await page.goto("/habits");
+    await page.getByRole("button", { name: "Delete Wake up at 6:30" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Delete habit" }).click();
+    const deleted = page.getByRole("heading", { name: "Deleted habits" });
+    await expect(deleted).toBeVisible();
+    await page.getByRole("button", { name: "Restore Wake up at 6:30" }).click();
+    await expect(page.getByText("8 habits")).toBeVisible();
+    await expect(deleted).toHaveCount(0);
+    await expect(page.getByRole("listitem").filter({ hasText: "Wake up at 6:30" })).toContainText("22 day streak");
   });
 
   test("with no habits left, Today and Habits show a friendly empty state", async ({ signedIn: page }) => {
@@ -181,4 +193,59 @@ test("Analytics shows this week's numbers and compares with last week", async ({
   await expect(page.getByText(/points on last week|Same as last week|Not enough data/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "By habit" })).toBeVisible();
   await expect(page.getByText("Read 20 pages").first()).toBeVisible();
+});
+
+test.describe("count goals", () => {
+  test("a count habit fills up with + and is done once it reaches its goal", async ({ signedIn: page }) => {
+    await openToday(page);
+    await page.getByRole("button", { name: "Add habit" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Habit name").fill("Drink water");
+    await dialog.getByRole("switch", { name: "Count toward a goal" }).click();
+    await dialog.getByLabel("Daily goal").fill("3");
+    await dialog.getByLabel("Unit (optional)").fill("glasses");
+    await dialog.getByRole("button", { name: "Add habit" }).click();
+
+    const row = page.getByRole("listitem").filter({ hasText: "Drink water" });
+    await expect(row).toContainText("Goal 3 glasses");
+    await expect(row).toContainText("0 / 3");
+    const more = page.getByRole("button", { name: "One more for Drink water" });
+    await more.click();
+    await more.click();
+    await expect(row).toContainText("2 / 3");
+    await expect(checkbox(page, "Drink water")).toHaveAttribute("aria-checked", "false");
+    await more.click();
+    await expect(checkbox(page, "Drink water")).toHaveAttribute("aria-checked", "true");
+
+    await page.getByRole("button", { name: "One less for Drink water" }).click();
+    await expect(checkbox(page, "Drink water")).toHaveAttribute("aria-checked", "false");
+    await page.reload();
+    await expect(page.getByRole("listitem").filter({ hasText: "Drink water" })).toContainText("2 / 3");
+  });
+
+  test("ticking a count habit fills it to the goal, and unticking empties it", async ({ signedIn: page }) => {
+    await openToday(page);
+    await page.getByRole("button", { name: "Add habit" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Habit name").fill("Push-ups");
+    await dialog.getByRole("switch", { name: "Count toward a goal" }).click();
+    await dialog.getByLabel("Daily goal").fill("20");
+    await dialog.getByRole("button", { name: "Add habit" }).click();
+    const row = page.getByRole("listitem").filter({ hasText: "Push-ups" });
+    await checkbox(page, "Push-ups").click();
+    await expect(row).toContainText("20 / 20");
+    await checkbox(page, "Push-ups").click();
+    await expect(row).toContainText("0 / 20");
+  });
+
+  test("a goal must be a whole number of at least 1", async ({ signedIn: page }) => {
+    await openToday(page);
+    await page.getByRole("button", { name: "Add habit" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Habit name").fill("Steps");
+    await dialog.getByRole("switch", { name: "Count toward a goal" }).click();
+    await dialog.getByLabel("Daily goal").fill("0");
+    await dialog.getByRole("button", { name: "Add habit" }).click();
+    await expect(dialog.getByRole("alert")).toHaveText("Enter a whole number from 1 to 10,000.");
+  });
 });

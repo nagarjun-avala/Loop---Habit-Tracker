@@ -21,6 +21,8 @@ interface SettingsContextValue {
   status: LoadStatus;
   reload: () => Promise<void>;
   update: (patch: Editable) => void;
+  /** Save any edit still waiting for the typing pause right away (call before signing out). */
+  flush: () => Promise<void>;
   /** This device's IANA time zone ("" until known). May differ from the account's when travelling or on a second device. */
   deviceTimezone: string;
   /** Move the account to this device's time zone. */
@@ -60,17 +62,43 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     void reload();
   }, [reload]);
 
-  const update = React.useCallback((patch: Editable) => {
-    setSettings((s) => ({ ...s, ...patch }));
-    pending.current = { ...pending.current, ...patch };
+  // Sends edits still waiting for the typing pause. keepalive lets the request finish while the tab is closing.
+  const send = React.useCallback((keepalive = false): Promise<void> => {
     clearTimeout(timer.current);
-    // wait for a pause in typing so one edit is one request
-    timer.current = setTimeout(() => {
-      const body = pending.current;
-      pending.current = {};
-      api.patch("/me", body).catch(() => notify("Couldn’t save your settings. Check your connection."));
-    }, 400);
+    const body = pending.current;
+    if (Object.keys(body).length === 0) return Promise.resolve();
+    pending.current = {};
+    return api.patch("/me", body, { keepalive }).then(
+      () => undefined,
+      () => notify("Couldn’t save your settings. Check your connection.")
+    );
   }, []);
+
+  const update = React.useCallback(
+    (patch: Editable) => {
+      setSettings((s) => ({ ...s, ...patch }));
+      pending.current = { ...pending.current, ...patch };
+      clearTimeout(timer.current);
+      // wait for a pause in typing so one edit is one request
+      timer.current = setTimeout(() => void send(), 400);
+    },
+    [send]
+  );
+
+  const flush = React.useCallback(() => send(), [send]);
+
+  // Don't lose an edit made just before closing or reloading the tab, switching apps on a phone, or leaving the app.
+  React.useEffect(() => {
+    const onHide = () => document.visibilityState === "hidden" && void send(true);
+    const onPageHide = () => void send(true);
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("pagehide", onPageHide);
+      void send(true);
+    };
+  }, [send]);
 
   const [deviceTimezone, setDeviceTimezone] = React.useState("");
   React.useEffect(() => setDeviceTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone ?? ""), []);
@@ -82,8 +110,8 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   }, [deviceTimezone]);
 
   const value = React.useMemo(
-    () => ({ settings, status, reload, update, deviceTimezone, adoptDeviceTimezone }),
-    [settings, status, reload, update, deviceTimezone, adoptDeviceTimezone]
+    () => ({ settings, status, reload, update, flush, deviceTimezone, adoptDeviceTimezone }),
+    [settings, status, reload, update, flush, deviceTimezone, adoptDeviceTimezone]
   );
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
 }

@@ -28,4 +28,4 @@ export const streakLabel = (h: Pick<Habit, "streak" | "streakUnit">) => (h.strea
 export const counts = (h: Pick<Habit, "due" | "done">) => h.due || h.done;
 
 /** A selected-days habit on a day it isn't scheduled, and not done: shown dimmed under "Not scheduled". */
-export const isRestDay = (h: Pick<Habit, "schedule" | "due" | "done">) => h.schedule.type === "days" && !h.due && !h.done;
+export const isRestDay = (h: Pick<Habit, "schedule" | "due" | "done" | "skipped">) => h.schedule.type === "days" && !h.due && !h.done && !h.skipped;

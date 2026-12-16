@@ -1,4 +1,4 @@
-import type { DaySummary, Schedule, TimeOfDay } from "./types";
+import type { DaySummary, Goal, Schedule, TimeOfDay } from "./types";
 
 export interface HabitDto {
   id: string;
@@ -16,6 +16,39 @@ export interface HabitDto {
   weekDone?: number;
   weekTarget?: number;
   rate7: number | null;
+  /** Missing from an API older than count goals. */
+  goal?: Goal | null;
+  amount?: number;
+  skipped?: boolean;
+}
+
+/** A break from every habit, "from" to "to" inclusive. */
+export interface PauseDto {
+  id: string;
+  from: string;
+  to: string;
+}
+
+/** A browser signed in to the account. */
+export interface SessionDto {
+  id: string;
+  userAgent: string | null;
+  createdAt: string;
+  /** Updated at most once an hour. */
+  lastUsedAt: string;
+  /** The browser asking. */
+  current: boolean;
+}
+
+/** A deleted habit that can be brought back. */
+export interface ArchivedHabitDto {
+  id: string;
+  name: string;
+  group: TimeOfDay;
+  time: string | null;
+  schedule: Schedule;
+  /** When it was deleted (ISO instant). */
+  archivedAt: string;
 }
 
 export interface MeDto {

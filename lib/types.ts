@@ -6,6 +6,12 @@ export type TimedGroup = Exclude<TimeOfDay, "Anytime">;
 /** How often a habit is expected. Weekdays are 0 = Sunday ... 6 = Saturday. */
 export type Schedule = { type: "daily" } | { type: "days"; days: number[] } | { type: "weekly"; times: number };
 
+/** A count goal, like 8 glasses. */
+export interface Goal {
+  target: number;
+  unit: string | null;
+}
+
 export interface Habit {
   id: string;
   name: string;
@@ -26,6 +32,12 @@ export interface Habit {
   weekTarget?: number;
   /** Percent done over the last 7 days among days that counted; null if none did. */
   rate7: number | null;
+  /** Count goal, or null for a plain done/not-done habit. */
+  goal: Goal | null;
+  /** Count habits: how far the day shown got. */
+  amount: number;
+  /** Skipped on the day shown (on its own, or during a break): not expected, and not a miss. */
+  skipped: boolean;
 }
 
 export interface DaySummary {
