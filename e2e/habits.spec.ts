@@ -158,8 +158,20 @@ test.describe("managing habits", () => {
 
     await page.getByRole("button", { name: "Delete Wake up at 6:30" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Delete habit" }).click();
-    await expect(page.getByRole("listitem").filter({ hasText: "Wake up at 6:30" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Delete Wake up at 6:30" })).toHaveCount(0);
     await expect(page.getByText("7 habits")).toBeVisible();
+  });
+
+  test("a deleted habit can be restored with its streak", async ({ signedIn: page }) => {
+    await page.goto("/habits");
+    await page.getByRole("button", { name: "Delete Wake up at 6:30" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Delete habit" }).click();
+    const deleted = page.getByRole("heading", { name: "Deleted habits" });
+    await expect(deleted).toBeVisible();
+    await page.getByRole("button", { name: "Restore Wake up at 6:30" }).click();
+    await expect(page.getByText("8 habits")).toBeVisible();
+    await expect(deleted).toHaveCount(0);
+    await expect(page.getByRole("listitem").filter({ hasText: "Wake up at 6:30" })).toContainText("22 day streak");
   });
 
   test("with no habits left, Today and Habits show a friendly empty state", async ({ signedIn: page }) => {
