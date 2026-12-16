@@ -15,6 +15,7 @@ import { api } from "@/lib/api";
 import { ChangeEmailDialog } from "./change-email-dialog";
 import { ChangePasswordDialog } from "./change-password-dialog";
 import { BreakSetting } from "./break-setting";
+import { DataExport } from "./data-export";
 import { DeleteAccountDialog } from "./delete-account-dialog";
 import { SignedInDevices } from "./signed-in-devices";
 import { WeekStartSetting } from "./week-start-setting";
@@ -94,6 +95,10 @@ export function SettingsView() {
 
         <SectionCard title="Signed-in devices" description="Browsers where you're signed in to Loop. Sign out any you don't recognise.">
           <SignedInDevices />
+        </SectionCard>
+
+        <SectionCard title="Your data" description="Download everything you’ve put into Loop: habits (deleted ones too), check-ins, counts, skips, notes and breaks. CSV comes as a ZIP of spreadsheets; JSON is one file for other apps.">
+          <DataExport />
         </SectionCard>
       </div>
     </>
