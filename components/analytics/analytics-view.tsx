@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { AddHabitDialog } from "@/components/habits/add-habit-dialog";
 import { StatCard } from "@/components/habits/stat-card";
+import { HeatmapSkeleton, WeeklyBarsSkeleton } from "@/components/skeletons/blocks";
 import type { HeatmapResponse, Overview, WeekResponse } from "@/lib/api-types";
 import { describeDelta } from "@/lib/compare";
 import { useHabits } from "@/lib/habits-context";
@@ -26,6 +27,7 @@ function AnalyticsContent({ habits }: { habits: Habit[] }) {
   const overview = useApi<Overview>("/analytics/overview", version);
 
   const o = overview.data;
+  const statsLoading = !o && !overview.error;
   const levels = heat.data ? heat.data.days.map((d) => d.level) : Array<number>(HEATMAP_DAYS).fill(0);
   const ranked = [...habits].sort((a, b) => b.streak - a.streak);
   const failed = [week, heat, overview].some((r) => r.error && !r.data);
@@ -39,10 +41,11 @@ function AnalyticsContent({ habits }: { habits: Habit[] }) {
       )}
 
       <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4 lg:gap-6">
-        <StatCard label="Completion rate" value={o?.completionRate != null ? `${o.completionRate}%` : "–"} caption={o ? describeDelta(o.delta) : "Loading…"} />
-        <StatCard label="Check-ins" value={o ? String(o.checkIns) : "–"} caption="Habits completed this week" />
-        <StatCard label="Perfect days" value={o ? String(o.perfectDays) : "–"} caption="Days with every habit done" />
+        <StatCard label="Completion rate" value={o?.completionRate != null ? `${o.completionRate}%` : "–"} caption={o ? describeDelta(o.delta) : ""} loading={statsLoading} />
+        <StatCard label="Check-ins" value={o ? String(o.checkIns) : "–"} caption="Habits completed this week" loading={statsLoading} />
+        <StatCard label="Perfect days" value={o ? String(o.perfectDays) : "–"} caption="Days with every habit done" loading={statsLoading} />
         <StatCard
+          loading={statsLoading}
           tone="highlight"
           label="Best streak"
           value={o?.bestStreak ? `${o.bestStreak.streak} ${o.bestStreak.unit}${o.bestStreak.streak === 1 ? "" : "s"}` : "–"}
@@ -53,11 +56,11 @@ function AnalyticsContent({ habits }: { habits: Habit[] }) {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <SectionCard title="This week" description="Share of habits completed each day">
           <div className="min-h-[230px]">
-            <WeeklyBars days={week.data?.days ?? []} />
+            {!week.data && !week.error ? <WeeklyBarsSkeleton /> : <WeeklyBars days={week.data?.days ?? []} />}
           </div>
         </SectionCard>
         <SectionCard title="Consistency" description="The last 12 weeks, day by day">
-          <Heatmap levels={levels} />
+          {!heat.data && !heat.error ? <HeatmapSkeleton /> : <Heatmap levels={levels} />}
         </SectionCard>
       </div>
 

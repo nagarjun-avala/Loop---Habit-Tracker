@@ -4,7 +4,10 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { CloudOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Skeleton } from "@/components/ui/skeleton";
+import { LoadingScreen } from "@/components/layout/loading-screen";
 import { useAuth } from "@/lib/auth-context";
 
 function Centered({ children }: { children: React.ReactNode }) {
@@ -33,7 +36,26 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
       </Centered>
     );
   }
-  return <div className="min-h-screen" aria-busy="true" />;
+  return <LoadingScreen />;
+}
+
+/** The sign-in card's shape, held while we check whether you're already signed in. */
+function AuthFormSkeleton() {
+  return (
+    <Card className="w-full max-w-sm" aria-busy="true">
+      <span className="sr-only" role="status">Loading…</span>
+      <Skeleton className="h-8 w-44" />
+      <div className="mt-5 flex flex-col gap-4">
+        {[0, 1].map((i) => (
+          <div key={i} className="flex flex-col gap-2">
+            <Skeleton className="h-4 w-20" />
+            <Skeleton className="h-11 w-full rounded-xl" />
+          </div>
+        ))}
+        <Skeleton className="h-11 w-full rounded-xl" />
+      </div>
+    </Card>
+  );
 }
 
 /** The reverse: login and register pages bounce signed-in users to the app. */
@@ -45,6 +67,6 @@ export function GuestGate({ children }: { children: React.ReactNode }) {
     if (status === "authenticated") router.replace("/");
   }, [status, router]);
 
-  if (status === "loading" || status === "authenticated") return <div className="min-h-[50vh]" aria-busy="true" />;
+  if (status === "loading" || status === "authenticated") return <AuthFormSkeleton />;
   return <>{children}</>;
 }

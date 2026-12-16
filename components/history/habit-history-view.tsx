@@ -9,6 +9,8 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { HabitBadge } from "@/components/habits/habit-badge";
 import { HabitCalendarDialog } from "@/components/habits/habit-calendar-dialog";
 import { StatCard } from "@/components/habits/stat-card";
+import { MonthCalendarSkeleton, YearGridSkeleton } from "@/components/skeletons/blocks";
+import { HistorySkeleton } from "@/components/skeletons/page-skeletons";
 import type { HabitHistory, StreakRun, Tally } from "@/lib/api-types";
 import { useAuth } from "@/lib/auth-context";
 import { formatDay, formatMonth, shiftMonth } from "@/lib/calendar";
@@ -51,7 +53,7 @@ export function HabitHistoryView({ id }: { id: string }) {
       </div>
     );
   }
-  if (!data) return <p className="py-16 text-center text-sm text-muted-foreground" aria-busy>Loading history…</p>;
+  if (!data) return <HistorySkeleton backLink={<BackLink />} />;
 
   const habit = habitFromDto(data.habit);
   const { allTime } = data;
@@ -119,7 +121,7 @@ export function HabitHistoryView({ id }: { id: string }) {
 
         <div className="mt-5" aria-busy={!ready}>
           {!ready ? (
-            <p className="py-16 text-center text-sm text-muted-foreground">Loading…</p>
+            view === "Month" ? <MonthCalendarSkeleton /> : <YearGridSkeleton />
           ) : view === "Month" ? (
             <>
               <MonthCalendar month={month} days={data.days} weekStartsOn={weekStartsOn} goal={goal} today={data.today} />

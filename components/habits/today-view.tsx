@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/layout/page-header";
+import { TodayHabitsSkeleton } from "@/components/skeletons/page-skeletons";
 import { ThemeToggle } from "@/components/theme-toggle";
 import type { Overview, WeekResponse } from "@/lib/api-types";
 import { addDaysISO, formatLongDate, formatShortDate } from "@/lib/calendar";
@@ -107,7 +108,10 @@ export function TodayView() {
             {day.error ? (
               <p role="alert" className="py-6 text-sm text-red-600 dark:text-red-400">Couldn’t load that day. {day.error}</p>
             ) : day.loading ? (
-              <p className="py-6 text-sm text-muted-foreground" aria-busy="true">Loading…</p>
+              <div aria-busy="true">
+                <span className="sr-only" role="status">Loading…</span>
+                <TodayHabitsSkeleton />
+              </div>
             ) : habits.length === 0 ? (
               <p className="py-6 text-sm text-muted-foreground">No habits existed on this day yet.</p>
             ) : (
@@ -125,7 +129,8 @@ export function TodayView() {
               tone="highlight"
               label="This week"
               value={overview.data?.completionRate != null ? `${overview.data.completionRate}%` : "–"}
-              caption={overview.data ? describeDelta(overview.data.delta) : "Loading…"}
+              caption={overview.data ? describeDelta(overview.data.delta) : ""}
+              loading={!overview.data && !overview.error}
             />
           </aside>
         </div>

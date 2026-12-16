@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Laptop, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DeviceRowsSkeleton } from "@/components/skeletons/blocks";
 import { api } from "@/lib/api";
 import type { SessionDto } from "@/lib/api-types";
 import { notify } from "@/lib/notify";
@@ -40,7 +41,14 @@ export function SignedInDevices() {
     }
   };
 
-  if (sessions === null) return <p className="text-sm text-muted-foreground">Loading…</p>;
+  if (sessions === null) {
+    return (
+      <div aria-busy="true">
+        <span className="sr-only" role="status">Loading devices…</span>
+        <DeviceRowsSkeleton />
+      </div>
+    );
+  }
   const others = sessions.filter((s) => !s.current);
 
   return (
