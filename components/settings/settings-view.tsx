@@ -39,7 +39,7 @@ export function SettingsView() {
           <AppearanceSetting />
         </SectionCard>
 
-        <SectionCard title="Daily reminder" description="We’ll email you at this time on days you still have habits left, in your own time zone.">
+        <SectionCard title="Daily reminder" description="We’ll email you at this time on days you still have habits left, in your own time zone. Habits with their own reminder times get those instead. Turning this off stops all reminder emails.">
           <div className="flex items-center justify-between gap-4">
             <span className="text-base font-medium">Remind me each day</span>
             <Switch label="Daily reminder" checked={settings.reminderEnabled} onCheckedChange={(v) => update({ reminderEnabled: v })} />

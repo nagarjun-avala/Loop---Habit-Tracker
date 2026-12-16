@@ -21,6 +21,8 @@ export interface NewHabit {
   /** Null for none. Left out on an edit: unchanged. */
   icon?: HabitIcon | null;
   color?: HabitColor | null;
+  /** Its own reminder times, 24-hour "HH:mm". Empty: none. Left out on an edit: unchanged. */
+  reminders?: string[];
 }
 
 interface HabitsContextValue {
