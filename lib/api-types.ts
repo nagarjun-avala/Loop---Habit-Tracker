@@ -22,6 +22,8 @@ export interface HabitDto {
   skipped?: boolean;
   /** Missing from an API older than notes. */
   note?: string | null;
+  /** Place in the user's own order, or null if never put in order. Missing from an API older than reordering. */
+  position?: number | null;
 }
 
 /** A break from every habit, "from" to "to" inclusive. */

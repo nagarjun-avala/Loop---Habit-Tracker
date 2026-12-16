@@ -12,7 +12,7 @@ import { AddHabitDialog } from "./add-habit-dialog";
 import { DeletedHabits } from "./deleted-habits";
 import { cn } from "@/lib/utils";
 import { HABIT_COLUMNS } from "./habit-columns";
-import { HabitManageRow } from "./habit-manage-row";
+import { SortableHabitList } from "./sortable-habit-list";
 
 export function HabitsView() {
   const { habits } = useHabits();
@@ -56,7 +56,7 @@ export function HabitsView() {
                 {items.length === 0 ? (
                   <p className="py-4 text-sm text-muted-foreground">Nothing scheduled.</p>
                 ) : (
-                  <ul>{items.map((h) => <HabitManageRow key={h.id} habit={h} />)}</ul>
+                  <SortableHabitList group={g} habits={items} />
                 )}
               </Card>
             );

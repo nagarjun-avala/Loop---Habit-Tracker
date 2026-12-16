@@ -1,4 +1,5 @@
-import { CalendarDays, Pencil, Trash2 } from "lucide-react";
+import * as React from "react";
+import { CalendarDays, GripVertical, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { describeSchedule, streakLabel } from "@/lib/schedule";
 import type { Habit } from "@/lib/types";
@@ -11,18 +12,54 @@ import { StreakDots } from "./streak-dots";
 
 const ICON_BUTTON = "h-10 w-10 max-[359px]:h-9 max-[359px]:w-9 md:h-11 md:w-11";
 
-export function HabitManageRow({ habit }: { habit: Habit }) {
+/** What a sortable list hands a row for its drag handle. */
+export type DragHandleProps = React.HTMLAttributes<HTMLElement> & { ref: (el: HTMLElement | null) => void };
+
+interface HabitManageRowProps {
+  habit: Habit;
+  /** Given when the row can be dragged into a new place. */
+  dragHandle?: DragHandleProps;
+  dragging?: boolean;
+  style?: React.CSSProperties;
+  ref?: React.Ref<HTMLLIElement>;
+}
+
+export function HabitManageRow({ habit, dragHandle, dragging, style, ref }: HabitManageRowProps) {
   const schedule = describeSchedule(habit.schedule);
+  const { ref: handleRef, ...handleProps } = dragHandle ?? {};
   return (
-    <li className={cn("flex items-center gap-1 border-b border-muted py-2 last:border-0", HABIT_COLUMNS)}>
-      <div className="min-w-0 flex-1">
-        <p className="text-base font-medium sm:truncate">{habit.name}</p>
-        <p className="text-sm text-muted-foreground sm:truncate">
-          {habit.time ?? "Any time"}
-          {habit.goal && ` · Goal ${habit.goal.target}${habit.goal.unit ? ` ${habit.goal.unit}` : ""}`}
-          {/* below laptop width there is no separate "how often" column, so it goes under the name */}
-          {habit.schedule.type !== "daily" && <span className="lg:hidden"> · {schedule}</span>}
-        </p>
+    <li
+      ref={ref}
+      style={style}
+      data-dragging={dragging || undefined}
+      className={cn(
+        "flex items-center gap-1 border-b border-muted bg-card py-2 last:border-0",
+        dragging && "relative z-10 rounded-lg shadow-lg ring-1 ring-border",
+        HABIT_COLUMNS
+      )}
+    >
+      {/* the handle sits in the name column, so the column headings above still line up */}
+      <div className="flex min-w-0 flex-1 items-center gap-0.5">
+        {dragHandle && (
+          <button
+            type="button"
+            ref={handleRef}
+            {...handleProps}
+            aria-label={`Reorder ${habit.name}`}
+            className="-ml-3 flex h-10 w-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
+          >
+            <GripVertical className="h-4 w-4" aria-hidden />
+          </button>
+        )}
+        <div className="min-w-0 flex-1">
+          <p className="text-base font-medium sm:truncate">{habit.name}</p>
+          <p className="text-sm text-muted-foreground sm:truncate">
+            {habit.time ?? "Any time"}
+            {habit.goal && ` · Goal ${habit.goal.target}${habit.goal.unit ? ` ${habit.goal.unit}` : ""}`}
+            {/* below laptop width there is no separate "how often" column, so it goes under the name */}
+            {habit.schedule.type !== "daily" && <span className="lg:hidden"> · {schedule}</span>}
+          </p>
+        </div>
       </div>
       <p className="hidden truncate text-sm text-muted-foreground lg:block" title={schedule}>{schedule}</p>
       <StreakDots history={habit.history} className="hidden xl:flex" />
