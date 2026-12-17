@@ -318,7 +318,7 @@ function seedHabits(u) {
   // chance of doing each habit: [before, the last 30 days], lower on Saturdays
   const odds = { h1: [0.75, 0.88], h2: [0.8, 0.82], h3: [0.6, 0.6], h4: [0.55, 0.86], h5: [0.7, 0.93], h6: [0.8, 0.8], h7: [0.82, 0.7], h8: [0.78, 0.55] };
   for (const h of u.habits) {
-    h.created = addDays(TODAY, -150); h.dates = new Set(); h.skips = new Set();
+    h.created = addDays(TODAY, -120); h.dates = new Set(); h.skips = new Set();
     const [before, recent] = odds[h.id] ?? [0.7, 0.7];
     for (let i = 120; i >= 0; i--) { const d = addDays(TODAY, -i), p = (i < 30 ? recent : before) * (weekday(d) === 6 ? 0.75 : 1); if (rnd() < p) h.dates.add(d); }
   }
