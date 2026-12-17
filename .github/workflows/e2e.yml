@@ -3,8 +3,11 @@
 # Each job starts its own app and stand-in API, so the shards never share state.
 name: Browser tests
 
+# Push runs only on the long-lived branches; work branches are tested by their pull request,
+# so the same commit isn't tested twice.
 on:
   push:
+    branches: [main, develop]
   pull_request:
 
 jobs:
