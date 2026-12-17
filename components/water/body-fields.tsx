@@ -50,7 +50,7 @@ function Choice<T extends string>({ label, value, options, onChange }: { label: 
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
           className={cn(
-            "min-h-9 whitespace-nowrap rounded-lg px-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "min-h-9 min-w-0 rounded-lg px-2 py-1 text-sm leading-tight font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             value === o.value ? "bg-card font-semibold text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
           )}
         >
@@ -67,7 +67,7 @@ export { Choice };
 export function BodyFields({ form, onChange, idPrefix }: { form: BodyForm; onChange: (f: BodyForm) => void; idPrefix: string }) {
   const set = (patch: Partial<BodyForm>) => onChange({ ...form, ...patch });
   return (
-    <div className="grid grid-cols-2 gap-4">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <Field label="Height (cm)" htmlFor={`${idPrefix}-height`}>
         <Input id={`${idPrefix}-height`} inputMode="numeric" placeholder="e.g. 170" value={form.heightCm} onChange={(e) => set({ heightCm: e.target.value })} />
       </Field>
@@ -85,7 +85,7 @@ export function BodyFields({ form, onChange, idPrefix }: { form: BodyForm; onCha
       <Field label="Where you live is usually" htmlFor={`${idPrefix}-climate`}>
         <Choice label="Climate" value={form.climate} options={CLIMATE_OPTIONS} onChange={(climate) => set({ climate })} />
       </Field>
-      <div className="col-span-2 flex flex-col gap-1.5">
+      <div className="flex flex-col gap-1.5 sm:col-span-2">
         <span className="text-sm font-semibold">Sex</span>
         <Choice label="Sex" value={form.sex} options={SEX_OPTIONS} onChange={(sex) => set({ sex })} />
       </div>
