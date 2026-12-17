@@ -191,6 +191,81 @@ function newSession(res, email, userAgent = null) {
   return token;
 }
 
+
+// ---------- water (a simpler copy of loop-server src/lib/water.ts and water-stats.ts: the basic rules only) ----------
+const ML_PER_KG = { Male: [35, 30], Female: [31, 27], Unspecified: [33, 29] };
+const FLOOR = { Male: 2000, Female: 1600, Unspecified: 1800 };
+const CLIMATE = { Temperate: 0, Warm: 250, Hot: 500 };
+const YEAR = Number(TODAY.slice(0, 4));
+const WATER_DEFAULTS = { enabled: true, heightCm: null, weightKg: null, birthYear: null, sex: null, climate: "Temperate", customTargetMl: null, unit: "ml", advanced: false, temperatureC: null, humidityPct: null, altitudeMeters: null, foodFraction: null, wakeHours: null, glassSizeMl: null, sweatRateLPerHr: null, maxFluidLimitMl: null };
+function waterMissing(s) { const m = []; if (!s?.weightKg) m.push("weight"); if (!s?.birthYear) m.push("birthYear"); if (!s?.sex) m.push("sex"); return m; }
+function waterSuggest(s) {
+  if (waterMissing(s).length) return null;
+  const age = YEAR - s.birthYear; if (age < 18) return null;
+  let bmi = null, used = s.weightKg;
+  if (s.heightCm) { const m2 = (s.heightCm / 100) ** 2; bmi = Math.round((s.weightKg / m2) * 10) / 10; if (s.weightKg > 25 * m2) used = 25 * m2 + 0.4 * (s.weightKg - 25 * m2); }
+  const rate = ML_PER_KG[s.sex][age >= 55 ? 1 : 0];
+  const baseMl = Math.round(Math.min(Math.max(used * rate, FLOOR[s.sex]), 4000) / 50) * 50;
+  const band = bmi === null ? null : bmi < 18.5 ? "under" : bmi < 25 ? "healthy" : bmi < 30 ? "over" : "obese";
+  return { bmi, band, age, weightUsedKg: Math.round(used * 10) / 10, mlPerKg: rate, floorMl: FLOOR[s.sex], baseMl };
+}
+function waterTarget(s, day) {
+  const base = s.customTargetMl ?? waterSuggest(s)?.baseMl ?? null;
+  if (base === null) return null;
+  const minutes = day?.exerciseMinutes ?? 0, ex = Math.round((minutes / 30) * 350), cl = CLIMATE[s.climate], targetMl = base + ex + cl;
+  return { mode: s.customTargetMl != null ? "custom" : "basic", baseMl: base, exerciseMl: ex, climateMl: cl, altitudeMl: 0, feverMl: 0, lifestyleMl: 0, extraLossMl: 0, foodMl: 0, targetMl, glasses: Math.ceil(targetMl / 250), mlPerWakingHour: Math.round(targetMl / 16), clampedByLimit: false, warnings: [] };
+}
+function waterDay(u, date) {
+  const w = u.water, day = w.days.get(date), entries = w.entries.filter((e) => e.date === date).sort((a, b) => b.loggedAt.localeCompare(a.loggedAt));
+  const t = waterTarget(w.settings, day);
+  return { date, isToday: date === TODAY, entries: entries.map(({ id, amountMl, loggedAt }) => ({ id, amountMl, loggedAt })), totalMl: entries.reduce((a, e) => a + e.amountMl, 0), exerciseMinutes: day?.exerciseMinutes ?? 0, exerciseIntensity: day?.exerciseIntensity ?? null, caffeinatedDrinks: day?.caffeinatedDrinks ?? null, alcoholicDrinks: day?.alcoholicDrinks ?? null, bodyTempC: day?.bodyTempC ?? null, extraLossMl: day?.extraLossMl ?? null, targetMl: t?.targetMl ?? null, breakdown: t };
+}
+const waterOverview = (u) => !u.water ? { pro: true, settings: null, suggestion: null, missing: ["weight", "birthYear", "sex"], today: null } : { pro: true, settings: u.water.settings, suggestion: waterSuggest(u.water.settings), missing: waterMissing(u.water.settings), today: waterDay(u, TODAY) };
+/** Minutes past midnight in India time (the demo account's zone) for an ISO instant. */
+const istMinute = (iso) => { const d = new Date(new Date(iso).getTime() + 330 * 60000); return d.getUTCHours() * 60 + d.getUTCMinutes(); };
+const istDate = (iso) => new Date(new Date(iso).getTime() + 330 * 60000).toISOString().slice(0, 10);
+function waterStatsFor(u, rangeDays) {
+  const w = u.water, totals = new Map(), byDay = new Map();
+  let first = null;
+  for (const e of w.entries) { totals.set(e.date, (totals.get(e.date) ?? 0) + e.amountMl); (byDay.get(e.date) ?? byDay.set(e.date, []).get(e.date)).push(e); if (!first || e.date < first) first = e.date; }
+  const tracked = (d) => first !== null && d >= first && d <= TODAY;
+  const targetOn = (d) => waterTarget(w.settings, w.days.get(d))?.targetMl ?? null;
+  const met = (d) => { const t = targetOn(d); return t !== null && (totals.get(d) ?? 0) >= t; };
+  const start = addDays(TODAY, -(rangeDays - 1)), yesterday = addDays(TODAY, -1), days = [];
+  for (let d = start; d <= TODAY; d = addDays(d, 1)) days.push({ date: d, totalMl: totals.get(d) ?? 0, targetMl: targetOn(d), tracked: tracked(d) });
+  const finishedIn = (a, b) => { const o = []; for (let d = a; d <= b; d = addDays(d, 1)) if (tracked(d)) o.push(d); return o; };
+  const finished = finishedIn(start, yesterday), previous = finishedIn(addDays(start, -rangeDays), addDays(start, -1));
+  const avg = (ds) => ds.length ? Math.round(ds.reduce((a, d) => a + (totals.get(d) ?? 0), 0) / ds.length) : null;
+  const inRange = days.filter((d) => d.tracked);
+  const best = inRange.reduce((b, d) => d.totalMl > 0 && (!b || d.totalMl > b.totalMl) ? d : b, null);
+  const slots = Array(12).fill(0), firsts = [], lasts = [], amounts = []; let drinks = 0;
+  const fin = new Set(finished);
+  const median = (v) => { if (!v.length) return null; const s2 = [...v].sort((a, b) => a - b); return s2[Math.floor((s2.length - 1) / 2)]; };
+  for (const d of inRange) {
+    const list = byDay.get(d.date) ?? [];
+    for (const e of list) { amounts.push(e.amountMl); if (istDate(e.loggedAt) === e.date) slots[Math.floor(istMinute(e.loggedAt) / 120)] += e.amountMl; }
+    if (fin.has(d.date)) { drinks += list.length; const mins = list.filter((e) => istDate(e.loggedAt) === e.date).map((e) => istMinute(e.loggedAt)); if (mins.length) { firsts.push(Math.min(...mins)); lasts.push(Math.max(...mins)); } }
+  }
+  const wsum = Array(7).fill(0), wcount = Array(7).fill(0);
+  for (const d of finished) { wsum[weekday(d)] += totals.get(d) ?? 0; wcount[weekday(d)]++; }
+  let streak = 0; for (let d = yesterday; tracked(d) && met(d); d = addDays(d, -1)) streak++; if (met(TODAY)) streak++;
+  let month = 0; for (const [d, t] of totals) if (d.startsWith(TODAY.slice(0, 7)) && d <= TODAY) month += t;
+  const hhmm = (m) => m === null ? null : `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+  return { rangeDays, days, averageMl: avg(finished), previousAverageMl: avg(previous), goalMet: finished.filter(met).length, countedDays: finished.length, bestDay: best ? { date: best.date, totalMl: best.totalMl } : null, byTwoHours: slots.map((v) => inRange.length ? Math.round(v / inRange.length) : 0), byWeekday: wsum.map((v, i) => wcount[i] ? Math.round(v / wcount[i]) : null), drinksPerDay: finished.length ? Math.round((drinks / finished.length) * 10) / 10 : null, usualDrinkMl: median(amounts), firstDrink: hhmm(median(firsts)), lastDrink: hhmm(median(lasts)), streak, monthTotalMl: month, unit: w.settings.unit };
+}
+/** Test control: a set-up account with about 60 days of drinks, the same every run. */
+function seedWater(u) {
+  u.water = { settings: { ...WATER_DEFAULTS, heightCm: 175, weightKg: 70, birthYear: 1998, sex: "Male" }, entries: [], days: new Map() };
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const at = (date, h, m) => new Date(Date.UTC(...date.split("-").map((x, i) => i === 1 ? Number(x) - 1 : Number(x)), h, m) - 330 * 60000).toISOString();
+  for (let i = 60; i >= 1; i--) {
+    const date = addDays(TODAY, -i), weekend = [0, 6].includes(weekday(date));
+    const times = [[7, 5], [8, 40], [10, 15], [11, 50], [13, 30], [15, 20], [17, 45], [20, 30]];
+    for (const [h, mm] of times) { if (rnd() < (weekend ? 0.3 : 0.12)) continue; u.water.entries.push({ id: `w${S.nextId++}`, date, amountMl: [250, 330, 330, 500][Math.floor(rnd() * 4)], loggedAt: at(date, h, mm + Math.floor(rnd() * 10)) }); }
+  }
+  for (const [h, mm, ml] of [[7, 5, 250], [8, 15, 250], [10, 50, 500], [12, 35, 250]]) u.water.entries.push({ id: `w${S.nextId++}`, date: TODAY, amountMl: ml, loggedAt: at(TODAY, h, mm) });
+}
+
 // ---------- routes ----------
 async function route(req, res, url, user) {
   const { pathname: path, searchParams: q } = url;
@@ -387,6 +462,42 @@ async function route(req, res, url, user) {
     (h.amounts ??= new Map()).set(date, amount);
     if (amount >= h.goal.target) h.dates.add(date); else h.dates.delete(date);
     return [200, dto(h, date)];
+  }
+
+  // --- water ---
+  if (path === "/__test/water-seed") { const u = S.users.get("demo@loop.local"); seedWater(u); return [200, { ok: true }]; }
+  if (path === "/api/v1/water" && m === "GET") return [200, waterOverview(need())];
+  if (path === "/api/v1/water/settings" && m === "PUT") {
+    const u = need();
+    if (body.birthYear != null && body.birthYear > YEAR) throw bad("Birth year can’t be in the future.");
+    u.water ??= { settings: { ...WATER_DEFAULTS }, entries: [], days: new Map() };
+    for (const k of Object.keys(WATER_DEFAULTS)) if (k in body) u.water.settings[k] = body[k];
+    if ("weight" in body) u.water.settings.weightKg = body.weight === null ? null : Math.round((body.weightUnit === "lb" ? body.weight * 0.45359237 : body.weight) * 10) / 10;
+    return [200, waterOverview(u)];
+  }
+  if (path === "/api/v1/water/stats" && m === "GET") { const u = need(); if (!u.water) throw new HttpError(409, "WATER_NOT_SET_UP", "Set up water tracking first."); return [200, waterStatsFor(u, Number(q.get("range") ?? 30))]; }
+  if ((r = /^\/api\/v1\/water\/days\/([^/]+)$/.exec(path))) {
+    const u = need(); if (!u.water) throw new HttpError(409, "WATER_NOT_SET_UP", "Set up water tracking first.");
+    if (r[1] > TODAY) throw new HttpError(400, "FUTURE_DATE", "You can’t log water for a day that hasn’t happened yet.");
+    if (m === "PATCH") { const d = u.water.days.get(r[1]) ?? {}; Object.assign(d, body); u.water.days.set(r[1], d); }
+    return [200, waterDay(u, r[1])];
+  }
+  if (path === "/api/v1/water/entries" && m === "POST") {
+    const u = need(); if (!u.water) throw new HttpError(409, "WATER_NOT_SET_UP", "Set up water tracking first.");
+    const date = body.date ?? TODAY;
+    if (date > TODAY) throw new HttpError(400, "FUTURE_DATE", "You can’t log water for a day that hasn’t happened yet.");
+    const ml = Math.round(body.unit === "l" ? body.amount * 1000 : body.amount);
+    if (!(ml >= 10 && ml <= 5000)) throw bad("Log between 10 ml and 5 L at a time.");
+    const total = u.water.entries.filter((e) => e.date === date).reduce((a, e) => a + e.amountMl, 0);
+    if (total + ml > 10000) throw new HttpError(400, "TOO_MUCH", "That would be more than 10 L in a day. Check the amount.");
+    u.water.entries.push({ id: `w${S.nextId++}`, date, amountMl: ml, loggedAt: new Date().toISOString() });
+    return [201, waterDay(u, date)];
+  }
+  if ((r = /^\/api\/v1\/water\/entries\/([^/]+)$/.exec(path)) && m === "DELETE") {
+    const u = need(); const e = u.water?.entries.find((x) => x.id === r[1]);
+    if (!e) throw new HttpError(404, "NOT_FOUND", "Entry not found");
+    u.water.entries = u.water.entries.filter((x) => x !== e);
+    return [200, waterDay(u, e.date)];
   }
 
   // --- analytics ---

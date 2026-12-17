@@ -18,6 +18,7 @@ import { BreakSetting } from "./break-setting";
 import { DataExport } from "./data-export";
 import { DeleteAccountDialog } from "./delete-account-dialog";
 import { SignedInDevices } from "./signed-in-devices";
+import { WaterSetting } from "./water-setting";
 import { WeekStartSetting } from "./week-start-setting";
 
 export function SettingsView() {
@@ -34,6 +35,10 @@ export function SettingsView() {
             <Input id="name" maxLength={30} placeholder="e.g. Asha" value={settings.name} onChange={(e) => update({ name: e.target.value })} />
           </Field>
           <WeekStartSetting />
+        </SectionCard>
+
+        <SectionCard title="Body and water" description="Used only to suggest your daily water target. Never shown anywhere else." className="lg:col-span-2">
+          <WaterSetting />
         </SectionCard>
 
         <SectionCard title="Appearance" description="Choose a theme, or follow your device.">
