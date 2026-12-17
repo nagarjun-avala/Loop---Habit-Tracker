@@ -266,6 +266,79 @@ function seedWater(u) {
   for (const [h, mm, ml] of [[7, 5, 250], [8, 15, 250], [10, 50, 500], [12, 35, 250]]) u.water.entries.push({ id: `w${S.nextId++}`, date: TODAY, amountMl: ml, loggedAt: at(TODAY, h, mm) });
 }
 
+
+// ---------- sleep (a simpler copy of loop-server src/lib/sleep.ts: limits, goal, the main stats) ----------
+const SLEEP_MAX = 4;
+const t12 = (v) => { const h = Number(v.slice(0, 2)); return `${h % 12 || 12}:${v.slice(3, 5)} ${h < 12 ? "AM" : "PM"}`; };
+const toMin = (v) => Number(v.slice(0, 2)) * 60 + Number(v.slice(3, 5));
+const rangeLen = (a, b) => { const s = toMin(a), e = toMin(b); return e > s ? e - s : e + 1440 - s; };
+const spanOf = (a, b) => ({ from: toMin(b) - rangeLen(a, b), to: toMin(b) });
+const sleepOf = (u) => (u.sleep ??= { goal: null, entries: [] });
+const sleepGoal = (u) => { const g = sleepOf(u).goal; const age = u.water?.settings?.birthYear ? YEAR - u.water.settings.birthYear : null; const sug = age === null || age < 13 ? null : age <= 17 ? 540 : age <= 64 ? 480 : 450; return { goalMinutes: g ?? sug ?? 480, customGoalMinutes: g, suggestedGoalMinutes: sug }; };
+function sleepDay(u, date) {
+  const list = sleepOf(u).entries.filter((e) => e.date === date).sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "Night" ? -1 : 1));
+  const sum = (k) => list.filter((e) => !k || e.kind === k).reduce((a, e) => a + e.minutes, 0);
+  return { date, isToday: date === TODAY, pro: true, entries: list.map((e) => ({ ...e, crossesMidnight: !!(e.start && e.end && e.end <= e.start) })), totalMinutes: sum(), nightMinutes: sum("Night"), napMinutes: sum("Nap"), maxEntries: SLEEP_MAX, nextKind: list.some((e) => e.kind === "Night") ? "Nap" : "Night", ...sleepGoal(u) };
+}
+function saveSleep(u, existing, b) {
+  const date = existing?.date ?? b.date ?? TODAY;
+  if (date > TODAY) throw new HttpError(400, "FUTURE_DATE", "You can’t log sleep for a day that hasn’t happened yet.");
+  const byRange = b.start !== undefined && b.end !== undefined;
+  const start = byRange ? b.start : b.minutes !== undefined ? null : existing?.start ?? null;
+  const end = byRange ? b.end : b.minutes !== undefined ? null : existing?.end ?? null;
+  const minutes = start && end ? rangeLen(start, end) : b.minutes ?? existing.minutes;
+  const others = sleepOf(u).entries.filter((o) => o !== existing && o.date >= addDays(date, -1) && o.date <= addDays(date, 1));
+  const same = others.filter((o) => o.date === date);
+  if (minutes < 10) throw new HttpError(400, "TOO_SHORT", "A sleep must be at least 10 minutes.");
+  if (minutes > 960) throw new HttpError(400, "TOO_LONG", "A sleep can be at most 16 hours.");
+  if (same.length >= SLEEP_MAX) throw new HttpError(400, "TOO_MANY_SLEEPS", `${SLEEP_MAX} sleeps are already logged on this day. Edit one to change it.`);
+  if (same.reduce((a, o) => a + o.minutes, 0) + minutes > 1200) throw new HttpError(400, "TOO_MUCH_SLEEP", "That makes more than 20 hours on one day. Check the times.");
+  if (start && end) { const mine = spanOf(start, end); for (const o of others) { if (!o.start) continue; const sh = o.date === date ? 0 : o.date < date ? -1440 : 1440; const sp = spanOf(o.start, o.end); if (sp.from + sh < mine.to && mine.from < sp.to + sh) throw new HttpError(400, "OVERLAP", `It overlaps another sleep (${t12(o.start)} to ${t12(o.end)}).`); } }
+  const kind = b.kind ?? existing?.kind ?? (same.some((o) => o.kind === "Night") ? "Nap" : "Night");
+  if (existing) Object.assign(existing, { kind, minutes, start, end });
+  else sleepOf(u).entries.push({ id: `s${S.nextId++}`, date, kind, minutes, start, end });
+  return date;
+}
+function sleepStatsFor(u, rangeDays) {
+  const { goalMinutes } = sleepGoal(u), ents = sleepOf(u).entries, first = addDays(TODAY, -(rangeDays - 1));
+  const per = new Map(); for (const e of ents) { const p = per.get(e.date) ?? { night: 0, nap: 0 }; p[e.kind === "Night" ? "night" : "nap"] += e.minutes; per.set(e.date, p); }
+  const days = []; for (let d = first; d <= TODAY; d = addDays(d, 1)) { const p = per.get(d); days.push({ date: d, nightMinutes: p?.night ?? 0, napMinutes: p?.nap ?? 0, logged: !!p }); }
+  const logged = days.filter((d) => d.logged), tot = (d) => d.nightMinutes + d.napMinutes;
+  const avg = (xs) => xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : null;
+  const med = (xs) => { if (!xs.length) return null; const s2 = [...xs].sort((a, b) => a - b), m2 = s2.length >> 1; return s2.length % 2 ? s2[m2] : Math.round((s2[m2 - 1] + s2[m2]) / 2); };
+  const prev = []; for (let d = addDays(first, -rangeDays); d < first; d = addDays(d, 1)) { const p = per.get(d); if (p) prev.push(p.night + p.nap); }
+  const inR = ents.filter((e) => e.date >= first && e.date <= TODAY);
+  const spans = inR.filter((e) => e.kind === "Night" && e.start).sort((a, b) => a.date < b.date ? -1 : 1).map((e) => ({ date: e.date, ...spanOf(e.start, e.end) }));
+  const hh = (m) => m === null ? null : `${String(Math.floor(((m + 1440) % 1440) / 60)).padStart(2, "0")}:${String(((m + 1440) % 1440) % 60).padStart(2, "0")}`;
+  const bed = med(spans.map((s2) => s2.from)), wake = med(spans.map((s2) => s2.to));
+  const nights = logged.filter((d) => d.nightMinutes > 0).sort((a, b) => b.nightMinutes - a.nightMinutes || (a.date < b.date ? -1 : 1));
+  const debt = (n) => { const w = logged.filter((d) => d.date > addDays(TODAY, -n)); return w.length ? w.reduce((a, d) => a + Math.max(0, goalMinutes - tot(d)), 0) : null; };
+  const pct = (d) => dayStats(u, d.date).percent;
+  const full = logged.filter((d) => tot(d) >= goalMinutes).map((d) => pct(d)), short = logged.filter((d) => tot(d) < goalMinutes).map((d) => pct(d));
+  const we = (d) => [0, 6].includes(weekday(d.date));
+  return { pro: true, rangeDays, goalMinutes, days, averageMinutes: avg(logged.map(tot)), previousAverageMinutes: avg(prev), loggedDays: logged.length, goalMet: logged.filter((d) => tot(d) >= goalMinutes).length,
+    bedtime: hh(bed), wakeTime: hh(wake), nights: spans.slice(-14), byWeekday: [0, 1, 2, 3, 4, 5, 6].map((w) => avg(logged.filter((d) => weekday(d.date) === w).map(tot))),
+    weekdayAverage: avg(logged.filter((d) => !we(d)).map(tot)), weekendAverage: avg(logged.filter(we).map(tot)), napDays: logged.filter((d) => d.napMinutes > 0).length,
+    usualNapMinutes: med(inR.filter((e) => e.kind === "Nap").map((e) => e.minutes)), longestNight: nights[0] ? { date: nights[0].date, minutes: nights[0].nightMinutes } : null,
+    shortestNight: nights.length ? { date: nights.at(-1).date, minutes: nights.at(-1).nightMinutes } : null, debt7: debt(7), debt14: debt(14),
+    bedtimeSpread: bed === null ? null : med(spans.map((s2) => Math.abs(s2.from - bed))), habitsAfterFull: avg(full), habitsAfterShort: avg(short) };
+}
+/** Test control: about 45 days of sleep, the same every run. */
+function seedSleep(u) {
+  const sl = sleepOf(u); sl.entries = [];
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const t = (m) => `${String(Math.floor(((m + 1440) % 1440) / 60)).padStart(2, "0")}:${String(((m + 1440) % 1440) % 60).padStart(2, "0")}`;
+  for (let i = 45; i >= 1; i--) {
+    const date = addDays(TODAY, -i), weekend = [0, 6].includes(weekday(date));
+    if (i === 17) continue; // a day with nothing logged
+    const bed = -60 + Math.round(rnd() * 80 / 5) * 5 + (weekend ? 55 : 0), len = 375 + Math.round(rnd() * 140 / 5) * 5 + (weekend ? 40 : 0);
+    sl.entries.push({ id: `s${S.nextId++}`, date, kind: "Night", minutes: len, start: t(bed), end: t(bed + len) });
+    if (rnd() < 0.25) sl.entries.push({ id: `s${S.nextId++}`, date, kind: "Nap", minutes: [20, 30, 40, 45][Math.floor(rnd() * 4)], start: null, end: null });
+  }
+  sl.entries.push({ id: `s${S.nextId++}`, date: TODAY, kind: "Night", minutes: 450, start: "23:15", end: "06:45" });
+  sl.entries.push({ id: `s${S.nextId++}`, date: TODAY, kind: "Nap", minutes: 45, start: null, end: null });
+}
+
 // ---------- routes ----------
 async function route(req, res, url, user) {
   const { pathname: path, searchParams: q } = url;
@@ -499,6 +572,19 @@ async function route(req, res, url, user) {
     u.water.entries = u.water.entries.filter((x) => x !== e);
     return [200, waterDay(u, e.date)];
   }
+
+  // --- sleep ---
+  if (path === "/__test/sleep-seed") { const u = S.users.get("demo@loop.local"); seedSleep(u); return [200, { ok: true }]; }
+  if (path === "/api/v1/sleep" && m === "GET") return [200, sleepDay(need(), q.get("date") ?? TODAY)];
+  if (path === "/api/v1/sleep/entries" && m === "POST") { const u = need(); return [201, sleepDay(u, saveSleep(u, null, body))]; }
+  if ((r = /^\/api\/v1\/sleep\/entries\/([^/]+)$/.exec(path))) {
+    const u = need(); const e = sleepOf(u).entries.find((x) => x.id === r[1]);
+    if (!e) throw new HttpError(404, "NOT_FOUND", "Sleep not found");
+    if (m === "PATCH") return [200, sleepDay(u, saveSleep(u, e, body))];
+    if (m === "DELETE") { sleepOf(u).entries = sleepOf(u).entries.filter((x) => x !== e); return [200, sleepDay(u, e.date)]; }
+  }
+  if (path === "/api/v1/sleep/goal" && m === "PUT") { const u = need(); sleepOf(u).goal = body.goalMinutes; return [200, sleepGoal(u)]; }
+  if (path === "/api/v1/sleep/stats" && m === "GET") return [200, sleepStatsFor(need(), Number(q.get("range") ?? 30))];
 
   // --- analytics ---
   if (path === "/api/v1/analytics/week") {

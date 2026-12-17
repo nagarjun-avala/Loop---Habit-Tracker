@@ -1,0 +1,290 @@
+"use client";
+
+import * as React from "react";
+import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { SleepIcon } from "@/components/sleep/sleep-card";
+import { api } from "@/lib/api";
+import { formatShortDate } from "@/lib/calendar";
+import { useHabits } from "@/lib/habits-context";
+import { hm, hmSpaced, to12h, type SleepStats } from "@/lib/sleep";
+import { cn } from "@/lib/utils";
+
+const RANGES = [
+  { days: 7, label: "7 days" },
+  { days: 30, label: "30 days" },
+  { days: 90, label: "90 days" },
+  { days: 365, label: "Year", advanced: true },
+] as const;
+const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
+const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+interface Bar {
+  key: string;
+  label: string;
+  tick: string;
+  night: number;
+  nap: number;
+  logged: boolean;
+}
+
+/** One bar per day; the year view shows one bar per week (the average logged day that week). Days before the first sleep logged are left off. */
+function barsFor(stats: SleepStats): Bar[] {
+  const days = stats.days;
+  const last = days.length - 1;
+  let bars: Bar[];
+  const weekly = stats.rangeDays > 90;
+  if (!weekly) {
+    bars = days.map((d) => ({ key: d.date, label: formatShortDate(d.date), tick: "", night: d.nightMinutes, nap: d.napMinutes, logged: d.logged }));
+  } else {
+    bars = [];
+    for (let end = last; end >= 0; end -= 7) {
+      const week = days.slice(Math.max(0, end - 6), end + 1).filter((d) => d.logged);
+      const first = days[Math.max(0, end - 6)]!;
+      const avg = (xs: number[]) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : 0);
+      bars.unshift({ key: first.date, label: `Week of ${formatShortDate(first.date)}`, tick: "", night: avg(week.map((d) => d.nightMinutes)), nap: avg(week.map((d) => d.napMinutes)), logged: week.length > 0 });
+    }
+  }
+  const firstLogged = bars.findIndex((b) => b.logged);
+  if (firstLogged > 0) bars = bars.slice(Math.min(firstLogged, Math.max(0, bars.length - 7)));
+
+  const n = bars.length;
+  const every = weekly ? Math.max(1, Math.ceil(n / 8)) : n <= 7 ? 1 : 7;
+  bars.forEach((b, i) => {
+    const fromEnd = n - 1 - i;
+    if (!weekly && i === n - 1) b.tick = "Today";
+    else if (fromEnd % every === 0 && (weekly || fromEnd >= 3 || n <= 7)) {
+      b.tick = weekly ? formatShortDate(b.key).replace(/^\w+ /, "") : n <= 7 ? new Date(`${b.key}T00:00:00`).toLocaleDateString("en", { weekday: "short" }) : formatShortDate(b.key);
+    }
+  });
+  return bars;
+}
+
+function DailyChart({ stats }: { stats: SleepStats }) {
+  const bars = barsFor(stats);
+  const W = 900, H = 230, top = 12, left = 40, bottom = 26;
+  const max = Math.max(10 * 60, ...bars.map((b) => b.night + b.nap), stats.goalMinutes) * 1.05;
+  const y = (v: number) => top + (H - top - bottom) * (1 - v / max);
+  const bw = (W - left) / bars.length;
+  const gap = Math.min(6, bw * 0.25);
+  const ticks = [0, 2, 4, 6, 8, 10, 12].map((h) => h * 60).filter((t) => t <= max);
+  const goal = stats.goalMinutes;
+
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 w-full" role="img" aria-label={`Sleep per ${stats.rangeDays > 90 ? "week" : "day"}`}>
+      {ticks.map((v) => (
+        <g key={v}>
+          <line x1={left} x2={W} y1={y(v)} y2={y(v)} className="stroke-border" strokeWidth="1" />
+          <text x={left - 8} y={y(v) + 4} textAnchor="end" fontSize="11" className="fill-muted-foreground">{v / 60} h</text>
+        </g>
+      ))}
+      {bars.map((b, i) => {
+        if (!b.logged || b.night + b.nap === 0) return null;
+        const x = left + i * bw + gap / 2;
+        const w = Math.max(1, bw - gap);
+        const met = b.night + b.nap >= goal;
+        const title = `${b.label}: ${hm(b.night + b.nap)}${b.nap ? ` (${hm(b.nap)} of naps)` : ""}`;
+        return (
+          <g key={b.key}>
+            {b.night > 0 && (
+              <rect x={x} y={y(b.night)} width={w} height={y(0) - y(b.night)} rx={Math.min(4, bw / 4)} className={met ? "fill-indigo-500 dark:fill-indigo-400" : "fill-indigo-500/45 dark:fill-indigo-400/45"}>
+                <title>{title}</title>
+              </rect>
+            )}
+            {b.nap > 0 && (
+              <rect x={x} y={y(b.night + b.nap)} width={w} height={Math.max(1, y(b.night) - y(b.night + b.nap) - (b.night ? 2 : 0))} rx={Math.min(3, bw / 4)} className="fill-amber-400 dark:fill-amber-500">
+                <title>{title}</title>
+              </rect>
+            )}
+          </g>
+        );
+      })}
+      <line x1={left} x2={W} y1={y(goal)} y2={y(goal)} strokeDasharray="5 4" strokeWidth="1.5" className="stroke-foreground" />
+      {stats.averageMinutes !== null && <line x1={left} x2={W} y1={y(stats.averageMinutes)} y2={y(stats.averageMinutes)} strokeWidth="1.5" className="stroke-primary dark:stroke-success" />}
+      {bars.map((b, i) => b.tick && <text key={`t${b.key}`} x={left + i * bw + bw / 2} y={H - 6} textAnchor="middle" fontSize="11" className="fill-muted-foreground">{b.tick}</text>)}
+    </svg>
+  );
+}
+
+function Stat({ label, value, caption, highlight }: { label: string; value: string; caption: string; highlight?: boolean }) {
+  return (
+    <div className={cn("rounded-2xl p-4", highlight ? "bg-indigo-50 dark:bg-indigo-950/50" : "border")}>
+      <p className="text-sm text-muted-foreground">{label}</p>
+      <p className="font-display text-3xl font-bold">{value}</p>
+      <p className="text-sm text-muted-foreground">{caption}</p>
+    </div>
+  );
+}
+
+/** Each night's sleep as a bar from bedtime to wake time, 9 PM on the left to 9 AM on the right. */
+function BedWake({ stats }: { stats: SleepStats }) {
+  const from = -3 * 60, span = 12 * 60; // 9 PM the evening before to 9 AM
+  const pct = (m: number) => Math.min(100, Math.max(0, ((m - from) / span) * 100));
+  const labels: [string, number][] = [["9 PM", 0], ["12 AM", 25], ["3 AM", 50], ["6 AM", 75], ["9 AM", 100]];
+  const weekendLater = (() => {
+    const we = stats.nights.filter((n) => [0, 6].includes(new Date(`${n.date}T00:00:00`).getDay())).map((n) => n.from);
+    const wk = stats.nights.filter((n) => ![0, 6].includes(new Date(`${n.date}T00:00:00`).getDay())).map((n) => n.from);
+    if (!we.length || !wk.length) return null;
+    const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+    return Math.round(avg(we) - avg(wk));
+  })();
+  const caption = !stats.nights.length
+    ? "Log nights as a time range to see when you sleep."
+    : `Last ${stats.nights.length} night${stats.nights.length === 1 ? "" : "s"} logged as a range.${weekendLater !== null && Math.abs(weekendLater) >= 30 ? ` Weekends start about ${hmSpaced(Math.abs(weekendLater))} ${weekendLater > 0 ? "later" : "earlier"}.` : ""}`;
+  return (
+    <div className="rounded-2xl border p-4">
+      <p className="text-sm font-semibold">Bed and wake times</p>
+      <div aria-hidden className="relative mt-3 h-4 text-[11px] text-muted-foreground">
+        {labels.map(([t, l]) => <span key={t} className="absolute whitespace-nowrap" style={{ left: `${l}%`, transform: `translateX(-${l}%)` }}>{t}</span>)}
+      </div>
+      <ol className="mt-1 flex flex-col gap-1.5" aria-label="Bed and wake times">
+        {stats.nights.map((n) => (
+          <li key={`${n.date}-${n.from}`} className="relative h-2" aria-label={`${formatShortDate(n.date)}: ${to12h(clock(n.from))} to ${to12h(clock(n.to))}`}>
+            <span className="absolute h-2 rounded-full bg-indigo-500/80 dark:bg-indigo-400/80" style={{ left: `${pct(n.from)}%`, width: `${Math.max(1, pct(n.to) - pct(n.from))}%` }} />
+          </li>
+        ))}
+      </ol>
+      <p className="mt-3 text-[13px] text-muted-foreground">{caption}</p>
+    </div>
+  );
+}
+
+const clock = (m: number) => {
+  const v = ((m % 1440) + 1440) % 1440;
+  return `${String(Math.floor(v / 60)).padStart(2, "0")}:${String(v % 60).padStart(2, "0")}`;
+};
+
+function Weekdays({ stats }: { stats: SleepStats }) {
+  const order = [1, 2, 3, 4, 5, 6, 0];
+  const values = order.map((i) => stats.byWeekday[i] ?? null);
+  const max = Math.max(1, ...values.map((v) => v ?? 0), stats.goalMinutes) * 1.1;
+  const d = stats.weekdayAverage !== null && stats.weekendAverage !== null ? stats.weekendAverage - stats.weekdayAverage : null;
+  const caption = d === null ? "Shows once you’ve logged a full week." : Math.abs(d) < 15 ? "About the same every day of the week." : `Weekends run ${hmSpaced(Math.abs(d))} ${d > 0 ? "longer" : "shorter"} than weekdays.`;
+  return (
+    <div className="rounded-2xl border p-4">
+      <p className="text-sm font-semibold">By weekday</p>
+      <ol className="relative mt-3 flex h-28 items-end gap-1.5" aria-label="By weekday">
+        <div aria-hidden className="absolute inset-x-0 border-t-2 border-dashed border-foreground/40" style={{ bottom: `${(stats.goalMinutes / max) * 100}%` }} />
+        {values.map((v, i) => (
+          <li key={i} aria-label={`${WEEKDAY_NAMES[order[i]!]}: ${v === null ? "no data" : hm(v)}`} className="flex h-full flex-1 items-end">
+            <div className={cn("w-full rounded-md", order[i] === 0 || order[i] === 6 ? "bg-indigo-500 dark:bg-indigo-400" : "bg-indigo-500/55 dark:bg-indigo-400/55")} style={{ height: `${((v ?? 0) / max) * 100}%` }} />
+          </li>
+        ))}
+      </ol>
+      <div aria-hidden className="mt-1.5 flex gap-1.5 text-[11px] text-muted-foreground">{order.map((i, k) => <span key={k} className="flex-1 text-center">{WEEKDAYS[i]}</span>)}</div>
+      <p className="mt-2 text-[13px] text-muted-foreground">{caption}</p>
+    </div>
+  );
+}
+
+function Patterns({ stats }: { stats: SleepStats }) {
+  const item = (label: string, value: string, note?: string) => (
+    <div key={label}><dt className="text-muted-foreground">{label}</dt><dd className="font-display text-xl font-bold">{value}</dd>{note && <dd className="text-xs text-muted-foreground">{note}</dd>}</div>
+  );
+  const items = [
+    item("Naps", `${stats.napDays} day${stats.napDays === 1 ? "" : "s"}`),
+    item("Usual nap", stats.usualNapMinutes !== null ? hm(stats.usualNapMinutes) : "–"),
+    item("Longest night", stats.longestNight ? hm(stats.longestNight.minutes) : "–", stats.longestNight ? formatShortDate(stats.longestNight.date) : undefined),
+    item("Shortest night", stats.shortestNight ? hm(stats.shortestNight.minutes) : "–", stats.shortestNight ? formatShortDate(stats.shortestNight.date) : undefined),
+  ];
+  // the fuller figures: present only when the account has them
+  if (stats.debt7 !== null) items.push(item("Sleep debt, 7 days", stats.debt7 ? hm(stats.debt7) : "None", stats.debt14 !== null ? `${hm(stats.debt14)} over 14 days` : undefined));
+  if (stats.bedtimeSpread !== null) items.push(item("Bedtime varies", `±${hm(stats.bedtimeSpread)}`, "on a typical night"));
+  if (stats.habitsAfterFull !== null && stats.habitsAfterShort !== null) items.push(item(`Habits after ${hm(stats.goalMinutes)}+`, `${stats.habitsAfterFull}%`, `vs ${stats.habitsAfterShort}% after less`));
+  return (
+    <div className="rounded-2xl border p-4">
+      <p className="text-sm font-semibold">Patterns</p>
+      <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 text-sm">{items}</dl>
+    </div>
+  );
+}
+
+function describeAverage(s: SleepStats) {
+  if (s.averageMinutes === null) return "Log a sleep to see it";
+  const base = `Over ${s.loggedDays} logged day${s.loggedDays === 1 ? "" : "s"}, naps included`;
+  if (s.previousAverageMinutes === null) return base;
+  const d = s.averageMinutes - s.previousAverageMinutes;
+  const span = s.rangeDays === 365 ? "year" : `${s.rangeDays} days`;
+  return Math.abs(d) < 10 ? `${base}. About the same as the ${span} before` : `${base}. ${d > 0 ? "Up" : "Down"} ${hmSpaced(Math.abs(d))} on the ${span} before`;
+}
+
+/** The Sleep card on the Analytics page. Hidden until a sleep has been logged in the last year. */
+export function SleepAnalytics() {
+  const { version } = useHabits();
+  const [range, setRange] = React.useState(30);
+  const [stats, setStats] = React.useState<SleepStats>();
+  const [error, setError] = React.useState(false);
+  const [hasAny, setHasAny] = React.useState<boolean | null>(null);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    api.get<SleepStats>(`/sleep/stats?range=${range}`).then(
+      (s) => {
+        if (cancelled) return;
+        setStats(s);
+        setError(false);
+        if (hasAny === null) setHasAny(s.loggedDays > 0 || s.previousAverageMinutes !== null);
+      },
+      () => !cancelled && setError(true)
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [range, version]);
+
+  if (hasAny === false || (error && !stats)) return null;
+  const ranges = RANGES.filter((r) => !("advanced" in r) || stats?.pro);
+
+  return (
+    <Card className="px-5 py-6 md:px-7">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <SleepIcon />
+          <div>
+            <h2 className="text-[22px] font-semibold">Sleep</h2>
+            <p className="text-sm text-muted-foreground">{stats ? `Hours slept each ${range > 90 ? "week (daily average)" : "day"} against your ${hm(stats.goalMinutes)} goal` : "Hours slept each day"}</p>
+          </div>
+        </div>
+        <div role="radiogroup" aria-label="Sleep range" className={cn("grid gap-1 rounded-xl bg-muted p-1 text-sm", ranges.length === 4 ? "grid-cols-4" : "grid-cols-3")}>
+          {ranges.map((r) => (
+            <button key={r.days} type="button" role="radio" aria-checked={range === r.days} onClick={() => setRange(r.days)}
+              className={cn("min-h-9 rounded-lg px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", range === r.days ? "bg-card font-semibold shadow-sm" : "text-muted-foreground hover:text-foreground")}>
+              {r.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {!stats ? (
+        <div aria-busy="true" className="mt-5 flex flex-col gap-4">
+          <span className="sr-only" role="status">Loading sleep analytics…</span>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3"><Skeleton className="h-28 rounded-2xl" /><Skeleton className="h-28 rounded-2xl" /><Skeleton className="h-28 rounded-2xl" /></div>
+          <Skeleton className="h-52 rounded-2xl" />
+        </div>
+      ) : (
+        <>
+          <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Stat highlight label="Average per day" value={stats.averageMinutes !== null ? hm(stats.averageMinutes) : "–"} caption={describeAverage(stats)} />
+            <Stat label="Goal met" value={stats.loggedDays ? `${stats.goalMet} of ${stats.loggedDays} days` : "–"} caption={stats.loggedDays ? `${stats.rangeDays - stats.loggedDays > 0 ? `${stats.rangeDays - stats.loggedDays} day${stats.rangeDays - stats.loggedDays === 1 ? "" : "s"} with nothing logged` : "Every day logged"}` : "Nothing logged in this range"} />
+            <Stat label="Usual bedtime" value={stats.bedtime ? to12h(stats.bedtime) : "–"} caption={stats.wakeTime ? `Wake up around ${to12h(stats.wakeTime)}` : "Log nights as a time range to see it"} />
+          </div>
+
+          <div className="mt-5 flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-muted-foreground" aria-hidden>
+            <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-indigo-500 dark:bg-indigo-400" />Night, goal met</span>
+            <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-indigo-500/45 dark:bg-indigo-400/45" />Night, under goal</span>
+            <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-amber-400 dark:bg-amber-500" />Nap</span>
+            <span className="flex items-center gap-1.5"><span className="w-5 border-t-2 border-dashed border-foreground" />Goal {hm(stats.goalMinutes)}</span>
+            {stats.averageMinutes !== null && <span className="flex items-center gap-1.5"><span className="w-5 border-t-2 border-primary dark:border-success" />Average {hm(stats.averageMinutes)}</span>}
+          </div>
+          <DailyChart stats={stats} />
+
+          <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <BedWake stats={stats} />
+            <Weekdays stats={stats} />
+            <Patterns stats={stats} />
+          </div>
+        </>
+      )}
+    </Card>
+  );
+}

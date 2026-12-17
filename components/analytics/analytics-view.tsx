@@ -16,6 +16,7 @@ import type { Habit } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 import { HabitRateRow } from "./habit-rate-row";
 import { Heatmap } from "./heatmap";
+import { SleepAnalytics } from "./sleep-analytics";
 import { WaterAnalytics } from "./water-analytics";
 import { WeeklyBars } from "./weekly-bars";
 
@@ -66,6 +67,8 @@ function AnalyticsContent({ habits }: { habits: Habit[] }) {
       </div>
 
       <WaterAnalytics />
+
+      <SleepAnalytics />
 
       <SectionCard title="By habit" description="Completion over the last 7 days, longest streaks first">
         <ul>
