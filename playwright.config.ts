@@ -13,7 +13,9 @@ export default defineConfig({
   testDir: "./e2e",
   timeout: 60_000,
   expect: { timeout: 10_000 },
-  fullyParallel: false,
+  // Each test resets the stand-in API, so tests don't depend on each other. fullyParallel lets CI shards split by test
+  // rather than by file, which keeps the parallel jobs evenly sized. Tests still run one at a time within a job.
+  fullyParallel: true,
   workers: 1, // the stand-in API holds one shared state, reset before every test
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : [["list"]],

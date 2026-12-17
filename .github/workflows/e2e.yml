@@ -1,14 +1,19 @@
 # Runs the browser tests on every push and pull request. They use a stand-in API, so no database or server is needed.
+# The tests are split into parallel jobs: the phone layout tests in one, and the desktop tests in three shards.
+# Each job starts its own app and stand-in API, so the shards never share state.
 name: Browser tests
 
+# Push runs only on the long-lived branches; work branches are tested by their pull request,
+# so the same commit isn't tested twice.
 on:
   push:
+    branches: [main, develop]
   pull_request:
 
 jobs:
-  e2e:
+  typecheck:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -17,12 +22,35 @@ jobs:
           cache: npm
       - run: npm ci || npm install
       - run: npx tsc --noEmit
+
+  e2e:
+    name: e2e (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false # let every part finish so one failure doesn't hide others
+      matrix:
+        include:
+          - { name: phone, project: phone, shard: "1/1" }
+          - { name: desktop 1 of 3, project: desktop, shard: "1/3" }
+          - { name: desktop 2 of 3, project: desktop, shard: "2/3" }
+          - { name: desktop 3 of 3, project: desktop, shard: "3/3" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci || npm install
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
+      - run: npm run test:e2e -- --project=${{ matrix.project }} --shard=${{ matrix.shard }}
+      - id: label
+        if: failure()
+        run: echo "slug=$(echo '${{ matrix.name }}' | tr ' ' '-')" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ steps.label.outputs.slug }}
           path: |
             playwright-report
             test-results
