@@ -1,4 +1,5 @@
 import type { DaySummary, Goal, Schedule, TimeOfDay } from "./types";
+import type { HabitColor, HabitIcon } from "./habit-look";
 
 export interface HabitDto {
   id: string;
@@ -139,4 +140,36 @@ export interface HabitHistory {
   months: (Tally & { month: string; amount?: number })[];
   yearTotal: Tally & { amount?: number };
   allTime: Tally & { checkIns: number; bestStreak: StreakRun | null; currentStreak: number; streakUnit: "day" | "week" };
+}
+
+export interface HabitRef {
+  id: string;
+  name: string;
+  icon: HabitIcon | null;
+  color: HabitColor | null;
+}
+
+/** GET /analytics/habits?range=: figures use finished days (today is left out until it ends); the trend shows today too. */
+export interface HabitStats {
+  /** Whether the account has the fuller figures (a year, the water link). */
+  pro: boolean;
+  rangeDays: number;
+  completion: number | null;
+  previousCompletion: number | null;
+  delta: number | null;
+  /** One point a day up to 30 days, one a week beyond (`date` is the week's first day). */
+  trend: { unit: "day" | "week"; points: { date: string; percent: number | null }[] };
+  improving: (HabitRef & { from: number; to: number })[];
+  slipping: (HabitRef & { from: number; to: number })[];
+  /** 0 = Sunday */
+  byWeekday: (number | null)[];
+  bestWeekday: { day: number; percent: number } | null;
+  worstWeekday: { day: number; percent: number } | null;
+  byTimeOfDay: Record<"Morning" | "Afternoon" | "Evening" | "Anytime", number | null>;
+  countHabits: (HabitRef & { goalTarget: number; goalUnit: string | null; averageAmount: number | null; goalHit: number; countedDays: number })[];
+  skips: number;
+  pausedDays: number;
+  mostSkipped: (HabitRef & { days: number })[];
+  water: { metPercent: number; missedPercent: number; metDays: number; missedDays: number } | null;
+  habits: { id: string; rate: number | null; countedDays: number }[];
 }
