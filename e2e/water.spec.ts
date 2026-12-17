@@ -87,7 +87,7 @@ test.describe("water", () => {
     await expect(page.getByText(/of 30 days|of \d+ days/).first()).toBeVisible();
     await expect(page.getByRole("img", { name: "Water per day" })).toBeVisible();
 
-    await page.getByRole("radiogroup", { name: "Range" }).getByRole("radio", { name: "Year" }).click();
+    await page.getByRole("radiogroup", { name: "Water range" }).getByRole("radio", { name: "Year" }).click();
     await expect(page.getByRole("img", { name: "Water per week" })).toBeVisible();
   });
 

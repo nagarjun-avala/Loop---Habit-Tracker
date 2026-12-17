@@ -267,6 +267,70 @@ function seedWater(u) {
 }
 
 
+// ---------- habit analytics (a copy of loop-server src/lib/habit-stats.ts) ----------
+function habitStatsFor(u, rangeDays) {
+  const start = addDays(TODAY, -(rangeDays - 1)), yesterday = addDays(TODAY, -1), prevStart = addDays(start, -rangeDays), prevEnd = addDays(start, -1);
+  const days = (a, b) => { const o = []; for (let d = a; d <= b; d = addDays(d, 1)) o.push(d); return o; };
+  const pct = (done, total) => total ? Math.round((done / total) * 100) : null;
+  const mean = (xs) => xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : null;
+  const paused = new Set(); for (const p of S.pauses ?? []) for (let d = p.from; d <= p.to; d = addDays(d, 1)) paused.add(d);
+  const hs = u.habits.map((h) => {
+    const sk = skipsOf(h), status = new Map();
+    for (const d of days(prevStart, TODAY)) { if (d < h.created) continue; if (h.dates.has(d)) status.set(d, "done"); else if (dueOn(h.schedule, d, h.dates, sk)) status.set(d, "missed"); }
+    return { h, status, ref: { id: h.id, name: h.name, icon: h.icon ?? null, color: h.color ?? null } };
+  });
+  const percents = new Map(days(prevStart, TODAY).map((d) => { let done = 0, total = 0; for (const x of hs) { const st = x.status.get(d); if (st) { total++; if (st === "done") done++; } } return [d, pct(done, total)]; }));
+  const finished = (a, b) => days(a, b).map((d) => percents.get(d)).filter((p) => p !== null);
+  const completion = mean(finished(start, yesterday)), previousCompletion = mean(finished(prevStart, prevEnd));
+  let trend;
+  if (rangeDays <= 30) trend = { unit: "day", points: days(start, TODAY).map((d) => ({ date: d, percent: percents.get(d) })) };
+  else { const points = []; for (let ws = startOfWeek(start); ws <= TODAY; ws = addDays(ws, 7)) { const a = ws < start ? start : ws, b = addDays(ws, 6) > TODAY ? TODAY : addDays(ws, 6); points.push({ date: ws, percent: mean(finished(a, b)) }); } trend = { unit: "week", points }; }
+  const rate = (x, a, b) => { let done = 0, total = 0; for (const d of days(a, b)) { const st = x.status.get(d); if (st) { total++; if (st === "done") done++; } } return { rate: pct(done, total), total, done }; };
+  const movers = [];
+  for (const x of hs) { const a = rate(x, prevStart, prevEnd), b = rate(x, start, yesterday); if (a.total < 4 || b.total < 4 || Math.abs(b.rate - a.rate) < 10) continue; movers.push({ ...x.ref, from: a.rate, to: b.rate }); }
+  const ch = (m) => m.to - m.from;
+  const per = [[], [], [], [], [], [], []]; for (const d of days(start, yesterday)) { const p = percents.get(d); if (p !== null) per[weekday(d)].push(p); }
+  const byWeekday = per.map((xs) => xs.length >= 2 ? mean(xs) : null);
+  const order = (d) => (d - WEEK_STARTS_ON + 7) % 7;
+  const ranked = byWeekday.map((p, day) => ({ day, percent: p })).filter((x) => x.percent !== null);
+  const best = [...ranked].sort((a, b) => b.percent - a.percent || order(a.day) - order(b.day)), worst = [...ranked].sort((a, b) => a.percent - b.percent || order(a.day) - order(b.day));
+  const enough = ranked.length >= 2 && best[0].percent !== worst[0].percent;
+  const byTimeOfDay = {}; for (const g of ["Morning", "Afternoon", "Evening", "Anytime"]) { let done = 0, total = 0; for (const x of hs) if (x.h.group === g) { const r = rate(x, start, yesterday); done += r.done; total += r.total; } byTimeOfDay[g] = pct(done, total); }
+  const countHabits = hs.filter((x) => x.h.goal).map((x) => { const am = []; let hit = 0; for (const d of days(start, yesterday)) { const st = x.status.get(d); if (!st) continue; am.push(st === "done" ? Math.max(x.h.amounts?.get(d) ?? 0, x.h.goal.target) : (x.h.amounts?.get(d) ?? 0)); if (st === "done") hit++; } return { ...x.ref, goalTarget: x.h.goal.target, goalUnit: x.h.goal.unit, averageAmount: am.length ? Math.round((am.reduce((a, b) => a + b, 0) / am.length) * 10) / 10 : null, goalHit: hit, countedDays: am.length }; });
+  const ownSkips = (x) => [...(x.h.skips ?? [])].filter((d) => d >= start && d <= TODAY && !paused.has(d)).length;
+  let water = null;
+  if (u.water) {
+    let first = null; for (const e of u.water.entries) if (!first || e.date < first) first = e.date;
+    const met = [], missed = [];
+    for (const d of days(start, yesterday)) { if (!first || d < first) continue; const wd = waterDay(u, d); const p = percents.get(d); if (wd.targetMl === null || p === null) continue; (wd.totalMl >= wd.targetMl ? met : missed).push(p); }
+    if (met.length >= 5 && missed.length >= 5) water = { metPercent: mean(met), missedPercent: mean(missed), metDays: met.length, missedDays: missed.length };
+  }
+  return { pro: true, rangeDays, completion, previousCompletion, delta: completion !== null && previousCompletion !== null ? completion - previousCompletion : null, trend,
+    improving: movers.filter((m) => ch(m) > 0).sort((a, b) => ch(b) - ch(a)).slice(0, 3), slipping: movers.filter((m) => ch(m) < 0).sort((a, b) => ch(a) - ch(b)).slice(0, 3),
+    byWeekday, bestWeekday: enough ? best[0] : null, worstWeekday: enough ? worst[0] : null, byTimeOfDay, countHabits,
+    skips: hs.reduce((n, x) => n + ownSkips(x), 0), pausedDays: days(start, TODAY).filter((d) => paused.has(d)).length,
+    mostSkipped: hs.map((x) => ({ ...x.ref, days: ownSkips(x) })).filter((x) => x.days > 0).sort((a, b) => b.days - a.days).slice(0, 3),
+    water, habits: hs.map((x) => { const r = rate(x, start, yesterday); return { id: x.h.id, rate: r.rate, countedDays: r.total }; }) };
+}
+/** Test control: about 120 days of varied habit history (a count habit, skips, a break), the same every run. */
+function seedHabits(u) {
+  let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  // chance of doing each habit: [before, the last 30 days], lower on Saturdays
+  const odds = { h1: [0.75, 0.88], h2: [0.8, 0.82], h3: [0.6, 0.6], h4: [0.55, 0.86], h5: [0.7, 0.93], h6: [0.8, 0.8], h7: [0.82, 0.7], h8: [0.78, 0.55] };
+  for (const h of u.habits) {
+    h.created = addDays(TODAY, -150); h.dates = new Set(); h.skips = new Set();
+    const [before, recent] = odds[h.id] ?? [0.7, 0.7];
+    for (let i = 120; i >= 0; i--) { const d = addDays(TODAY, -i), p = (i < 30 ? recent : before) * (weekday(d) === 6 ? 0.75 : 1); if (rnd() < p) h.dates.add(d); }
+  }
+  const push = u.habits.find((h) => h.id === "h3");
+  Object.assign(push, { name: "Push-ups", schedule: { type: "daily" }, goal: { target: 30, unit: "reps" }, amounts: new Map(), icon: "dumbbell", color: "green" });
+  for (let i = 120; i >= 1; i--) { const d = addDays(TODAY, -i); const a = Math.round(14 + rnd() * 22); if (a >= 30) push.dates.add(d); else push.dates.delete(d); push.amounts.set(d, Math.min(a, 30)); }
+  const look = { h1: ["sun", "blue"], h4: ["brain", "violet"], h5: ["book-open", "amber"], h7: ["pen-line", "teal"], h8: ["phone-off", "pink"] };
+  for (const h of u.habits) if (look[h.id]) [h.icon, h.color] = look[h.id];
+  for (const n of [4, 11, 19]) { const h = u.habits.find((x) => x.id === "h7"); h.skips.add(addDays(TODAY, -n)); h.dates.delete(addDays(TODAY, -n)); }
+  S.pauses = [{ id: "p1", from: addDays(TODAY, -9), to: addDays(TODAY, -8) }];
+}
+
 // ---------- sleep (a simpler copy of loop-server src/lib/sleep.ts: limits, goal, the main stats) ----------
 const SLEEP_MAX = 4;
 const t12 = (v) => { const h = Number(v.slice(0, 2)); return `${h % 12 || 12}:${v.slice(3, 5)} ${h < 12 ? "AM" : "PM"}`; };
@@ -574,6 +638,7 @@ async function route(req, res, url, user) {
   }
 
   // --- sleep ---
+  if (path === "/__test/habits-seed") { const u = S.users.get("demo@loop.local"); seedHabits(u); return [200, { ok: true }]; }
   if (path === "/__test/sleep-seed") { const u = S.users.get("demo@loop.local"); seedSleep(u); return [200, { ok: true }]; }
   if (path === "/api/v1/sleep" && m === "GET") return [200, sleepDay(need(), q.get("date") ?? TODAY)];
   if (path === "/api/v1/sleep/entries" && m === "POST") { const u = need(); return [201, sleepDay(u, saveSleep(u, null, body))]; }
@@ -598,6 +663,11 @@ async function route(req, res, url, user) {
     const rate = avg(thisWeek), prev = avg(lastWeek);
     const best = user.habits.map((h) => ({ h, s: streak(h.schedule, h.dates, TODAY, skipsOf(h)) })).sort((a, b) => b.s - a.s)[0];
     return [200, { completionRate: rate, lastWeekRate: prev, delta: rate !== null && prev !== null ? rate - prev : null, checkIns: thisWeek.reduce((s, d) => s + d.done, 0), perfectDays: thisWeek.filter((d) => d.total > 0 && d.percent === 100).length, bestStreak: best ? { habitId: best.h.id, name: best.h.name, streak: best.s, unit: best.h.schedule.type === "weekly" ? "week" : "day" } : null }];
+  }
+  if (path === "/api/v1/analytics/habits") {
+    need(); const r = Number(q.get("range") ?? 30);
+    if (![7, 30, 90, 365].includes(r)) throw bad("Use 7, 30, 90 or 365");
+    return [200, habitStatsFor(user, r)];
   }
   if (path === "/api/v1/analytics/heatmap") {
     need(); const n = Number(q.get("days") ?? 84);

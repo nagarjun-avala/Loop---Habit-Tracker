@@ -209,7 +209,7 @@ export function WaterAnalytics() {
             <p className="text-sm text-muted-foreground">{target ? `Litres drunk each ${range > 90 ? "week (daily average)" : "day"} against your ${litres(target)} target` : "Litres drunk each day"}</p>
           </div>
         </div>
-        <div role="radiogroup" aria-label="Range" className="grid grid-cols-4 gap-1 rounded-xl bg-muted p-1 text-sm">
+        <div role="radiogroup" aria-label="Water range" className="grid grid-cols-4 gap-1 rounded-xl bg-muted p-1 text-sm">
           {RANGES.map((r) => (
             <button key={r.days} type="button" role="radio" aria-checked={range === r.days} onClick={() => setRange(r.days)}
               className={cn("min-h-9 rounded-lg px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", range === r.days ? "bg-card font-semibold shadow-sm" : "text-muted-foreground hover:text-foreground")}>

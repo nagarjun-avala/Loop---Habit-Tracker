@@ -4,9 +4,8 @@ import { describeSchedule, streakLabel } from "@/lib/schedule";
 import type { Habit } from "@/lib/types";
 import { HabitBadge } from "@/components/habits/habit-badge";
 
-export function HabitRateRow({ habit }: { habit: Habit }) {
-  // from the server: the share of the last 7 days that counted (expected or done) that were done
-  const rate = habit.rate7;
+/** `rate`: the share of the range's days that counted (expected or done) that were done, from the server. */
+export function HabitRateRow({ habit, rate, span }: { habit: Habit; rate: number | null; span: string }) {
   const detail = [habit.streak > 0 ? streakLabel(habit) : "No streak yet", habit.schedule.type === "daily" ? null : describeSchedule(habit.schedule)];
 
   return (
@@ -20,7 +19,7 @@ export function HabitRateRow({ habit }: { habit: Habit }) {
         </p>
         <p className="truncate text-sm text-muted-foreground">{detail.filter(Boolean).join(" · ")}</p>
       </div>
-      <Progress value={rate ?? 0} label={`${habit.name} completion, last 7 days`} className="hidden w-32 sm:block md:w-48" />
+      <Progress value={rate ?? 0} label={`${habit.name} completion, last ${span}`} className="hidden w-32 sm:block md:w-48" />
       <p className="w-12 text-right text-sm font-semibold text-success">{rate === null ? "–" : `${rate}%`}</p>
     </li>
   );
