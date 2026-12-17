@@ -16,6 +16,7 @@ import type { Habit } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 import { HabitRateRow } from "./habit-rate-row";
 import { Heatmap } from "./heatmap";
+import { WaterAnalytics } from "./water-analytics";
 import { WeeklyBars } from "./weekly-bars";
 
 const HEATMAP_DAYS = 84;
@@ -63,6 +64,8 @@ function AnalyticsContent({ habits }: { habits: Habit[] }) {
           {!heat.data && !heat.error ? <HeatmapSkeleton /> : <Heatmap levels={levels} />}
         </SectionCard>
       </div>
+
+      <WaterAnalytics />
 
       <SectionCard title="By habit" description="Completion over the last 7 days, longest streaks first">
         <ul>
