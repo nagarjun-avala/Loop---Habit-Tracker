@@ -103,12 +103,14 @@ export interface WaterStats {
 
 /** 2450 -> "2.45 L" (unit l) or "2,450 ml" (unit ml). Small amounts stay in ml either way. */
 export function formatVolume(ml: number, unit: VolumeUnit): string {
-  if (unit === "l" || ml >= 10_000) return `${(ml / 1000).toFixed(2)} L`;
+  if (unit === "l" || ml >= 10_000) return litres(ml);
   return `${ml.toLocaleString("en")} ml`;
 }
 
-/** Always litres, for targets and totals: 2450 -> "2.45 L". */
-export const litres = (ml: number) => `${(ml / 1000).toFixed(2)} L`;
+/** Always litres, for targets and totals: 2450 -> "2.45 L", 2500 -> "2.5 L", 3000 -> "3 L". */
+export function litres(ml: number): string {
+  return `${Number((ml / 1000).toFixed(2))} L`;
+}
 
 export const BMI_BAND_LABEL: Record<NonNullable<Suggestion["band"]>, string> = {
   under: "underweight",

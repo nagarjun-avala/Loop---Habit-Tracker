@@ -37,12 +37,12 @@ export function SettingsView() {
           <WeekStartSetting />
         </SectionCard>
 
-        <SectionCard title="Body and water" description="Used only to suggest your daily water target. Never shown anywhere else." className="lg:col-span-2">
-          <WaterSetting />
-        </SectionCard>
-
         <SectionCard title="Appearance" description="Choose a theme, or follow your device.">
           <AppearanceSetting />
+        </SectionCard>
+
+        <SectionCard title="Body and water" description="Used only to suggest your daily water target. Never shown anywhere else." className="lg:col-span-2">
+          <WaterSetting />
         </SectionCard>
 
         <SectionCard title="Daily reminder" description="We’ll email you at this time on days you still have habits left, in your own time zone. Habits with their own reminder times get those instead. Turning this off stops all reminder emails.">
