@@ -1,0 +1,165 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { ArrowLeft, CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { SectionCard } from "@/components/ui/section-card";
+import { SegmentedControl } from "@/components/ui/segmented-control";
+import { HabitBadge } from "@/components/habits/habit-badge";
+import { HabitCalendarDialog } from "@/components/habits/habit-calendar-dialog";
+import { StatCard } from "@/components/habits/stat-card";
+import { MonthCalendarSkeleton, YearGridSkeleton } from "@/components/skeletons/blocks";
+import { HistorySkeleton } from "@/components/skeletons/page-skeletons";
+import type { HabitHistory, StreakRun, Tally } from "@/lib/api-types";
+import { useAuth } from "@/lib/auth-context";
+import { formatDay, formatMonth, shiftMonth } from "@/lib/calendar";
+import { habitFromDto } from "@/lib/habit-mapper";
+import { useHabits } from "@/lib/habits-context";
+import { describeSchedule } from "@/lib/schedule";
+import { useApi } from "@/lib/use-api";
+import { cn } from "@/lib/utils";
+import { LEGEND, STATUS_CLASS, STATUS_LABEL } from "./day-status";
+import { MonthCalendar } from "./month-calendar";
+import { YearGrid } from "./year-grid";
+
+const VIEWS = ["Month", "Year"] as const;
+type View = (typeof VIEWS)[number];
+
+const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? "" : "s"}`;
+const rateText = (t: Tally) => (t.rate === null ? "–" : `${t.rate}%`);
+const describeTally = (t: Tally) => (t.expected ? `${t.done} of ${plural(t.expected, "day")} done` : "Nothing expected yet");
+const runRange = (r: StreakRun) => (r.from === r.to ? formatDay(r.from) : `${formatDay(r.from)} – ${formatDay(r.to)}`);
+
+/** One habit's history: streaks, all-time and yearly rates, and a month or whole-year calendar coloured by what happened each day. */
+export function HabitHistoryView({ id }: { id: string }) {
+  const { version } = useHabits();
+  const { user } = useAuth();
+  const weekStartsOn = user?.weekStartsOn ?? 1;
+  const [view, setView] = React.useState<View>("Month");
+  // empty until the user moves: the server's "today" (in their time zone) decides the month to start on
+  const [picked, setMonth] = React.useState("");
+  const { data, error } = useApi<HabitHistory>(`/habits/${id}/history${picked ? `?year=${picked.slice(0, 4)}` : ""}`, version);
+  const month = picked || data?.today.slice(0, 7) || "";
+  const year = Number(month.slice(0, 4));
+
+  if (error && !data) {
+    return (
+      <div className="flex flex-col gap-4">
+        <BackLink />
+        <p role="alert" className="rounded-2xl border bg-card px-4 py-3 text-sm text-red-600 dark:text-red-400">
+          Couldn’t load this habit’s history. {error}
+        </p>
+      </div>
+    );
+  }
+  if (!data) return <HistorySkeleton backLink={<BackLink />} />;
+
+  const habit = habitFromDto(data.habit);
+  const { allTime } = data;
+  const best = allTime.bestStreak;
+  const goal = habit.goal;
+  const ready = data.year === year; // a new year is on its way; keep showing the last one until it lands
+  const minMonth = `${data.firstYear}-01`;
+  const maxMonth = data.today.slice(0, 7);
+  const clamp = (m: string) => (m < minMonth ? minMonth : m > maxMonth ? maxMonth : m);
+  const step = view === "Month" ? 1 : 12;
+  const prev = clamp(shiftMonth(month, -step));
+  const next = clamp(shiftMonth(month, step));
+  const monthTally = data.months.find((m) => m.month === month);
+  const amountText = (amount: number | undefined) => (goal && amount !== undefined ? ` · ${amount}${goal.unit ? ` ${goal.unit}` : ""} in all` : "");
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div>
+        <BackLink />
+        <header className="mt-3 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <HabitBadge name={habit.name} icon={habit.icon} color={habit.color} />
+            <div className="min-w-0">
+              <h1 className="break-words text-3xl font-semibold md:text-[40px] md:leading-tight">{habit.name}</h1>
+              <p className="text-sm text-muted-foreground">
+                {describeSchedule(habit.schedule)}
+                {goal && ` · Goal ${goal.target}${goal.unit ? ` ${goal.unit}` : ""}`} · Since {formatDay(data.startDate)}
+              </p>
+            </div>
+          </div>
+          <HabitCalendarDialog
+            habit={habit}
+            historyLink={false}
+            trigger={
+              <Button variant="outline">
+                <CalendarDays className="h-4 w-4" aria-hidden /> Edit days
+              </Button>
+            }
+          />
+        </header>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4 lg:gap-6">
+        <StatCard label="Current streak" value={plural(allTime.currentStreak, allTime.streakUnit)} caption={allTime.currentStreak > 0 ? "Keep it going" : "Start a new one today"} />
+        <StatCard tone="highlight" label="Best streak ever" value={best ? plural(best.length, best.unit) : "–"} caption={best ? runRange(best) : "No check-ins yet"} />
+        <StatCard label="All time" value={rateText(allTime)} caption={`${plural(allTime.checkIns, "check-in")} since ${formatDay(data.startDate)}`} />
+        <StatCard label={String(data.year)} value={rateText(data.yearTotal)} caption={describeTally(data.yearTotal)} />
+      </div>
+
+      <SectionCard title="History" description="Skipped days and days off never count against you">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <SegmentedControl label="Show" value={view} options={VIEWS} onChange={setView} className="w-40" />
+          <div className="flex items-center gap-1">
+            <Button variant="ghost" size="icon" aria-label={`Previous ${view.toLowerCase()}`} disabled={prev === month} onClick={() => setMonth(prev)}>
+              <ChevronLeft className="h-5 w-5" aria-hidden />
+            </Button>
+            <p className="min-w-36 text-center font-display text-lg font-semibold" aria-live="polite">
+              {view === "Month" ? formatMonth(month) : year}
+            </p>
+            <Button variant="ghost" size="icon" aria-label={`Next ${view.toLowerCase()}`} disabled={next === month} onClick={() => setMonth(next)}>
+              <ChevronRight className="h-5 w-5" aria-hidden />
+            </Button>
+          </div>
+        </div>
+
+        <div className="mt-5" aria-busy={!ready}>
+          {!ready ? (
+            view === "Month" ? <MonthCalendarSkeleton /> : <YearGridSkeleton />
+          ) : view === "Month" ? (
+            <>
+              <MonthCalendar month={month} days={data.days} weekStartsOn={weekStartsOn} goal={goal} today={data.today} />
+              {monthTally && (
+                <p className="mt-4 text-sm text-muted-foreground">
+                  <span className="font-semibold text-foreground">{rateText(monthTally)}</span> · {describeTally(monthTally)}
+                  {amountText(monthTally.amount)}
+                </p>
+              )}
+            </>
+          ) : (
+            <>
+              <YearGrid months={data.months} days={data.days} weekStartsOn={weekStartsOn} onPickMonth={(m) => { setMonth(clamp(m)); setView("Month"); }} />
+              <p className="mt-4 text-sm text-muted-foreground">
+                <span className="font-semibold text-foreground">{rateText(data.yearTotal)}</span> · {describeTally(data.yearTotal)}
+                {amountText(data.yearTotal.amount)}
+              </p>
+            </>
+          )}
+        </div>
+
+        <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted-foreground" aria-label="Legend">
+          {LEGEND.map((s) => (
+            <li key={s} className="flex items-center gap-1.5">
+              <span aria-hidden className={cn("h-3.5 w-3.5 rounded-[4px]", STATUS_CLASS[s])} />
+              {STATUS_LABEL[s][0]!.toUpperCase() + STATUS_LABEL[s].slice(1)}
+            </li>
+          ))}
+        </ul>
+      </SectionCard>
+    </div>
+  );
+}
+
+function BackLink() {
+  return (
+    <Link href="/analytics" className="inline-flex items-center gap-1.5 rounded-md text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <ArrowLeft className="h-4 w-4" aria-hidden /> Analytics
+    </Link>
+  );
+}

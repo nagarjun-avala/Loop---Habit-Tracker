@@ -13,6 +13,9 @@ import { timedGroups } from "@/lib/constants";
 import { groupForTime, toInputTime } from "@/lib/time";
 import { DAILY } from "@/lib/schedule";
 import type { Habit, Schedule, TimedGroup } from "@/lib/types";
+import type { HabitColor, HabitIcon } from "@/lib/habit-look";
+import { LookPicker } from "./look-picker";
+import { ReminderTimes } from "./reminder-times";
 import { SchedulePicker } from "./schedule-picker";
 
 const MAX_NAME = 60;
@@ -39,6 +42,11 @@ export function HabitFormDialog({ trigger, habit }: HabitFormDialogProps) {
   const [hasGoal, setHasGoal] = React.useState(false);
   const [target, setTarget] = React.useState("8");
   const [unit, setUnit] = React.useState("");
+  const [icon, setIcon] = React.useState<HabitIcon | null>(null);
+  const [color, setColor] = React.useState<HabitColor | null>(null);
+  const [remind, setRemind] = React.useState(false);
+  const [reminders, setReminders] = React.useState<string[]>([]);
+  const [reminderError, setReminderError] = React.useState<string>();
   const [goalError, setGoalError] = React.useState<string>();
   const [error, setError] = React.useState<string>();
   const [formError, setFormError] = React.useState<string>();
@@ -55,6 +63,11 @@ export function HabitFormDialog({ trigger, habit }: HabitFormDialogProps) {
       setHasGoal(!!habit?.goal);
       setTarget(String(habit?.goal?.target ?? 8));
       setUnit(habit?.goal?.unit ?? "");
+      setIcon(habit?.icon ?? null);
+      setColor(habit?.color ?? null);
+      setRemind(!!habit?.reminders.length);
+      setReminders(habit?.reminders ?? []);
+      setReminderError(undefined);
       setGoalError(undefined);
       setError(undefined);
       setFormError(undefined);
@@ -80,11 +93,13 @@ export function HabitFormDialog({ trigger, habit }: HabitFormDialogProps) {
     const goalNumber = Number(target);
     if (hasGoal && !(Number.isInteger(goalNumber) && goalNumber >= 1 && goalNumber <= 10_000)) return setGoalError("Enter a whole number from 1 to 10,000.");
     const goal = hasGoal ? { target: goalNumber, unit: unit.trim() || null } : null;
+    if (remind && reminders.some((t) => !t)) return setReminderError("Fill in each reminder time, or remove it.");
+    const reminderTimes = remind ? [...new Set(reminders)].sort() : [];
     setSubmitting(true);
     setFormError(undefined);
     try {
-      if (habit) await updateHabit(habit.id, { name, ...timing, schedule, goal });
-      else await addHabit({ name, ...timing, schedule, goal });
+      if (habit) await updateHabit(habit.id, { name, ...timing, schedule, goal, icon, color, reminders: reminderTimes });
+      else await addHabit({ name, ...timing, schedule, goal, icon, color, reminders: reminderTimes });
       setOpen(false);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Something went wrong. Try again.");
@@ -118,6 +133,7 @@ export function HabitFormDialog({ trigger, habit }: HabitFormDialogProps) {
                 }}
               />
             </Field>
+            <LookPicker name={name} icon={icon} color={color} onIconChange={setIcon} onColorChange={setColor} />
             <div className="flex items-center justify-between gap-4">
               <div>
                 <p className="text-sm font-semibold">Set a time</p>
@@ -167,6 +183,17 @@ export function HabitFormDialog({ trigger, habit }: HabitFormDialogProps) {
             <Field label="How often">
               <SchedulePicker value={schedule} onChange={setSchedule} weekStartsOn={weekStartsOn} />
             </Field>
+            <ReminderTimes
+              enabled={remind}
+              onEnabledChange={setRemind}
+              times={reminders}
+              onTimesChange={(t) => {
+                setReminders(t);
+                if (reminderError) setReminderError(undefined);
+              }}
+              suggested={hasTime && time ? time : "09:00"}
+            />
+            {reminderError && <p role="alert" className="-mt-2 text-sm text-red-600 dark:text-red-400">{reminderError}</p>}
           </div>
 
           {formError && <p role="alert" className="mt-4 text-sm text-red-600 dark:text-red-400">{formError}</p>}

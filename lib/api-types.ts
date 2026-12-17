@@ -20,6 +20,15 @@ export interface HabitDto {
   goal?: Goal | null;
   amount?: number;
   skipped?: boolean;
+  /** Missing from an API older than notes. */
+  note?: string | null;
+  /** Place in the user's own order, or null if never put in order. Missing from an API older than reordering. */
+  position?: number | null;
+  /** Icon and colour keys (see lib/habit-look.ts). Missing from an API older than icons. */
+  icon?: string | null;
+  color?: string | null;
+  /** Its own reminder times, 24-hour "HH:mm" sorted. Missing from an API older than habit reminders. */
+  reminders?: string[];
 }
 
 /** A break from every habit, "from" to "to" inclusive. */
@@ -47,6 +56,8 @@ export interface ArchivedHabitDto {
   group: TimeOfDay;
   time: string | null;
   schedule: Schedule;
+  icon?: string | null;
+  color?: string | null;
   /** When it was deleted (ISO instant). */
   archivedAt: string;
 }
@@ -91,7 +102,41 @@ export interface MonthCompletions {
   month: string;
   /** days in that month with a check-in */
   dates: string[];
+  /** days in that month with a note, oldest first (missing from an API older than notes) */
+  notes?: { date: string; text: string }[];
   /** first day a check-in makes sense (the day the habit was created) */
   startDate: string;
   today: string;
+}
+
+/** What happened to a habit on one day (see GET /habits/:id/history). */
+export type DayStatus = "done" | "missed" | "pending" | "skipped" | "rest" | "none" | "future";
+
+export interface Tally {
+  done: number;
+  /** done + missed: days that counted */
+  expected: number;
+  /** null when nothing counted */
+  rate: number | null;
+}
+
+export interface StreakRun {
+  length: number;
+  unit: "day" | "week";
+  /** first and last check-in of the run */
+  from: string;
+  to: string;
+}
+
+export interface HabitHistory {
+  habit: HabitDto;
+  year: number;
+  firstYear: number;
+  today: string;
+  startDate: string;
+  /** every day of the year, 1 January first; `amount` only for count habits */
+  days: { date: string; status: DayStatus; amount?: number }[];
+  months: (Tally & { month: string; amount?: number })[];
+  yearTotal: Tally & { amount?: number };
+  allTime: Tally & { checkIns: number; bestStreak: StreakRun | null; currentStreak: number; streakUnit: "day" | "week" };
 }

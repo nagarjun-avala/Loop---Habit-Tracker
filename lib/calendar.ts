@@ -44,3 +44,10 @@ export function formatRange(from: string, to: string): string {
     ? `${f.getUTCDate()} – ${t.getUTCDate()} ${month(t)}`
     : `${f.getUTCDate()} ${month(f)} – ${t.getUTCDate()} ${month(t)}`;
 }
+
+/** "14 Nov 2026" */
+export const formatDay = (date: string) =>
+  new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
+/** "Nov" */
+export const formatMonthShort = (month: string) => new Date(`${month}-01T00:00:00Z`).toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" });

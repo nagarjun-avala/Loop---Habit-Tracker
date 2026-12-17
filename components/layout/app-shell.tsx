@@ -1,8 +1,10 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { CloudOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { PageSkeleton } from "@/components/skeletons/page-skeletons";
 import { useHabits } from "@/lib/habits-context";
 import { useSettings } from "@/lib/settings-context";
 import { cn } from "@/lib/utils";
@@ -15,6 +17,7 @@ import { VerifyEmailBanner } from "./verify-email-banner";
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { status: habitsStatus, refresh } = useHabits();
   const { status: settingsStatus, reload } = useSettings();
+  const pathname = usePathname();
 
   const failed = habitsStatus === "error" || settingsStatus === "error";
   const loading = !failed && (habitsStatus === "loading" || settingsStatus === "loading");
@@ -23,15 +26,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen">
       <Sidebar />
-      <main
-        aria-busy={loading}
-        className={cn(
-          "min-w-0 flex-1 transition-opacity duration-150",
-          // "invisible" (visibility: hidden) also removes it from screen readers, unlike opacity alone, so the placeholder
-          // empty state that exists for a moment while data loads is never announced
-          loading && "invisible opacity-0"
-        )}
-      >
+      <main aria-busy={loading} className="min-w-0 flex-1">
         {/* the sidebar sits flush with the screen's left edge; the page itself is centred and capped, so wide monitors don't stretch it */}
         <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-6 px-5 pb-24 pt-6 md:px-10 md:py-9 md:pb-9">
           {failed ? (
@@ -43,9 +38,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             />
           ) : (
             <>
-              <VerifyEmailBanner />
-              <TimezoneBanner />
-              {children}
+              {loading && <PageSkeleton pathname={pathname} />}
+              {/* The page stays mounted while it's hidden, so its own requests start alongside ours instead of after.
+                  "hidden" also keeps the empty state it shows for a moment away from screen readers. */}
+              <div className={cn(loading ? "hidden" : "contents")}>
+                <VerifyEmailBanner />
+                <TimezoneBanner />
+                {children}
+              </div>
             </>
           )}
         </div>

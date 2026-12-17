@@ -52,6 +52,52 @@ function rate7(s, set, asOf, sk = NONE) {
   return counted ? Math.round((done / counted) * 100) : null;
 }
 
+
+// ---------- habit history (mirrors loop-server/src/lib/history.ts) ----------
+function dayStatus(h, d, sk) {
+  if (d > TODAY) return "future";
+  if (d < h.created) return "none";
+  if (h.dates.has(d)) return "done";
+  if (sk.has(d)) return "skipped";
+  if (dueOn(h.schedule, d, h.dates, sk)) return d === TODAY ? "pending" : "missed";
+  return "rest";
+}
+const tally = (st) => { const done = st.filter((x) => x === "done").length, expected = done + st.filter((x) => x === "missed").length; return { done, expected, rate: expected ? Math.round((done / expected) * 100) : null }; };
+function streakRuns(h, sk) {
+  const unit = h.schedule.type === "weekly" ? "week" : "day";
+  let best = null, run = 0, from = "";
+  const extend = (a, b) => { if (run === 0) from = a; run++; if (!best || run >= best.length) best = { length: run, unit, from, to: b }; };
+  let first = h.created; for (const d of h.dates) if (d < first) first = d;
+  if (h.schedule.type === "weekly") {
+    for (let ws = startOfWeek(first); ws <= startOfWeek(TODAY); ws = addDays(ws, 7)) {
+      const ds = []; for (let i = 0; i < 7; i++) { const d = addDays(ws, i); if (d <= TODAY && h.dates.has(d)) ds.push(d); }
+      const t = weekTarget(h.schedule, sk, ws);
+      if (t === 0 && ds.length === 0) continue;
+      if (ds.length >= t) extend(ds[0] ?? ws, ds.at(-1) ?? ws); else if (ws !== startOfWeek(TODAY)) run = 0;
+    }
+  } else {
+    for (let d = first; d <= TODAY; d = addDays(d, 1)) {
+      if (h.schedule.type === "days" && !h.schedule.days.includes(weekday(d))) continue;
+      if (h.dates.has(d)) extend(d, d); else if (!sk.has(d) && d !== TODAY) run = 0;
+    }
+  }
+  return { best, current: run };
+}
+function history(h, year) {
+  const sk = skipsOf(h), goal = h.goal;
+  const amountOn = (d, st) => Math.max(h.amounts?.get(d) ?? 0, st === "done" ? goal.target : 0);
+  const days = [];
+  for (let d = `${year}-01-01`; d <= `${year}-12-31`; d = addDays(d, 1)) { const status = dayStatus(h, d, sk); days.push(goal ? { date: d, status, amount: amountOn(d, status) } : { date: d, status }); }
+  const sum = (l) => l.reduce((n, d) => n + (d.amount ?? 0), 0);
+  const months = Array.from({ length: 12 }, (_, i) => { const month = `${year}-${String(i + 1).padStart(2, "0")}`, l = days.filter((d) => d.date.startsWith(month)); return { month, ...tally(l.map((d) => d.status)), ...(goal ? { amount: sum(l) } : {}) }; });
+  const all = []; for (let d = h.created; d <= TODAY; d = addDays(d, 1)) all.push(dayStatus(h, d, sk));
+  const runs = streakRuns(h, sk);
+  let first = h.created; for (const d of h.dates) if (d < first) first = d;
+  return { habit: dto(h), year, firstYear: Number(first.slice(0, 4)), today: TODAY, startDate: h.created, days, months,
+    yearTotal: { ...tally(days.map((d) => d.status)), ...(goal ? { amount: sum(days) } : {}) },
+    allTime: { ...tally(all), checkIns: [...h.dates].filter((d) => d <= TODAY).length, bestStreak: runs.best, currentStreak: runs.current, streakUnit: h.schedule.type === "weekly" ? "week" : "day" } };
+}
+
 // ---------- state ----------
 const run = (end, n) => Array.from({ length: n }, (_, i) => addDays(end, -i));
 function fresh() {
@@ -81,6 +127,8 @@ let S = fresh();
 // ---------- helpers ----------
 // timed habits by time, then Anytime habits (no time) in the order they were made
 const byTime = (a, b) => (a.time && b.time ? a.time.localeCompare(b.time) : a.time ? -1 : b.time ? 1 : 0);
+// like the real API: habits put in order first, by position; the rest by time
+const byOrder = (a, b) => (a.position != null && b.position != null ? a.position - b.position : a.position != null ? -1 : b.position != null ? 1 : byTime(a, b));
 /** A habit's skipped days: its own, plus every day of a break. */
 function skipsOf(h) {
   const out = new Set(h.skips ?? []);
@@ -96,8 +144,19 @@ const dto = (h, asOf = TODAY, sk = skipsOf(h)) => ({
   skipped: !h.dates.has(asOf) && sk.has(asOf),
   history: Array.from({ length: 7 }, (_, i) => h.dates.has(addDays(asOf, i - 7))),
   goal: h.goal ?? null,
+  note: h.notes?.get(asOf) ?? null,
+  position: h.position ?? null,
+  icon: h.icon ?? null,
+  color: h.color ?? null,
+  reminders: h.reminders ?? [],
   amount: h.goal ? Math.max(h.amounts?.get(asOf) ?? 0, h.dates.has(asOf) ? h.goal.target : 0) : h.dates.has(asOf) ? 1 : 0,
 });
+// like the real API: "HH:mm", at most 5, sorted, no repeats
+const remindersFrom = (r) => {
+  if (r === undefined) return [];
+  if (!Array.isArray(r) || r.length > 5 || r.some((t) => !/^([01]\d|2[0-3]):[0-5]\d$/.test(t))) throw bad("Reminders must be up to 5 HH:mm times");
+  return [...new Set(r)].sort();
+};
 const goalFrom = (g) => (g ? { target: g.target, unit: g.unit || null } : null);
 function dayStats(u, date) {
   let total = 0, done = 0;
@@ -193,6 +252,25 @@ async function route(req, res, url, user) {
     if (p.from >= TODAY) S.pauses = S.pauses.filter((x) => x !== p); else p.to = addDays(TODAY, -1);
     return [204];
   }
+  if (path === "/api/v1/me/export" && m === "GET") {
+    const u = need();
+    const format = url.searchParams.get("format") ?? "json";
+    if (format !== "json" && format !== "csv") throw bad("Invalid enum value. Expected 'json' | 'csv'");
+    res.setHeader("content-disposition", `attachment; filename="loop-export-${TODAY}.${format === "csv" ? "zip" : "json"}"`);
+    if (format === "csv") {
+      // not a real ZIP: the app only saves the bytes, so a stand-in body is enough to check what it does with them
+      res.setHeader("content-type", "application/zip");
+      return [200, Buffer.from("PK mock zip")];
+    }
+    const habits = u.habits ?? [];
+    return [200, {
+      format: "loop-export", version: 1, exportedAt: new Date().toISOString(), today: TODAY,
+      account: { email: u.email, name: u.name, timezone: u.timezone },
+      habits: habits.map((h) => ({ id: h.id, name: h.name, group: h.group, time: h.time, schedule: h.schedule })),
+      checkIns: habits.flatMap((h) => [...h.dates].map((date) => ({ habitId: h.id, date }))),
+      progress: [], skips: [], notes: [], pauses: S.pauses ?? [],
+    }];
+  }
   if (path === "/api/v1/me/sessions" || (r = /^\/api\/v1\/me\/sessions\/([^/]+)$/.exec(path))) {
     const u = need(); const mine = cookieOf(req);
     const own = [...S.sessions].filter(([, email]) => email === u.email).map(([token]) => ({ token, ...(S.sessionMeta?.get(token) ?? { id: token.slice(0, 24), userAgent: null, createdAt: new Date().toISOString() }) }));
@@ -222,19 +300,28 @@ async function route(req, res, url, user) {
     if (m === "GET") {
       const date = q.get("date") ?? TODAY;
       if (date > TODAY) throw bad("Can't look at a future day");
-      return [200, { today: TODAY, date, habits: user.habits.filter((h) => h.created <= date).sort(byTime).map((h) => dto(h, date)) }];
+      return [200, { today: TODAY, date, habits: user.habits.filter((h) => h.created <= date).sort(byOrder).map((h) => dto(h, date)) }];
     }
     if (m === "POST") {
       if (!(body.name ?? "").trim()) throw bad("Name is required");
       if (body.group !== "Anytime" && !body.time) throw bad("Pick a time, or choose Anytime");
-      const h = { id: `h${S.nextId++}`, name: body.name.trim(), group: body.group, time: body.group === "Anytime" ? null : body.time, schedule: body.schedule ?? { type: "daily" }, goal: goalFrom(body.goal), amounts: new Map(), created: TODAY, dates: new Set() };
+      const h = { id: `h${S.nextId++}`, name: body.name.trim(), group: body.group, time: body.group === "Anytime" ? null : body.time, schedule: body.schedule ?? { type: "daily" }, goal: goalFrom(body.goal), icon: body.icon ?? null, color: body.color ?? null, reminders: remindersFrom(body.reminders), amounts: new Map(), created: TODAY, dates: new Set() };
       user.habits.push(h);
       return [201, dto(h)];
     }
   }
+  if (path === "/api/v1/habits/order" && m === "PUT") {
+    need();
+    const ids = body.ids ?? [];
+    if (!Array.isArray(ids) || ids.length === 0 || new Set(ids).size !== ids.length) throw bad("Each habit can be listed only once");
+    const listed = ids.map((id) => habitById(id));
+    const rest = user.habits.filter((h) => !ids.includes(h.id)).sort(byOrder);
+    [...listed, ...rest].forEach((h, i) => { h.position = i; });
+    return [200, { today: TODAY, date: TODAY, habits: user.habits.filter((h) => h.created <= TODAY).sort(byOrder).map((h) => dto(h)) }];
+  }
   if (path === "/api/v1/habits/archived" && m === "GET") {
     need();
-    return [200, { habits: (user.archived ?? []).map((h) => ({ id: h.id, name: h.name, group: h.group, time: h.time, schedule: h.schedule, archivedAt: h.archivedAt })) }];
+    return [200, { habits: (user.archived ?? []).map((h) => ({ id: h.id, name: h.name, group: h.group, time: h.time, schedule: h.schedule, icon: h.icon ?? null, color: h.color ?? null, archivedAt: h.archivedAt })) }];
   }
   if ((r = /^\/api\/v1\/habits\/([^/]+)\/restore$/.exec(path)) && m === "POST") {
     need(); const i = (user.archived ?? []).findIndex((h) => h.id === r[1]);
@@ -247,17 +334,24 @@ async function route(req, res, url, user) {
     need(); const h = habitById(r[1]);
     if (m === "GET") return [200, dto(h)];
     if (m === "PATCH") {
-      for (const k of ["name", "group", "time", "schedule"]) if (k in body) h[k] = body[k];
+      if ("group" in body && body.group !== h.group) h.position = null; // to the end of its new group, like the real API
+      for (const k of ["name", "group", "time", "schedule", "icon", "color"]) if (k in body) h[k] = body[k];
       if ("goal" in body) h.goal = goalFrom(body.goal);
+      if ("reminders" in body) h.reminders = remindersFrom(body.reminders);
       if (h.group === "Anytime") h.time = null;
       else if (!h.time) throw bad("Pick a time, or choose Anytime");
       return [200, dto(h)];
     }
     if (m === "DELETE") { user.habits = user.habits.filter((x) => x !== h); (user.archived ??= []).unshift(Object.assign(h, { archivedAt: new Date().toISOString() })); return [204]; }
   }
+  if ((r = /^\/api\/v1\/habits\/([^/]+)\/history$/.exec(path)) && m === "GET") {
+    need(); const h = habitById(r[1]); const year = Number(q.get("year") ?? TODAY.slice(0, 4));
+    if (year > Number(TODAY.slice(0, 4))) throw bad("That year hasn't happened yet");
+    return [200, history(h, year)];
+  }
   if ((r = /^\/api\/v1\/habits\/([^/]+)\/completions$/.exec(path)) && m === "GET") {
     need(); const h = habitById(r[1]); const month = q.get("month") ?? TODAY.slice(0, 7);
-    return [200, { habitId: h.id, month, dates: [...h.dates].filter((d) => d.startsWith(month)).sort(), startDate: h.created, today: TODAY }];
+    return [200, { habitId: h.id, month, dates: [...h.dates].filter((d) => d.startsWith(month)).sort(), notes: [...(h.notes ?? new Map())].filter(([d]) => d.startsWith(month)).sort(([a], [b]) => a.localeCompare(b)).map(([date, text]) => ({ date, text })), startDate: h.created, today: TODAY }];
   }
   if ((r = /^\/api\/v1\/habits\/([^/]+)\/completions\/([^/]+)$/.exec(path)) && (m === "PUT" || m === "DELETE")) {
     need(); const h = habitById(r[1]); const date = r[2] === "today" ? TODAY : r[2];
@@ -267,6 +361,15 @@ async function route(req, res, url, user) {
       h.dates.add(date); h.skips?.delete(date);
       if (h.goal) (h.amounts ??= new Map()).set(date, Math.max(h.amounts.get(date) ?? 0, h.goal.target));
     } else { h.dates.delete(date); h.amounts?.delete(date); }
+    return [200, dto(h, date)];
+  }
+  if ((r = /^\/api\/v1\/habits\/([^/]+)\/notes\/([^/]+)$/.exec(path)) && (m === "PUT" || m === "DELETE")) {
+    need(); const h = habitById(r[1]); const date = r[2] === "today" ? TODAY : r[2];
+    const text = m === "PUT" ? String(body.text ?? "").trim() : "";
+    if (text.length > 500) throw bad("Keep notes to 500 characters or fewer");
+    if (date > TODAY) throw bad("Can't add a note to a future day");
+    if (date < h.created) throw bad("This habit didn't exist yet on that day");
+    if (text) (h.notes ??= new Map()).set(date, text); else h.notes?.delete(date);
     return [200, dto(h, date)];
   }
   if ((r = /^\/api\/v1\/habits\/([^/]+)\/skips\/([^/]+)$/.exec(path)) && (m === "PUT" || m === "DELETE")) {
@@ -314,7 +417,7 @@ http.createServer(async (req, res) => {
     const fi = S.failNext.findIndex((f) => f.method === req.method && url.pathname.includes(f.match));
     if (fi >= 0 && !url.pathname.startsWith("/__test")) { S.failNext.splice(fi, 1); throw new HttpError(500, "INTERNAL", "Injected failure"); }
     const [status, payload] = await route(req, res, url, sessionUser(req));
-    res.statusCode = status; res.end(payload === undefined ? "" : JSON.stringify(payload));
+    res.statusCode = status; res.end(payload === undefined ? "" : Buffer.isBuffer(payload) ? payload : JSON.stringify(payload));
   } catch (e) {
     res.statusCode = e.status ?? 500;
     res.end(JSON.stringify({ error: { code: e.code ?? "INTERNAL", message: e.message } }));

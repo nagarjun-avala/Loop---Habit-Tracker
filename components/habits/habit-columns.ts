@@ -5,4 +5,4 @@
  * Every column except the name has a fixed width, which is what keeps separate rows aligned.
  */
 export const HABIT_COLUMNS =
-  "sm:grid sm:grid-cols-[minmax(0,1fr)_7rem_8.5rem] sm:items-center sm:gap-4 lg:grid-cols-[minmax(0,1fr)_10rem_7rem_8.5rem] xl:grid-cols-[minmax(0,1fr)_10rem_6.5rem_7rem_8.5rem]";
+  "sm:grid sm:grid-cols-[minmax(0,1fr)_7rem_8.5rem] sm:items-center sm:gap-4 lg:grid-cols-[minmax(0,1fr)_9rem_7rem_8.5rem] xl:grid-cols-[minmax(0,1fr)_10rem_6.5rem_7rem_8.5rem]";

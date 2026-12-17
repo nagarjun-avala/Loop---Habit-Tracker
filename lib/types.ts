@@ -1,3 +1,5 @@
+import type { HabitColor, HabitIcon } from "./habit-look";
+
 /** Where a habit sits in the day. "Anytime" habits have no set time. */
 export type TimeOfDay = "Morning" | "Afternoon" | "Evening" | "Anytime";
 /** The groups that go with an actual time. */
@@ -38,6 +40,16 @@ export interface Habit {
   amount: number;
   /** Skipped on the day shown (on its own, or during a break): not expected, and not a miss. */
   skipped: boolean;
+  /** A note on the day shown, or null. */
+  note: string | null;
+  /** Place in the user's own order (lowest first), or null if never put in order. */
+  position: number | null;
+  /** Icon the user picked, or null for none (the name's first letter is shown). */
+  icon: HabitIcon | null;
+  /** Colour the user picked, or null for the neutral colour. */
+  color: HabitColor | null;
+  /** Its own reminder times, 24-hour "HH:mm" sorted. Empty: none (it is in the daily reminder email). */
+  reminders: string[];
 }
 
 export interface DaySummary {
