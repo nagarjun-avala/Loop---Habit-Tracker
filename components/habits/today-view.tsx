@@ -23,6 +23,8 @@ import { DailyProgressCard } from "./daily-progress-card";
 import { HabitGroup } from "./habit-group";
 import { StatCard } from "./stat-card";
 import { WeekStrip } from "./week-strip";
+import { WaterCard } from "@/components/water/water-card";
+import { SleepCard } from "@/components/sleep/sleep-card";
 
 export function TodayView() {
   const { today, habits: todayHabits, version } = useHabits();
@@ -123,6 +125,8 @@ export function TodayView() {
           </Card>
 
           <aside className="flex flex-col gap-6">
+            {today && <WaterCard date={date} today={today} />}
+            {today && <SleepCard date={date} />}
             <DailyProgressCard done={done} total={counted.length} nextUp={nextUp} past={isPast} />
             <StatCard label="Longest active streak" value={`${longest.streak} ${longest.streakUnit}${longest.streak === 1 ? "" : "s"}`} caption={longest.name} />
             <StatCard

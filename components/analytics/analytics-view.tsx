@@ -1,5 +1,7 @@
 "use client";
 
+import * as React from "react";
+
 import { BarChart3, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -9,13 +11,16 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { AddHabitDialog } from "@/components/habits/add-habit-dialog";
 import { StatCard } from "@/components/habits/stat-card";
 import { HeatmapSkeleton, WeeklyBarsSkeleton } from "@/components/skeletons/blocks";
-import type { HeatmapResponse, Overview, WeekResponse } from "@/lib/api-types";
+import type { HabitStats, HeatmapResponse, Overview, WeekResponse } from "@/lib/api-types";
 import { describeDelta } from "@/lib/compare";
 import { useHabits } from "@/lib/habits-context";
 import type { Habit } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
+import { HabitAnalytics, spanLabel } from "./habit-analytics";
 import { HabitRateRow } from "./habit-rate-row";
 import { Heatmap } from "./heatmap";
+import { SleepAnalytics } from "./sleep-analytics";
+import { WaterAnalytics } from "./water-analytics";
 import { WeeklyBars } from "./weekly-bars";
 
 const HEATMAP_DAYS = 84;
@@ -25,6 +30,11 @@ function AnalyticsContent({ habits }: { habits: Habit[] }) {
   const week = useApi<WeekResponse>("/analytics/week", version);
   const heat = useApi<HeatmapResponse>(`/analytics/heatmap?days=${HEATMAP_DAYS}`, version);
   const overview = useApi<Overview>("/analytics/overview", version);
+  const [range, setRange] = React.useState(30);
+  const habitStats = useApi<HabitStats>(`/analytics/habits?range=${range}`, version);
+  // useApi keeps the last figures on screen while another range loads, so the page doesn't jump
+  const stats = habitStats.data;
+  const rates = stats && stats.rangeDays === range ? new Map(stats.habits.map((h) => [h.id, h.rate])) : null;
 
   const o = overview.data;
   const statsLoading = !o && !overview.error;
@@ -64,10 +74,16 @@ function AnalyticsContent({ habits }: { habits: Habit[] }) {
         </SectionCard>
       </div>
 
-      <SectionCard title="By habit" description="Completion over the last 7 days, longest streaks first">
+      <HabitAnalytics range={range} onRange={setRange} stats={stats} error={!!habitStats.error} />
+
+      <WaterAnalytics />
+
+      <SleepAnalytics />
+
+      <SectionCard title="By habit" description={`Completion over the last ${rates ? spanLabel(range) : "7 days"}, longest streaks first`}>
         <ul>
           {ranked.map((h) => (
-            <HabitRateRow key={h.id} habit={h} />
+            <HabitRateRow key={h.id} habit={h} rate={rates ? (rates.get(h.id) ?? null) : h.rate7} span={rates ? spanLabel(range) : "7 days"} />
           ))}
         </ul>
       </SectionCard>

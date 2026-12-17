@@ -191,6 +191,218 @@ function newSession(res, email, userAgent = null) {
   return token;
 }
 
+
+// ---------- water (a simpler copy of loop-server src/lib/water.ts and water-stats.ts: the basic rules only) ----------
+const ML_PER_KG = { Male: [35, 30], Female: [31, 27], Unspecified: [33, 29] };
+const FLOOR = { Male: 2000, Female: 1600, Unspecified: 1800 };
+const CLIMATE = { Temperate: 0, Warm: 250, Hot: 500 };
+const YEAR = Number(TODAY.slice(0, 4));
+const WATER_DEFAULTS = { enabled: true, heightCm: null, weightKg: null, birthYear: null, sex: null, climate: "Temperate", customTargetMl: null, unit: "ml", advanced: false, temperatureC: null, humidityPct: null, altitudeMeters: null, foodFraction: null, wakeHours: null, glassSizeMl: null, sweatRateLPerHr: null, maxFluidLimitMl: null };
+function waterMissing(s) { const m = []; if (!s?.weightKg) m.push("weight"); if (!s?.birthYear) m.push("birthYear"); if (!s?.sex) m.push("sex"); return m; }
+function waterSuggest(s) {
+  if (waterMissing(s).length) return null;
+  const age = YEAR - s.birthYear; if (age < 18) return null;
+  let bmi = null, used = s.weightKg;
+  if (s.heightCm) { const m2 = (s.heightCm / 100) ** 2; bmi = Math.round((s.weightKg / m2) * 10) / 10; if (s.weightKg > 25 * m2) used = 25 * m2 + 0.4 * (s.weightKg - 25 * m2); }
+  const rate = ML_PER_KG[s.sex][age >= 55 ? 1 : 0];
+  const baseMl = Math.round(Math.min(Math.max(used * rate, FLOOR[s.sex]), 4000) / 50) * 50;
+  const band = bmi === null ? null : bmi < 18.5 ? "under" : bmi < 25 ? "healthy" : bmi < 30 ? "over" : "obese";
+  return { bmi, band, age, weightUsedKg: Math.round(used * 10) / 10, mlPerKg: rate, floorMl: FLOOR[s.sex], baseMl };
+}
+function waterTarget(s, day) {
+  const base = s.customTargetMl ?? waterSuggest(s)?.baseMl ?? null;
+  if (base === null) return null;
+  const minutes = day?.exerciseMinutes ?? 0, ex = Math.round((minutes / 30) * 350), cl = CLIMATE[s.climate], targetMl = base + ex + cl;
+  return { mode: s.customTargetMl != null ? "custom" : "basic", baseMl: base, exerciseMl: ex, climateMl: cl, altitudeMl: 0, feverMl: 0, lifestyleMl: 0, extraLossMl: 0, foodMl: 0, targetMl, glasses: Math.ceil(targetMl / 250), mlPerWakingHour: Math.round(targetMl / 16), clampedByLimit: false, warnings: [] };
+}
+function waterDay(u, date) {
+  const w = u.water, day = w.days.get(date), entries = w.entries.filter((e) => e.date === date).sort((a, b) => b.loggedAt.localeCompare(a.loggedAt));
+  const t = waterTarget(w.settings, day);
+  return { date, isToday: date === TODAY, entries: entries.map(({ id, amountMl, loggedAt }) => ({ id, amountMl, loggedAt })), totalMl: entries.reduce((a, e) => a + e.amountMl, 0), exerciseMinutes: day?.exerciseMinutes ?? 0, exerciseIntensity: day?.exerciseIntensity ?? null, caffeinatedDrinks: day?.caffeinatedDrinks ?? null, alcoholicDrinks: day?.alcoholicDrinks ?? null, bodyTempC: day?.bodyTempC ?? null, extraLossMl: day?.extraLossMl ?? null, targetMl: t?.targetMl ?? null, breakdown: t };
+}
+const waterOverview = (u) => !u.water ? { pro: true, settings: null, suggestion: null, missing: ["weight", "birthYear", "sex"], today: null } : { pro: true, settings: u.water.settings, suggestion: waterSuggest(u.water.settings), missing: waterMissing(u.water.settings), today: waterDay(u, TODAY) };
+/** Minutes past midnight in India time (the demo account's zone) for an ISO instant. */
+const istMinute = (iso) => { const d = new Date(new Date(iso).getTime() + 330 * 60000); return d.getUTCHours() * 60 + d.getUTCMinutes(); };
+const istDate = (iso) => new Date(new Date(iso).getTime() + 330 * 60000).toISOString().slice(0, 10);
+function waterStatsFor(u, rangeDays) {
+  const w = u.water, totals = new Map(), byDay = new Map();
+  let first = null;
+  for (const e of w.entries) { totals.set(e.date, (totals.get(e.date) ?? 0) + e.amountMl); (byDay.get(e.date) ?? byDay.set(e.date, []).get(e.date)).push(e); if (!first || e.date < first) first = e.date; }
+  const tracked = (d) => first !== null && d >= first && d <= TODAY;
+  const targetOn = (d) => waterTarget(w.settings, w.days.get(d))?.targetMl ?? null;
+  const met = (d) => { const t = targetOn(d); return t !== null && (totals.get(d) ?? 0) >= t; };
+  const start = addDays(TODAY, -(rangeDays - 1)), yesterday = addDays(TODAY, -1), days = [];
+  for (let d = start; d <= TODAY; d = addDays(d, 1)) days.push({ date: d, totalMl: totals.get(d) ?? 0, targetMl: targetOn(d), tracked: tracked(d) });
+  const finishedIn = (a, b) => { const o = []; for (let d = a; d <= b; d = addDays(d, 1)) if (tracked(d)) o.push(d); return o; };
+  const finished = finishedIn(start, yesterday), previous = finishedIn(addDays(start, -rangeDays), addDays(start, -1));
+  const avg = (ds) => ds.length ? Math.round(ds.reduce((a, d) => a + (totals.get(d) ?? 0), 0) / ds.length) : null;
+  const inRange = days.filter((d) => d.tracked);
+  const best = inRange.reduce((b, d) => d.totalMl > 0 && (!b || d.totalMl > b.totalMl) ? d : b, null);
+  const slots = Array(12).fill(0), firsts = [], lasts = [], amounts = []; let drinks = 0;
+  const fin = new Set(finished);
+  const median = (v) => { if (!v.length) return null; const s2 = [...v].sort((a, b) => a - b); return s2[Math.floor((s2.length - 1) / 2)]; };
+  for (const d of inRange) {
+    const list = byDay.get(d.date) ?? [];
+    for (const e of list) { amounts.push(e.amountMl); if (istDate(e.loggedAt) === e.date) slots[Math.floor(istMinute(e.loggedAt) / 120)] += e.amountMl; }
+    if (fin.has(d.date)) { drinks += list.length; const mins = list.filter((e) => istDate(e.loggedAt) === e.date).map((e) => istMinute(e.loggedAt)); if (mins.length) { firsts.push(Math.min(...mins)); lasts.push(Math.max(...mins)); } }
+  }
+  const wsum = Array(7).fill(0), wcount = Array(7).fill(0);
+  for (const d of finished) { wsum[weekday(d)] += totals.get(d) ?? 0; wcount[weekday(d)]++; }
+  let streak = 0; for (let d = yesterday; tracked(d) && met(d); d = addDays(d, -1)) streak++; if (met(TODAY)) streak++;
+  let month = 0; for (const [d, t] of totals) if (d.startsWith(TODAY.slice(0, 7)) && d <= TODAY) month += t;
+  const hhmm = (m) => m === null ? null : `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+  return { rangeDays, days, averageMl: avg(finished), previousAverageMl: avg(previous), goalMet: finished.filter(met).length, countedDays: finished.length, bestDay: best ? { date: best.date, totalMl: best.totalMl } : null, byTwoHours: slots.map((v) => inRange.length ? Math.round(v / inRange.length) : 0), byWeekday: wsum.map((v, i) => wcount[i] ? Math.round(v / wcount[i]) : null), drinksPerDay: finished.length ? Math.round((drinks / finished.length) * 10) / 10 : null, usualDrinkMl: median(amounts), firstDrink: hhmm(median(firsts)), lastDrink: hhmm(median(lasts)), streak, monthTotalMl: month, unit: w.settings.unit };
+}
+/** Test control: a set-up account with about 60 days of drinks, the same every run. */
+function seedWater(u) {
+  u.water = { settings: { ...WATER_DEFAULTS, heightCm: 175, weightKg: 70, birthYear: 1998, sex: "Male" }, entries: [], days: new Map() };
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const at = (date, h, m) => new Date(Date.UTC(...date.split("-").map((x, i) => i === 1 ? Number(x) - 1 : Number(x)), h, m) - 330 * 60000).toISOString();
+  for (let i = 60; i >= 1; i--) {
+    const date = addDays(TODAY, -i), weekend = [0, 6].includes(weekday(date));
+    const times = [[7, 5], [8, 40], [10, 15], [11, 50], [13, 30], [15, 20], [17, 45], [20, 30]];
+    for (const [h, mm] of times) { if (rnd() < (weekend ? 0.3 : 0.12)) continue; u.water.entries.push({ id: `w${S.nextId++}`, date, amountMl: [250, 330, 330, 500][Math.floor(rnd() * 4)], loggedAt: at(date, h, mm + Math.floor(rnd() * 10)) }); }
+  }
+  for (const [h, mm, ml] of [[7, 5, 250], [8, 15, 250], [10, 50, 500], [12, 35, 250]]) u.water.entries.push({ id: `w${S.nextId++}`, date: TODAY, amountMl: ml, loggedAt: at(TODAY, h, mm) });
+}
+
+
+// ---------- habit analytics (a copy of loop-server src/lib/habit-stats.ts) ----------
+function habitStatsFor(u, rangeDays) {
+  const start = addDays(TODAY, -(rangeDays - 1)), yesterday = addDays(TODAY, -1), prevStart = addDays(start, -rangeDays), prevEnd = addDays(start, -1);
+  const days = (a, b) => { const o = []; for (let d = a; d <= b; d = addDays(d, 1)) o.push(d); return o; };
+  const pct = (done, total) => total ? Math.round((done / total) * 100) : null;
+  const mean = (xs) => xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : null;
+  const paused = new Set(); for (const p of S.pauses ?? []) for (let d = p.from; d <= p.to; d = addDays(d, 1)) paused.add(d);
+  const hs = u.habits.map((h) => {
+    const sk = skipsOf(h), status = new Map();
+    for (const d of days(prevStart, TODAY)) { if (d < h.created) continue; if (h.dates.has(d)) status.set(d, "done"); else if (dueOn(h.schedule, d, h.dates, sk)) status.set(d, "missed"); }
+    return { h, status, ref: { id: h.id, name: h.name, icon: h.icon ?? null, color: h.color ?? null } };
+  });
+  const percents = new Map(days(prevStart, TODAY).map((d) => { let done = 0, total = 0; for (const x of hs) { const st = x.status.get(d); if (st) { total++; if (st === "done") done++; } } return [d, pct(done, total)]; }));
+  const finished = (a, b) => days(a, b).map((d) => percents.get(d)).filter((p) => p !== null);
+  const completion = mean(finished(start, yesterday)), previousCompletion = mean(finished(prevStart, prevEnd));
+  let trend;
+  if (rangeDays <= 30) trend = { unit: "day", points: days(start, TODAY).map((d) => ({ date: d, percent: percents.get(d) })) };
+  else { const points = []; for (let ws = startOfWeek(start); ws <= TODAY; ws = addDays(ws, 7)) { const a = ws < start ? start : ws, b = addDays(ws, 6) > TODAY ? TODAY : addDays(ws, 6); points.push({ date: ws, percent: mean(finished(a, b)) }); } trend = { unit: "week", points }; }
+  const rate = (x, a, b) => { let done = 0, total = 0; for (const d of days(a, b)) { const st = x.status.get(d); if (st) { total++; if (st === "done") done++; } } return { rate: pct(done, total), total, done }; };
+  const movers = [];
+  for (const x of hs) { const a = rate(x, prevStart, prevEnd), b = rate(x, start, yesterday); if (a.total < 4 || b.total < 4 || Math.abs(b.rate - a.rate) < 10) continue; movers.push({ ...x.ref, from: a.rate, to: b.rate }); }
+  const ch = (m) => m.to - m.from;
+  const per = [[], [], [], [], [], [], []]; for (const d of days(start, yesterday)) { const p = percents.get(d); if (p !== null) per[weekday(d)].push(p); }
+  const byWeekday = per.map((xs) => xs.length >= 2 ? mean(xs) : null);
+  const order = (d) => (d - WEEK_STARTS_ON + 7) % 7;
+  const ranked = byWeekday.map((p, day) => ({ day, percent: p })).filter((x) => x.percent !== null);
+  const best = [...ranked].sort((a, b) => b.percent - a.percent || order(a.day) - order(b.day)), worst = [...ranked].sort((a, b) => a.percent - b.percent || order(a.day) - order(b.day));
+  const enough = ranked.length >= 2 && best[0].percent !== worst[0].percent;
+  const byTimeOfDay = {}; for (const g of ["Morning", "Afternoon", "Evening", "Anytime"]) { let done = 0, total = 0; for (const x of hs) if (x.h.group === g) { const r = rate(x, start, yesterday); done += r.done; total += r.total; } byTimeOfDay[g] = pct(done, total); }
+  const countHabits = hs.filter((x) => x.h.goal).map((x) => { const am = []; let hit = 0; for (const d of days(start, yesterday)) { const st = x.status.get(d); if (!st) continue; am.push(st === "done" ? Math.max(x.h.amounts?.get(d) ?? 0, x.h.goal.target) : (x.h.amounts?.get(d) ?? 0)); if (st === "done") hit++; } return { ...x.ref, goalTarget: x.h.goal.target, goalUnit: x.h.goal.unit, averageAmount: am.length ? Math.round((am.reduce((a, b) => a + b, 0) / am.length) * 10) / 10 : null, goalHit: hit, countedDays: am.length }; });
+  const ownSkips = (x) => [...(x.h.skips ?? [])].filter((d) => d >= start && d <= TODAY && !paused.has(d)).length;
+  let water = null;
+  if (u.water) {
+    let first = null; for (const e of u.water.entries) if (!first || e.date < first) first = e.date;
+    const met = [], missed = [];
+    for (const d of days(start, yesterday)) { if (!first || d < first) continue; const wd = waterDay(u, d); const p = percents.get(d); if (wd.targetMl === null || p === null) continue; (wd.totalMl >= wd.targetMl ? met : missed).push(p); }
+    if (met.length >= 5 && missed.length >= 5) water = { metPercent: mean(met), missedPercent: mean(missed), metDays: met.length, missedDays: missed.length };
+  }
+  return { pro: true, rangeDays, completion, previousCompletion, delta: completion !== null && previousCompletion !== null ? completion - previousCompletion : null, trend,
+    improving: movers.filter((m) => ch(m) > 0).sort((a, b) => ch(b) - ch(a)).slice(0, 3), slipping: movers.filter((m) => ch(m) < 0).sort((a, b) => ch(a) - ch(b)).slice(0, 3),
+    byWeekday, bestWeekday: enough ? best[0] : null, worstWeekday: enough ? worst[0] : null, byTimeOfDay, countHabits,
+    skips: hs.reduce((n, x) => n + ownSkips(x), 0), pausedDays: days(start, TODAY).filter((d) => paused.has(d)).length,
+    mostSkipped: hs.map((x) => ({ ...x.ref, days: ownSkips(x) })).filter((x) => x.days > 0).sort((a, b) => b.days - a.days).slice(0, 3),
+    water, habits: hs.map((x) => { const r = rate(x, start, yesterday); return { id: x.h.id, rate: r.rate, countedDays: r.total }; }) };
+}
+/** Test control: about 120 days of varied habit history (a count habit, skips, a break), the same every run. */
+function seedHabits(u) {
+  let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  // chance of doing each habit: [before, the last 30 days], lower on Saturdays
+  const odds = { h1: [0.75, 0.88], h2: [0.8, 0.82], h3: [0.6, 0.6], h4: [0.55, 0.86], h5: [0.7, 0.93], h6: [0.8, 0.8], h7: [0.82, 0.7], h8: [0.78, 0.55] };
+  for (const h of u.habits) {
+    h.created = addDays(TODAY, -120); h.dates = new Set(); h.skips = new Set();
+    const [before, recent] = odds[h.id] ?? [0.7, 0.7];
+    for (let i = 120; i >= 0; i--) { const d = addDays(TODAY, -i), p = (i < 30 ? recent : before) * (weekday(d) === 6 ? 0.75 : 1); if (rnd() < p) h.dates.add(d); }
+  }
+  const push = u.habits.find((h) => h.id === "h3");
+  Object.assign(push, { name: "Push-ups", schedule: { type: "daily" }, goal: { target: 30, unit: "reps" }, amounts: new Map(), icon: "dumbbell", color: "green" });
+  for (let i = 120; i >= 1; i--) { const d = addDays(TODAY, -i); const a = Math.round(14 + rnd() * 22); if (a >= 30) push.dates.add(d); else push.dates.delete(d); push.amounts.set(d, Math.min(a, 30)); }
+  const look = { h1: ["sun", "blue"], h4: ["brain", "violet"], h5: ["book-open", "amber"], h7: ["pen-line", "teal"], h8: ["phone-off", "pink"] };
+  for (const h of u.habits) if (look[h.id]) [h.icon, h.color] = look[h.id];
+  for (const n of [4, 11, 19]) { const h = u.habits.find((x) => x.id === "h7"); h.skips.add(addDays(TODAY, -n)); h.dates.delete(addDays(TODAY, -n)); }
+  S.pauses = [{ id: "p1", from: addDays(TODAY, -9), to: addDays(TODAY, -8) }];
+}
+
+// ---------- sleep (a simpler copy of loop-server src/lib/sleep.ts: limits, goal, the main stats) ----------
+const SLEEP_MAX = 4;
+const t12 = (v) => { const h = Number(v.slice(0, 2)); return `${h % 12 || 12}:${v.slice(3, 5)} ${h < 12 ? "AM" : "PM"}`; };
+const toMin = (v) => Number(v.slice(0, 2)) * 60 + Number(v.slice(3, 5));
+const rangeLen = (a, b) => { const s = toMin(a), e = toMin(b); return e > s ? e - s : e + 1440 - s; };
+const spanOf = (a, b) => ({ from: toMin(b) - rangeLen(a, b), to: toMin(b) });
+const sleepOf = (u) => (u.sleep ??= { goal: null, entries: [] });
+const sleepGoal = (u) => { const g = sleepOf(u).goal; const age = u.water?.settings?.birthYear ? YEAR - u.water.settings.birthYear : null; const sug = age === null || age < 13 ? null : age <= 17 ? 540 : age <= 64 ? 480 : 450; return { goalMinutes: g ?? sug ?? 480, customGoalMinutes: g, suggestedGoalMinutes: sug }; };
+function sleepDay(u, date) {
+  const list = sleepOf(u).entries.filter((e) => e.date === date).sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "Night" ? -1 : 1));
+  const sum = (k) => list.filter((e) => !k || e.kind === k).reduce((a, e) => a + e.minutes, 0);
+  return { date, isToday: date === TODAY, pro: true, entries: list.map((e) => ({ ...e, crossesMidnight: !!(e.start && e.end && e.end <= e.start) })), totalMinutes: sum(), nightMinutes: sum("Night"), napMinutes: sum("Nap"), maxEntries: SLEEP_MAX, nextKind: list.some((e) => e.kind === "Night") ? "Nap" : "Night", ...sleepGoal(u) };
+}
+function saveSleep(u, existing, b) {
+  const date = existing?.date ?? b.date ?? TODAY;
+  if (date > TODAY) throw new HttpError(400, "FUTURE_DATE", "You can’t log sleep for a day that hasn’t happened yet.");
+  const byRange = b.start !== undefined && b.end !== undefined;
+  const start = byRange ? b.start : b.minutes !== undefined ? null : existing?.start ?? null;
+  const end = byRange ? b.end : b.minutes !== undefined ? null : existing?.end ?? null;
+  const minutes = start && end ? rangeLen(start, end) : b.minutes ?? existing.minutes;
+  const others = sleepOf(u).entries.filter((o) => o !== existing && o.date >= addDays(date, -1) && o.date <= addDays(date, 1));
+  const same = others.filter((o) => o.date === date);
+  if (minutes < 10) throw new HttpError(400, "TOO_SHORT", "A sleep must be at least 10 minutes.");
+  if (minutes > 960) throw new HttpError(400, "TOO_LONG", "A sleep can be at most 16 hours.");
+  if (same.length >= SLEEP_MAX) throw new HttpError(400, "TOO_MANY_SLEEPS", `${SLEEP_MAX} sleeps are already logged on this day. Edit one to change it.`);
+  if (same.reduce((a, o) => a + o.minutes, 0) + minutes > 1200) throw new HttpError(400, "TOO_MUCH_SLEEP", "That makes more than 20 hours on one day. Check the times.");
+  if (start && end) { const mine = spanOf(start, end); for (const o of others) { if (!o.start) continue; const sh = o.date === date ? 0 : o.date < date ? -1440 : 1440; const sp = spanOf(o.start, o.end); if (sp.from + sh < mine.to && mine.from < sp.to + sh) throw new HttpError(400, "OVERLAP", `It overlaps another sleep (${t12(o.start)} to ${t12(o.end)}).`); } }
+  const kind = b.kind ?? existing?.kind ?? (same.some((o) => o.kind === "Night") ? "Nap" : "Night");
+  if (existing) Object.assign(existing, { kind, minutes, start, end });
+  else sleepOf(u).entries.push({ id: `s${S.nextId++}`, date, kind, minutes, start, end });
+  return date;
+}
+function sleepStatsFor(u, rangeDays) {
+  const { goalMinutes } = sleepGoal(u), ents = sleepOf(u).entries, first = addDays(TODAY, -(rangeDays - 1));
+  const per = new Map(); for (const e of ents) { const p = per.get(e.date) ?? { night: 0, nap: 0 }; p[e.kind === "Night" ? "night" : "nap"] += e.minutes; per.set(e.date, p); }
+  const days = []; for (let d = first; d <= TODAY; d = addDays(d, 1)) { const p = per.get(d); days.push({ date: d, nightMinutes: p?.night ?? 0, napMinutes: p?.nap ?? 0, logged: !!p }); }
+  const logged = days.filter((d) => d.logged), tot = (d) => d.nightMinutes + d.napMinutes;
+  const avg = (xs) => xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : null;
+  const med = (xs) => { if (!xs.length) return null; const s2 = [...xs].sort((a, b) => a - b), m2 = s2.length >> 1; return s2.length % 2 ? s2[m2] : Math.round((s2[m2 - 1] + s2[m2]) / 2); };
+  const prev = []; for (let d = addDays(first, -rangeDays); d < first; d = addDays(d, 1)) { const p = per.get(d); if (p) prev.push(p.night + p.nap); }
+  const inR = ents.filter((e) => e.date >= first && e.date <= TODAY);
+  const spans = inR.filter((e) => e.kind === "Night" && e.start).sort((a, b) => a.date < b.date ? -1 : 1).map((e) => ({ date: e.date, ...spanOf(e.start, e.end) }));
+  const hh = (m) => m === null ? null : `${String(Math.floor(((m + 1440) % 1440) / 60)).padStart(2, "0")}:${String(((m + 1440) % 1440) % 60).padStart(2, "0")}`;
+  const bed = med(spans.map((s2) => s2.from)), wake = med(spans.map((s2) => s2.to));
+  const nights = logged.filter((d) => d.nightMinutes > 0).sort((a, b) => b.nightMinutes - a.nightMinutes || (a.date < b.date ? -1 : 1));
+  const debt = (n) => { const w = logged.filter((d) => d.date > addDays(TODAY, -n)); return w.length ? w.reduce((a, d) => a + Math.max(0, goalMinutes - tot(d)), 0) : null; };
+  const pct = (d) => dayStats(u, d.date).percent;
+  const full = logged.filter((d) => tot(d) >= goalMinutes).map((d) => pct(d)), short = logged.filter((d) => tot(d) < goalMinutes).map((d) => pct(d));
+  const we = (d) => [0, 6].includes(weekday(d.date));
+  return { pro: true, rangeDays, goalMinutes, days, averageMinutes: avg(logged.map(tot)), previousAverageMinutes: avg(prev), loggedDays: logged.length, goalMet: logged.filter((d) => tot(d) >= goalMinutes).length,
+    bedtime: hh(bed), wakeTime: hh(wake), nights: spans.slice(-14), byWeekday: [0, 1, 2, 3, 4, 5, 6].map((w) => avg(logged.filter((d) => weekday(d.date) === w).map(tot))),
+    weekdayAverage: avg(logged.filter((d) => !we(d)).map(tot)), weekendAverage: avg(logged.filter(we).map(tot)), napDays: logged.filter((d) => d.napMinutes > 0).length,
+    usualNapMinutes: med(inR.filter((e) => e.kind === "Nap").map((e) => e.minutes)), longestNight: nights[0] ? { date: nights[0].date, minutes: nights[0].nightMinutes } : null,
+    shortestNight: nights.length ? { date: nights.at(-1).date, minutes: nights.at(-1).nightMinutes } : null, debt7: debt(7), debt14: debt(14),
+    bedtimeSpread: bed === null ? null : med(spans.map((s2) => Math.abs(s2.from - bed))), habitsAfterFull: avg(full), habitsAfterShort: avg(short) };
+}
+/** Test control: about 45 days of sleep, the same every run. */
+function seedSleep(u) {
+  const sl = sleepOf(u); sl.entries = [];
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const t = (m) => `${String(Math.floor(((m + 1440) % 1440) / 60)).padStart(2, "0")}:${String(((m + 1440) % 1440) % 60).padStart(2, "0")}`;
+  for (let i = 45; i >= 1; i--) {
+    const date = addDays(TODAY, -i), weekend = [0, 6].includes(weekday(date));
+    if (i === 17) continue; // a day with nothing logged
+    const bed = -60 + Math.round(rnd() * 80 / 5) * 5 + (weekend ? 55 : 0), len = 375 + Math.round(rnd() * 140 / 5) * 5 + (weekend ? 40 : 0);
+    sl.entries.push({ id: `s${S.nextId++}`, date, kind: "Night", minutes: len, start: t(bed), end: t(bed + len) });
+    if (rnd() < 0.25) sl.entries.push({ id: `s${S.nextId++}`, date, kind: "Nap", minutes: [20, 30, 40, 45][Math.floor(rnd() * 4)], start: null, end: null });
+  }
+  sl.entries.push({ id: `s${S.nextId++}`, date: TODAY, kind: "Night", minutes: 450, start: "23:15", end: "06:45" });
+  sl.entries.push({ id: `s${S.nextId++}`, date: TODAY, kind: "Nap", minutes: 45, start: null, end: null });
+}
+
 // ---------- routes ----------
 async function route(req, res, url, user) {
   const { pathname: path, searchParams: q } = url;
@@ -389,6 +601,56 @@ async function route(req, res, url, user) {
     return [200, dto(h, date)];
   }
 
+  // --- water ---
+  if (path === "/__test/water-seed") { const u = S.users.get("demo@loop.local"); seedWater(u); return [200, { ok: true }]; }
+  if (path === "/api/v1/water" && m === "GET") return [200, waterOverview(need())];
+  if (path === "/api/v1/water/settings" && m === "PUT") {
+    const u = need();
+    if (body.birthYear != null && body.birthYear > YEAR) throw bad("Birth year can’t be in the future.");
+    u.water ??= { settings: { ...WATER_DEFAULTS }, entries: [], days: new Map() };
+    for (const k of Object.keys(WATER_DEFAULTS)) if (k in body) u.water.settings[k] = body[k];
+    if ("weight" in body) u.water.settings.weightKg = body.weight === null ? null : Math.round((body.weightUnit === "lb" ? body.weight * 0.45359237 : body.weight) * 10) / 10;
+    return [200, waterOverview(u)];
+  }
+  if (path === "/api/v1/water/stats" && m === "GET") { const u = need(); if (!u.water) throw new HttpError(409, "WATER_NOT_SET_UP", "Set up water tracking first."); return [200, waterStatsFor(u, Number(q.get("range") ?? 30))]; }
+  if ((r = /^\/api\/v1\/water\/days\/([^/]+)$/.exec(path))) {
+    const u = need(); if (!u.water) throw new HttpError(409, "WATER_NOT_SET_UP", "Set up water tracking first.");
+    if (r[1] > TODAY) throw new HttpError(400, "FUTURE_DATE", "You can’t log water for a day that hasn’t happened yet.");
+    if (m === "PATCH") { const d = u.water.days.get(r[1]) ?? {}; Object.assign(d, body); u.water.days.set(r[1], d); }
+    return [200, waterDay(u, r[1])];
+  }
+  if (path === "/api/v1/water/entries" && m === "POST") {
+    const u = need(); if (!u.water) throw new HttpError(409, "WATER_NOT_SET_UP", "Set up water tracking first.");
+    const date = body.date ?? TODAY;
+    if (date > TODAY) throw new HttpError(400, "FUTURE_DATE", "You can’t log water for a day that hasn’t happened yet.");
+    const ml = Math.round(body.unit === "l" ? body.amount * 1000 : body.amount);
+    if (!(ml >= 10 && ml <= 5000)) throw bad("Log between 10 ml and 5 L at a time.");
+    const total = u.water.entries.filter((e) => e.date === date).reduce((a, e) => a + e.amountMl, 0);
+    if (total + ml > 10000) throw new HttpError(400, "TOO_MUCH", "That would be more than 10 L in a day. Check the amount.");
+    u.water.entries.push({ id: `w${S.nextId++}`, date, amountMl: ml, loggedAt: new Date().toISOString() });
+    return [201, waterDay(u, date)];
+  }
+  if ((r = /^\/api\/v1\/water\/entries\/([^/]+)$/.exec(path)) && m === "DELETE") {
+    const u = need(); const e = u.water?.entries.find((x) => x.id === r[1]);
+    if (!e) throw new HttpError(404, "NOT_FOUND", "Entry not found");
+    u.water.entries = u.water.entries.filter((x) => x !== e);
+    return [200, waterDay(u, e.date)];
+  }
+
+  // --- sleep ---
+  if (path === "/__test/habits-seed") { const u = S.users.get("demo@loop.local"); seedHabits(u); return [200, { ok: true }]; }
+  if (path === "/__test/sleep-seed") { const u = S.users.get("demo@loop.local"); seedSleep(u); return [200, { ok: true }]; }
+  if (path === "/api/v1/sleep" && m === "GET") return [200, sleepDay(need(), q.get("date") ?? TODAY)];
+  if (path === "/api/v1/sleep/entries" && m === "POST") { const u = need(); return [201, sleepDay(u, saveSleep(u, null, body))]; }
+  if ((r = /^\/api\/v1\/sleep\/entries\/([^/]+)$/.exec(path))) {
+    const u = need(); const e = sleepOf(u).entries.find((x) => x.id === r[1]);
+    if (!e) throw new HttpError(404, "NOT_FOUND", "Sleep not found");
+    if (m === "PATCH") return [200, sleepDay(u, saveSleep(u, e, body))];
+    if (m === "DELETE") { sleepOf(u).entries = sleepOf(u).entries.filter((x) => x !== e); return [200, sleepDay(u, e.date)]; }
+  }
+  if (path === "/api/v1/sleep/goal" && m === "PUT") { const u = need(); sleepOf(u).goal = body.goalMinutes; return [200, sleepGoal(u)]; }
+  if (path === "/api/v1/sleep/stats" && m === "GET") return [200, sleepStatsFor(need(), Number(q.get("range") ?? 30))];
+
   // --- analytics ---
   if (path === "/api/v1/analytics/week") {
     need(); const start = startOfWeek(q.get("date") ?? TODAY);
@@ -401,6 +663,11 @@ async function route(req, res, url, user) {
     const rate = avg(thisWeek), prev = avg(lastWeek);
     const best = user.habits.map((h) => ({ h, s: streak(h.schedule, h.dates, TODAY, skipsOf(h)) })).sort((a, b) => b.s - a.s)[0];
     return [200, { completionRate: rate, lastWeekRate: prev, delta: rate !== null && prev !== null ? rate - prev : null, checkIns: thisWeek.reduce((s, d) => s + d.done, 0), perfectDays: thisWeek.filter((d) => d.total > 0 && d.percent === 100).length, bestStreak: best ? { habitId: best.h.id, name: best.h.name, streak: best.s, unit: best.h.schedule.type === "weekly" ? "week" : "day" } : null }];
+  }
+  if (path === "/api/v1/analytics/habits") {
+    need(); const r = Number(q.get("range") ?? 30);
+    if (![7, 30, 90, 365].includes(r)) throw bad("Use 7, 30, 90 or 365");
+    return [200, habitStatsFor(user, r)];
   }
   if (path === "/api/v1/analytics/heatmap") {
     need(); const n = Number(q.get("days") ?? 84);

@@ -144,3 +144,21 @@ export function YearGridSkeleton() {
     </div>
   );
 }
+
+/** Matches the Habits card's body on Analytics: three tiles, the trend, and two panels. */
+export function HabitAnalyticsSkeleton() {
+  return (
+    <div className="flex flex-col gap-4" aria-hidden>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <Skeleton className="h-28 rounded-2xl" />
+        <Skeleton className="h-28 rounded-2xl" />
+        <Skeleton className="h-28 rounded-2xl" />
+      </div>
+      <Skeleton className="h-52 rounded-2xl" />
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <Skeleton className="h-36 rounded-2xl" />
+        <Skeleton className="h-36 rounded-2xl" />
+      </div>
+    </div>
+  );
+}

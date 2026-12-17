@@ -1,0 +1,178 @@
+"use client";
+
+import * as React from "react";
+import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { BodyFields, bodyFormFrom, bodyPayload, Choice, type BodyForm } from "@/components/water/body-fields";
+import { api } from "@/lib/api";
+import { useHabits } from "@/lib/habits-context";
+import { BMI_BAND_LABEL, litres, type VolumeUnit, type WaterOverview, type WaterSettings } from "@/lib/water";
+
+type Advanced = Record<"temperatureC" | "humidityPct" | "altitudeMeters" | "foodPct" | "wakeHours" | "glassSizeMl" | "sweatRateLPerHr" | "maxFluidLitres", string>;
+
+const advancedFrom = (s: WaterSettings | null): Advanced => {
+  const str = (v: number | null | undefined) => (v === null || v === undefined ? "" : String(v));
+  return {
+    temperatureC: str(s?.temperatureC),
+    humidityPct: str(s?.humidityPct),
+    altitudeMeters: str(s?.altitudeMeters),
+    foodPct: s?.foodFraction != null ? String(Math.round(s.foodFraction * 100)) : "",
+    wakeHours: str(s?.wakeHours),
+    glassSizeMl: str(s?.glassSizeMl),
+    sweatRateLPerHr: str(s?.sweatRateLPerHr),
+    maxFluidLitres: s?.maxFluidLimitMl != null ? String(s.maxFluidLimitMl / 1000) : "",
+  };
+};
+
+/** "Body and water" on the Settings page: the details the water target comes from, your own target, and how amounts are shown. */
+export function WaterSetting() {
+  const { today } = useHabits();
+  const year = Number(today?.slice(0, 4)) || new Date().getFullYear();
+  const [overview, setOverview] = React.useState<WaterOverview>();
+  const [form, setForm] = React.useState<BodyForm>(bodyFormFrom(null));
+  const [own, setOwn] = React.useState<string | null>(null);
+  const [unit, setUnit] = React.useState<VolumeUnit>("ml");
+  const [advanced, setAdvanced] = React.useState(false);
+  const [adv, setAdv] = React.useState<Advanced>(advancedFrom(null));
+  const [error, setError] = React.useState<string>();
+  const [saved, setSaved] = React.useState(false);
+  const [busy, setBusy] = React.useState(false);
+
+  const load = React.useCallback((o: WaterOverview) => {
+    setOverview(o);
+    setForm(bodyFormFrom(o.settings));
+    setOwn(o.settings?.customTargetMl != null ? String(o.settings.customTargetMl / 1000) : null);
+    setUnit(o.settings?.unit ?? "ml");
+    setAdvanced(o.settings?.advanced ?? false);
+    setAdv(advancedFrom(o.settings));
+  }, []);
+
+  React.useEffect(() => {
+    api.get<WaterOverview>("/water").then(load, () => setError("Couldn’t load your water settings."));
+  }, [load]);
+
+  const put = async (body: Record<string, unknown>) => {
+    setBusy(true);
+    setError(undefined);
+    setSaved(false);
+    try {
+      load(await api.put<WaterOverview>("/water/settings", body));
+      setSaved(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const save = (e: React.FormEvent) => {
+    e.preventDefault();
+    const { body, error: problem } = bodyPayload(form, year);
+    if (!body) return setError(problem);
+    let customTargetMl: number | null = null;
+    if (own !== null) {
+      const l = Number(own);
+      if (!own || Number.isNaN(l) || l < 0.5 || l > 10) return setError("Enter your own target between 0.5 and 10 litres.");
+      customTargetMl = Math.round(l * 1000);
+    }
+    const extra: Record<string, unknown> = {};
+    if (overview?.pro) {
+      const n = (v: string) => (v.trim() === "" ? null : Number(v));
+      const vals = { temperatureC: n(adv.temperatureC), humidityPct: n(adv.humidityPct), altitudeMeters: n(adv.altitudeMeters), wakeHours: n(adv.wakeHours), glassSizeMl: n(adv.glassSizeMl), sweatRateLPerHr: n(adv.sweatRateLPerHr) };
+      if (Object.values(vals).some((v) => v !== null && Number.isNaN(v))) return setError("Check the numbers under Fuller calculator.");
+      const food = n(adv.foodPct);
+      const limit = n(adv.maxFluidLitres);
+      Object.assign(extra, vals, {
+        advanced,
+        humidityPct: vals.humidityPct === null ? null : Math.round(vals.humidityPct),
+        altitudeMeters: vals.altitudeMeters === null ? null : Math.round(vals.altitudeMeters),
+        wakeHours: vals.wakeHours === null ? null : Math.round(vals.wakeHours),
+        glassSizeMl: vals.glassSizeMl === null ? null : Math.round(vals.glassSizeMl),
+        foodFraction: food === null || Number.isNaN(food) ? null : food / 100,
+        maxFluidLimitMl: limit === null || Number.isNaN(limit) ? null : Math.round(limit * 1000),
+      });
+    }
+    void put({ ...body, customTargetMl, unit, ...extra });
+  };
+
+  if (!overview) return error ? <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p> : <p className="text-sm text-muted-foreground">Loading…</p>;
+
+  const s = overview.settings;
+  const sug = overview.suggestion;
+  const enabled = s?.enabled ?? false;
+
+  return (
+    <form onSubmit={save} noValidate>
+      <div className="flex items-center justify-between gap-4">
+        <span className="text-base font-medium">Track water</span>
+        <Switch label="Track water" checked={enabled} onCheckedChange={(v) => (s ? void put({ enabled: v }) : setError("Fill in your details below and save to start."))} />
+      </div>
+
+      <div className="mt-4">
+        <BodyFields form={form} onChange={setForm} idPrefix="settings-water" />
+      </div>
+
+      <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="flex flex-col gap-1.5">
+          <span className="text-sm font-semibold">Daily target</span>
+          <Choice label="Daily target" value={own === null ? "suggested" : "own"} options={[{ value: "suggested", label: "Suggested" }, { value: "own", label: "My own" }]} onChange={(v) => setOwn(v === "own" ? (own ?? (sug ? String(sug.baseMl / 1000) : "")) : null)} />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <span className="text-sm font-semibold">Show amounts in</span>
+          <Choice label="Show amounts in" value={unit} options={[{ value: "ml", label: "ml" }, { value: "l", label: "Litres" }]} onChange={setUnit} />
+        </div>
+      </div>
+      {own !== null && (
+        <Field label="My own daily target (litres)" htmlFor="water-own" className="mt-4 max-w-xs">
+          <Input id="water-own" inputMode="decimal" value={own} onChange={(e) => setOwn(e.target.value)} />
+        </Field>
+      )}
+      <p className="mt-3 text-sm text-muted-foreground">
+        {sug
+          ? `Suggested: ${litres(sug.baseMl)} a day from ${sug.bmi !== null && sug.band ? `BMI ${sug.bmi} (${BMI_BAND_LABEL[sug.band]}), ` : ""}age ${sug.age} and sex (${sug.mlPerKg} ml per kg). Exercise and heat add to it on the day.`
+          : s
+          ? "Fill in weight, birth year and sex for a suggested target (not given under 18)."
+          : "Fill in your details and save to start tracking water."}
+      </p>
+
+      {overview.pro && (
+        <div className="mt-5 rounded-2xl border p-4">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="text-base font-medium">Fuller calculator</p>
+              <p className="text-sm text-muted-foreground">Counts heat and humidity, altitude, how hard you train, coffee and alcohol, and the water you get from food.</p>
+            </div>
+            <Switch label="Fuller calculator" checked={advanced} onCheckedChange={setAdvanced} />
+          </div>
+          {advanced && (
+            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {([
+                ["temperatureC", "Usual temp (°C)", "e.g. 30"],
+                ["humidityPct", "Humidity (%)", "e.g. 60"],
+                ["altitudeMeters", "Altitude (m)", "e.g. 900"],
+                ["foodPct", "From food (%)", "20"],
+                ["wakeHours", "Hours awake", "16"],
+                ["glassSizeMl", "Glass size (ml)", "250"],
+                ["sweatRateLPerHr", "Sweat rate (L/h)", "If measured"],
+                ["maxFluidLitres", "Doctor’s limit (L)", "If you have one"],
+              ] as const).map(([key, label, placeholder]) => (
+                <Field key={key} label={label} htmlFor={`water-${key}`}>
+                  <Input id={`water-${key}`} inputMode="decimal" placeholder={placeholder} value={adv[key]} onChange={(e) => setAdv((a) => ({ ...a, [key]: e.target.value }))} />
+                </Field>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {error && <p role="alert" className="mt-4 text-sm text-red-600 dark:text-red-400">{error}</p>}
+      <div className="mt-5 flex items-center gap-3">
+        <Button type="submit" disabled={busy}>{s ? "Save" : "Start tracking water"}</Button>
+        {saved && <span role="status" className="text-sm text-muted-foreground">Saved.</span>}
+      </div>
+      <p className="mt-3 text-xs text-muted-foreground">A general guide, not medical advice. If you have kidney or heart problems, or are pregnant, ask your doctor how much to drink.</p>
+    </form>
+  );
+}

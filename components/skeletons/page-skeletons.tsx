@@ -2,7 +2,7 @@ import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { HABIT_COLUMNS } from "@/components/habits/habit-columns";
 import { cn } from "@/lib/utils";
-import { DeviceRowsSkeleton, HeatmapSkeleton, MonthCalendarSkeleton, RateRowsSkeleton, WeekStripSkeleton, WeeklyBarsSkeleton } from "./blocks";
+import { DeviceRowsSkeleton, HabitAnalyticsSkeleton, HeatmapSkeleton, MonthCalendarSkeleton, RateRowsSkeleton, WeekStripSkeleton, WeeklyBarsSkeleton } from "./blocks";
 import {
   HabitGroupSkeleton,
   HeaderSkeleton,
@@ -122,6 +122,9 @@ export function AnalyticsSkeleton() {
           <HeatmapSkeleton />
         </SectionCardSkeleton>
       </div>
+      <SectionCardSkeleton titleWidth="w-24">
+        <HabitAnalyticsSkeleton />
+      </SectionCardSkeleton>
       <SectionCardSkeleton titleWidth="w-28">
         <RateRowsSkeleton />
       </SectionCardSkeleton>
