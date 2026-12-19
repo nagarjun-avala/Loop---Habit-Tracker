@@ -72,7 +72,7 @@ export function SettingsView() {
         <SectionCard title="Account" description={user ? `${user.email} · ${user.emailVerified ? "Verified" : "Not verified"}` : undefined}>
           {user?.pendingEmail && (
             <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-accent-border bg-accent px-4 py-3 text-sm text-accent-foreground">
-              <p className="min-w-0 flex-1">
+              <p className="min-w-[14rem] flex-1">
                 Waiting for you to confirm <span className="font-semibold">{user.pendingEmail}</span>. Open the link we sent there to finish the change.
               </p>
               <Button

@@ -38,7 +38,7 @@ export function VerifyEmailBanner() {
 
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-accent-border bg-accent px-4 py-3 text-sm text-accent-foreground">
-      <p className="min-w-0 flex-1">
+      <p className="min-w-[14rem] flex-1">
         Verify <span className="font-semibold">{user.email}</span> so you can recover your account if you forget your password.
         {message && <span role="status" className="ml-1 font-semibold"> {message}</span>}
       </p>

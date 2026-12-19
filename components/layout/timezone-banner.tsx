@@ -74,7 +74,7 @@ export function TimezoneBanner() {
   return (
     <div role="region" aria-label="Time zone" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-accent-border bg-accent px-4 py-3 text-sm text-accent-foreground">
       <Globe className="h-4 w-4 shrink-0" aria-hidden />
-      <p className="min-w-0 flex-1">
+      <p className="min-w-[14rem] flex-1">
         This device is on <span className="font-semibold">{place(deviceTimezone)}</span> time, but your days and reminders follow{" "}
         <span className="font-semibold">{place(account)}</span> time.
       </p>
