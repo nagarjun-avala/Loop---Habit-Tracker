@@ -63,6 +63,18 @@ Run `npm run check:deploy` on the server to check the server's side. If login st
 without the setting above.
 In local development use `localhost` for both (not `127.0.0.1` for one of them).
 
+## Installable app
+
+Loop can be installed from the browser (Chrome, Edge, Samsung Internet, Android Chrome, and Safari on iPhone/iPad via Share → Add to Home Screen).
+- `app/manifest.ts` (served as `/manifest.webmanifest`) and `public/icons/` (192, 512 and a maskable 512 cut from the ring mark).
+- `public/sw.js`: a hand-written service worker, registered only in production builds (`components/pwa/service-worker.tsx`), so dev and
+  the e2e tests run without one. It saves built files (`/_next/static`, icons), always loads pages from the network and shows
+  `public/offline.html` when that fails, and never touches `/api`. Bump `VERSION` in it when its rules change.
+- Settings has an "Install Loop" card (`components/settings/install-app.tsx`, state in `lib/install.ts`): a button where the browser offers
+  install, the Share steps on iPhone/iPad, a tick when opened as the installed app, and nothing where install isn't possible.
+- `components/layout/offline-bar.tsx` shows a bar while the device is offline. Check-ins need a connection; there is no offline queue.
+- No push notifications yet.
+
 ## Tests
 Browser tests run the real app in a real browser (Chromium) against a stand-in API (`e2e/mock-api`), so no database or server is needed:
 
