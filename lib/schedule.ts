@@ -1,4 +1,5 @@
 import type { Habit, Schedule } from "@/lib/types";
+import { describeRepeat } from "@/lib/repeat";
 
 export const DAILY: Schedule = { type: "daily" };
 export const WEEKDAYS = [1, 2, 3, 4, 5];
@@ -16,16 +17,18 @@ export const orderedDays = (weekStartsOn: number) => Array.from({ length: 7 }, (
 export function describeSchedule(s: Schedule): string {
   if (s.type === "daily") return "Every day";
   if (s.type === "weekly") return s.times === 1 ? "Once a week" : `${s.times} times a week`;
+  if (s.type === "custom") return describeRepeat(s.repeat);
   if (sameDays(s.days, WEEKDAYS)) return "Weekdays";
   if (sameDays(s.days, WEEKEND)) return "Weekends";
   return [...s.days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map(dayName).join(", "); // Monday first
 }
 
-/** "12 day streak" / "3 week streak" / "No streak" */
-export const streakLabel = (h: Pick<Habit, "streak" | "streakUnit">) => (h.streak > 0 ? `${h.streak} ${h.streakUnit} streak` : "No streak");
+/** "12 day streak" / "3 week streak" / "No streak". A custom habit counts its own days in a row: "4 in a row". */
+export const streakLabel = (h: Pick<Habit, "streak" | "streakUnit"> & { schedule?: Schedule }) =>
+  h.streak <= 0 ? "No streak" : h.schedule?.type === "custom" ? `${h.streak} in a row` : `${h.streak} ${h.streakUnit} streak`;
 
 /** Does this habit count on the day shown? (expected, or done anyway) */
 export const counts = (h: Pick<Habit, "due" | "done">) => h.due || h.done;
 
 /** A selected-days habit on a day it isn't scheduled, and not done: shown dimmed under "Not scheduled". */
-export const isRestDay = (h: Pick<Habit, "schedule" | "due" | "done" | "skipped">) => h.schedule.type === "days" && !h.due && !h.done && !h.skipped;
+export const isRestDay = (h: Pick<Habit, "schedule" | "due" | "done" | "skipped">) => (h.schedule.type === "days" || h.schedule.type === "custom") && !h.due && !h.done && !h.skipped;

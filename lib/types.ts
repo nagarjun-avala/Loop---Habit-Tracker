@@ -1,12 +1,16 @@
 import type { HabitColor, HabitIcon } from "./habit-look";
+import type { RepeatRule, TaskRepeat } from "./repeat";
 
 /** Where a habit sits in the day. "Anytime" habits have no set time. */
 export type TimeOfDay = "Morning" | "Afternoon" | "Evening" | "Anytime";
 /** The groups that go with an actual time. */
 export type TimedGroup = Exclude<TimeOfDay, "Anytime">;
 
-/** How often a habit is expected. Weekdays are 0 = Sunday ... 6 = Saturday. */
-export type Schedule = { type: "daily" } | { type: "days"; days: number[] } | { type: "weekly"; times: number };
+/**
+ * How often a habit is expected. Weekdays are 0 = Sunday ... 6 = Saturday. "custom": on the days a repeat rule lands on (every 2 days,
+ * every 2 weeks on Sunday, the 1st and 15th, once a year).
+ */
+export type Schedule = { type: "daily" } | { type: "days"; days: number[] } | { type: "weekly"; times: number } | { type: "custom"; repeat: RepeatRule };
 
 /** A count goal, like 8 glasses. */
 export interface Goal {
@@ -61,4 +65,33 @@ export interface DaySummary {
   /** How many habits counted that day; 0 means nothing was expected (a rest day). */
   total?: number;
   isToday?: boolean;
+}
+
+/** A to-do: one-off or repeating. Tasks never count toward habit percentages or streaks. */
+export interface Task {
+  id: string;
+  title: string;
+  /** Due day "YYYY-MM-DD", or null for no date. */
+  date: string | null;
+  /** 24-hour "HH:mm", or null. */
+  time: string | null;
+  repeat: TaskRepeat | null;
+  /** "Every 3 days", or null. */
+  repeatLabel: string | null;
+  /** Finished for good (a one-off ticked, or a repeat that ran out). */
+  done: boolean;
+  /** The day it was last ticked, or null. A repeating task ticked today is open again on its next date. */
+  lastDoneOn: string | null;
+  doneCount: number;
+  createdAt: string;
+}
+
+/** One tick of a task, for the Done list and past days. */
+export interface TaskTick {
+  id: string;
+  taskId: string;
+  title: string;
+  doneOn: string;
+  due: string | null;
+  repeating: boolean;
 }

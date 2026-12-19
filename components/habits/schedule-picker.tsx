@@ -1,27 +1,31 @@
 "use client";
 
 import { Minus, Plus } from "lucide-react";
+import { RepeatFields, ruleForUnit } from "@/components/repeat/repeat-fields";
 import { Button } from "@/components/ui/button";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { dayName, orderedDays, WEEKDAYS, WEEKEND } from "@/lib/schedule";
 import type { Schedule } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-const MODES = ["Every day", "Some days", "Per week"] as const;
+const MODES = ["Every day", "Some days", "Per week", "Custom"] as const;
 type Mode = (typeof MODES)[number];
 
-const modeOf = (s: Schedule): Mode => (s.type === "daily" ? "Every day" : s.type === "days" ? "Some days" : "Per week");
+const modeOf = (s: Schedule): Mode => (s.type === "daily" ? "Every day" : s.type === "days" ? "Some days" : s.type === "weekly" ? "Per week" : "Custom");
 
 interface SchedulePickerProps {
   value: Schedule;
   onChange: (value: Schedule) => void;
   weekStartsOn: number;
+  /** Today, where a new custom schedule starts. */
+  today: string;
 }
 
-/** Choose how often a habit is expected: every day, certain weekdays, or N times a week. */
-export function SchedulePicker({ value, onChange, weekStartsOn }: SchedulePickerProps) {
+/** Choose how often a habit is expected: every day, certain weekdays, N times a week, or a custom repeat (every 2 weeks, monthly...). */
+export function SchedulePicker({ value, onChange, weekStartsOn, today }: SchedulePickerProps) {
   const setMode = (mode: Mode) => {
     if (mode === modeOf(value)) return;
+    if (mode === "Custom") return onChange({ type: "custom", repeat: ruleForUnit("week", 2, today) });
     onChange(mode === "Every day" ? { type: "daily" } : mode === "Some days" ? { type: "days", days: WEEKDAYS } : { type: "weekly", times: 3 });
   };
 
@@ -58,6 +62,18 @@ export function SchedulePicker({ value, onChange, weekStartsOn }: SchedulePicker
             <button type="button" className="font-semibold text-success underline-offset-4 hover:underline" onClick={() => onChange({ type: "days", days: WEEKEND })}>Weekends</button>
           </div>
         </div>
+      )}
+
+      {value.type === "custom" && (
+        <RepeatFields
+          idPrefix="habit-repeat"
+          value={value.repeat}
+          onChange={(repeat) => onChange({ type: "custom", repeat })}
+          weekStartsOn={weekStartsOn}
+          showStart
+          from={today}
+          note="Only these days count. Days in between never break the streak."
+        />
       )}
 
       {value.type === "weekly" && (
