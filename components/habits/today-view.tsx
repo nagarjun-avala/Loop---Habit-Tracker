@@ -25,6 +25,8 @@ import { StatCard } from "./stat-card";
 import { WeekStrip } from "./week-strip";
 import { WaterCard } from "@/components/water/water-card";
 import { SleepCard } from "@/components/sleep/sleep-card";
+import { TaskFormDialog } from "@/components/tasks/task-form-dialog";
+import { ComingUpCard, TodayTasksCard } from "@/components/tasks/today-tasks-card";
 
 export function TodayView() {
   const { today, habits: todayHabits, version } = useHabits();
@@ -79,6 +81,7 @@ export function TodayView() {
               </Button>
             )}
             <ThemeToggle />
+            <TaskFormDialog defaultDate={date} trigger={<Button variant="outline"><Plus className="h-4 w-4" aria-hidden /> Add task</Button>} />
             <AddHabitDialog trigger={addButton} />
           </>
         }
@@ -94,39 +97,46 @@ export function TodayView() {
       />
 
       {!longest ? (
-        <EmptyState
-          icon={CircleCheck}
-          title="Nothing to do today"
-          description="Add a habit to start building your streaks."
-          action={<AddHabitDialog trigger={addButton} />}
-        />
+        <div className="flex flex-col gap-6">
+          {today && <TodayTasksCard date={date} />}
+          <EmptyState
+            icon={CircleCheck}
+            title="Nothing to do today"
+            description="Add a habit to start building your streaks."
+            action={<AddHabitDialog trigger={addButton} />}
+          />
+        </div>
       ) : (
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <Card className="px-5 pb-5 pt-3 md:px-7">
-            <div className="flex items-center justify-between pt-3.5">
-              <h2 className="text-[22px] font-semibold">{isPast ? `Habits on ${formatShortDate(date)}` : "Today’s habits"}</h2>
-              <span className="text-sm text-muted-foreground">Last 7 days →</span>
-            </div>
-            {day.error ? (
-              <p role="alert" className="py-6 text-sm text-red-600 dark:text-red-400">Couldn’t load that day. {day.error}</p>
-            ) : day.loading ? (
-              <div aria-busy="true">
-                <span className="sr-only" role="status">Loading…</span>
-                <TodayHabitsSkeleton />
+          <div className="flex min-w-0 flex-col gap-6">
+            {today && <TodayTasksCard date={date} />}
+            <Card className="px-5 pb-5 pt-3 md:px-7">
+              <div className="flex items-center justify-between pt-3.5">
+                <h2 className="text-[22px] font-semibold">{isPast ? `Habits on ${formatShortDate(date)}` : "Today’s habits"}</h2>
+                <span className="text-sm text-muted-foreground">Last 7 days →</span>
               </div>
-            ) : habits.length === 0 ? (
-              <p className="py-6 text-sm text-muted-foreground">No habits existed on this day yet.</p>
-            ) : (
-              <>
-                {groupOrder.map((g) => <HabitGroup key={g} title={g} habits={listed.filter((h) => h.group === g)} onToggle={day.toggle} onAmount={day.setAmount} onSkip={day.toggleSkip} onNote={day.setNote} />)}
-                <HabitGroup title={isPast ? "Not scheduled that day" : "Not scheduled today"} habits={rest} onToggle={day.toggle} onAmount={day.setAmount} onNote={day.setNote} />
-              </>
-            )}
-          </Card>
+              {day.error ? (
+                <p role="alert" className="py-6 text-sm text-red-600 dark:text-red-400">Couldn’t load that day. {day.error}</p>
+              ) : day.loading ? (
+                <div aria-busy="true">
+                  <span className="sr-only" role="status">Loading…</span>
+                  <TodayHabitsSkeleton />
+                </div>
+              ) : habits.length === 0 ? (
+                <p className="py-6 text-sm text-muted-foreground">No habits existed on this day yet.</p>
+              ) : (
+                <>
+                  {groupOrder.map((g) => <HabitGroup key={g} title={g} habits={listed.filter((h) => h.group === g)} onToggle={day.toggle} onAmount={day.setAmount} onSkip={day.toggleSkip} onNote={day.setNote} />)}
+                  <HabitGroup title={isPast ? "Not scheduled that day" : "Not scheduled today"} habits={rest} onToggle={day.toggle} onAmount={day.setAmount} onNote={day.setNote} />
+                </>
+              )}
+            </Card>
+          </div>
 
           <aside className="flex flex-col gap-6">
             {today && <WaterCard date={date} today={today} />}
             {today && <SleepCard date={date} />}
+            {!isPast && <ComingUpCard />}
             <DailyProgressCard done={done} total={counted.length} nextUp={nextUp} past={isPast} />
             <StatCard label="Longest active streak" value={`${longest.streak} ${longest.streakUnit}${longest.streak === 1 ? "" : "s"}`} caption={longest.name} />
             <StatCard

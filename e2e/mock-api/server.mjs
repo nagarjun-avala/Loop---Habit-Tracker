@@ -20,6 +20,41 @@ const countIn = (set, from, to) => { let n = 0; for (let d = from; d <= to; d = 
 const daysLeft = (d) => 7 - ((weekday(d) - WEEK_STARTS_ON + 7) % 7);
 const LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
+// repeat rules (mirror loop-server/src/lib/repeat.ts; simple day-by-day walks are fine for tests)
+const dim = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+const daysBetween = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
+function monthDays(r, y, m) {
+  const on = r.monthly ?? { kind: "days", days: [parts(r.start)[2]] }, n = dim(y, m);
+  if (on.kind === "last") return [n];
+  if (on.kind === "days") return on.days.map((d) => Math.min(d, n));
+  const first = 1 + ((on.weekday - weekday(`${y}-${String(m).padStart(2, "0")}-01`) + 7) % 7);
+  if (on.nth === -1) { let d = first; while (d + 7 <= n) d += 7; return [d]; }
+  const d = first + (on.nth - 1) * 7; return d <= n ? [d] : [];
+}
+function occursOn(r, d) {
+  if (d < r.start) return false;
+  const [y, m, dd] = parts(d), [sy, sm, sd] = parts(r.start);
+  if (r.unit === "day") return daysBetween(r.start, d) % r.every === 0;
+  if (r.unit === "week") return (r.weekdays ?? [weekday(r.start)]).includes(weekday(d)) && (daysBetween(startOfWeek(r.start), startOfWeek(d)) / 7) % r.every === 0;
+  if (r.unit === "month") return ((y * 12 + m) - (sy * 12 + sm)) % r.every === 0 && monthDays(r, y, m).includes(dd);
+  return (y - sy) % r.every === 0 && m === sm && dd === Math.min(sd, dim(y, m));
+}
+const nextOn = (r, from) => { for (let d = from < r.start ? r.start : from, i = 0; i < 40000; i++, d = addDays(d, 1)) if (occursOn(r, d)) return d; return null; };
+const prevOn = (r, before) => { for (let d = addDays(before, -1); d >= r.start; d = addDays(d, -1)) if (occursOn(r, d)) return d; return null; };
+const UNIT = { day: "day", week: "week", month: "month", year: "year" };
+const ORD = (n) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
+const LONG_DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+function describeRule(r) {
+  const every = (u) => (r.every === 1 ? `Every ${u}` : `Every ${r.every} ${u}s`);
+  if (r.unit === "day") return every("day");
+  if (r.unit === "week") { const ds = [...(r.weekdays ?? [weekday(r.start)])].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)); if (r.every === 1 && ds.join() === "1,2,3,4,5") return "Every weekday"; return `${every("week")} on ${ds.map((d) => LABELS[d]).join(", ")}`; }
+  if (r.unit === "month") { const on = r.monthly ?? { kind: "days", days: [parts(r.start)[2]] }; const w = on.kind === "last" ? "the last day" : on.kind === "weekday" ? `the ${on.nth === -1 ? "last" : ["", "first", "second", "third", "fourth"][on.nth]} ${LONG_DAYS[on.weekday]}` : `the ${on.days.map(ORD).join(" and ")}`; return `${every("month")} on ${w}`; }
+  const [, m, d] = parts(r.start); return `${every("year")} on ${d} ${MONTHS[m - 1]}`;
+}
+const addUnits = (d, n, unit) => { if (unit === "day") return addDays(d, n); if (unit === "week") return addDays(d, n * 7); const [y, m, dd] = parts(d); const i = y * 12 + (m - 1) + (unit === "month" ? n : n * 12); const ny = Math.floor(i / 12), nm = (i % 12) + 1; return `${ny}-${String(nm).padStart(2, "0")}-${String(Math.min(dd, dim(ny, nm))).padStart(2, "0")}`; };
+const describeTaskRepeat = (rep) => (rep.fromDone ? (rep.rule.every === 1 ? `Every ${rep.rule.unit} after done` : `Every ${rep.rule.every} ${UNIT[rep.rule.unit]}s after done`) : describeRule(rep.rule));
+
 // skipped days (sk): not expected, never a miss, never break a streak; each one lowers an "N a week" target by one
 const NONE = new Set();
 const weekTarget = (s, sk, ws) => Math.max(0, s.times - countIn(sk, ws, addDays(ws, 6)));
@@ -27,6 +62,7 @@ function dueOn(s, d, set, sk = NONE) {
   if (sk.has(d)) return false;
   if (s.type === "daily") return true;
   if (s.type === "days") return s.days.includes(weekday(d));
+  if (s.type === "custom") return occursOn(s.repeat, d);
   const need = weekTarget(s, sk, startOfWeek(d)) - countIn(set, startOfWeek(d), addDays(d, -1));
   return need > 0 && need >= daysLeft(d);
 }
@@ -37,6 +73,11 @@ function streak(s, set, asOf, sk = NONE) {
     const on = (x) => s.days.includes(weekday(x));
     const before = (x) => { let y = addDays(x, -1); while (!on(y)) y = addDays(y, -1); return y; };
     return walk(on(asOf) && set.has(asOf) ? asOf : before(asOf), before);
+  }
+  if (s.type === "custom") {
+    let n = 0;
+    for (let d = occursOn(s.repeat, asOf) && set.has(asOf) ? asOf : prevOn(s.repeat, asOf); d; d = prevOn(s.repeat, d)) { if (set.has(d)) n++; else if (!sk.has(d)) return n; }
+    return n;
   }
   const ws = startOfWeek(asOf), t = weekTarget(s, sk, ws), p = countIn(set, ws, asOf);
   let n = p >= t && (t > 0 || p > 0) ? 1 : 0;
@@ -78,6 +119,7 @@ function streakRuns(h, sk) {
   } else {
     for (let d = first; d <= TODAY; d = addDays(d, 1)) {
       if (h.schedule.type === "days" && !h.schedule.days.includes(weekday(d))) continue;
+      if (h.schedule.type === "custom" && !occursOn(h.schedule.repeat, d)) continue;
       if (h.dates.has(d)) extend(d, d); else if (!sk.has(d) && d !== TODAY) run = 0;
     }
   }
@@ -403,6 +445,101 @@ function seedSleep(u) {
   sl.entries.push({ id: `s${S.nextId++}`, date: TODAY, kind: "Nap", minutes: 45, start: null, end: null });
 }
 
+// a custom schedule starts today unless it says otherwise
+const withStart = (sc) => (sc?.type === "custom" ? { type: "custom", repeat: { ...sc.repeat, start: sc.repeat.start ?? TODAY } } : sc);
+
+// ---------- tasks (mirror loop-server/src/services/tasks.ts) ----------
+const tasksOf = (u) => (u.tasks ??= []);
+const ticksOf = (u) => (u.taskDones ??= []);
+function taskDto(u, t) {
+  const last = ticksOf(u).filter((d) => d.taskId === t.id).at(-1);
+  return { id: t.id, title: t.title, date: t.date, time: t.date ? t.time : null, repeat: t.repeat, repeatLabel: t.repeat ? describeTaskRepeat(t.repeat) : null, done: !!t.doneAt, lastDoneOn: last?.doneOn ?? null, doneCount: t.doneCount, createdAt: t.createdAt };
+}
+const byDue = (a, b) => (a.date ?? "9999").localeCompare(b.date ?? "9999") || (a.time ?? "99").localeCompare(b.time ?? "99") || a.createdAt.localeCompare(b.createdAt);
+function afterTick(t) {
+  const rep = t.repeat;
+  if (!rep || !t.date) return null;
+  if (rep.ends.type === "after" && t.doneCount + 1 >= rep.ends.count) return null;
+  const next = rep.fromDone ? addUnits(TODAY, rep.rule.every, rep.rule.unit) : nextOn(rep.rule, addDays(t.date > TODAY ? t.date : TODAY, 1));
+  if (!next || (rep.ends.type === "on" && next > rep.ends.date)) return null;
+  return next;
+}
+function taskRepeatFrom(rep, date) {
+  if (!rep) return null;
+  if (!date) throw bad("Pick a date for a repeating task");
+  return { rule: { ...rep.rule, start: rep.rule.start ?? date }, ends: rep.ends ?? { type: "never" }, fromDone: !!rep.fromDone };
+}
+const tickDto = (u, d) => { const t = tasksOf(u).find((x) => x.id === d.taskId); return { id: d.id, taskId: d.taskId, title: t?.title ?? "", doneOn: d.doneOn, due: d.due, repeating: !!t?.repeat }; };
+function seedTasks(u) {
+  const mk = (title, date, time, repeat, created = "2026-11-01T00:00:00.000Z") => tasksOf(u).push({ id: `t${S.nextId++}`, title, date, time, repeat, doneCount: 0, doneAt: null, createdAt: created });
+  const rule = (r) => ({ rule: { start: r.start, ...r }, ends: { type: "never" }, fromDone: false });
+  mk("Pay electricity bill", addDays(TODAY, -2), null, rule({ unit: "month", every: 1, start: addDays(TODAY, -2) }));
+  mk("Water the plants", TODAY, "09:00", { ...rule({ unit: "day", every: 3, start: TODAY }), fromDone: true });
+  mk("Call Mum", TODAY, null, rule({ unit: "week", every: 1, start: TODAY, weekdays: [weekday(TODAY)] }));
+  mk("Renew passport", addDays(TODAY, 2), null, null);
+  mk("Team standup notes", addDays(TODAY, 1), "10:00", rule({ unit: "week", every: 1, start: addDays(TODAY, 1), weekdays: [1, 2, 3, 4, 5] }));
+  mk("Mum’s birthday", addDays(TODAY, 44), null, rule({ unit: "year", every: 1, start: addDays(TODAY, 44) }));
+  mk("Car service", addDays(TODAY, 54), null, rule({ unit: "month", every: 6, start: addDays(TODAY, 54) }));
+  mk("Rent", "2026-11-30", null, rule({ unit: "month", every: 1, start: "2026-10-31", monthly: { kind: "last" } }));
+  mk("Sort out old photos", null, null, null);
+  const done = { id: `t${S.nextId++}`, title: "Pick up dry cleaning", date: TODAY, time: null, repeat: null, doneCount: 1, doneAt: new Date().toISOString(), createdAt: "2026-11-02T00:00:00.000Z" };
+  tasksOf(u).push(done); ticksOf(u).push({ id: `d${S.nextId++}`, taskId: done.id, doneOn: TODAY, due: TODAY });
+  const recyc = { id: `t${S.nextId++}`, title: "Take out recycling", date: addDays(TODAY, 14), time: null, repeat: rule({ unit: "week", every: 2, start: TODAY, weekdays: [weekday(TODAY)] }), doneCount: 1, doneAt: null, createdAt: "2026-11-03T00:00:00.000Z" };
+  tasksOf(u).push(recyc); ticksOf(u).push({ id: `d${S.nextId++}`, taskId: recyc.id, doneOn: TODAY, due: TODAY });
+  const old = { id: `t${S.nextId++}`, title: "Book dentist", date: addDays(TODAY, -3), time: null, repeat: null, doneCount: 1, doneAt: new Date().toISOString(), createdAt: "2026-11-04T00:00:00.000Z" };
+  tasksOf(u).push(old); ticksOf(u).push({ id: `d${S.nextId++}`, taskId: old.id, doneOn: addDays(TODAY, -2), due: addDays(TODAY, -3) });
+}
+
+async function taskRoute(m, path, q, body, user) {
+  let r;
+  if (path === "/api/v1/tasks" && m === "GET") {
+    const all = tasksOf(user).map((t) => taskDto(user, t));
+    return [200, { today: TODAY, open: all.filter((t) => !t.done).sort(byDue), doneToday: all.filter((t) => t.lastDoneOn === TODAY).sort(byDue) }];
+  }
+  if (path === "/api/v1/tasks/done" && m === "GET") return [200, { today: TODAY, done: ticksOf(user).filter((d) => d.doneOn >= addDays(TODAY, -30)).slice().reverse().map((d) => tickDto(user, d)) }];
+  if (path === "/api/v1/tasks/day" && m === "GET") {
+    const date = q.get("date") ?? TODAY;
+    return [200, { date, done: ticksOf(user).filter((d) => d.doneOn === date).map((d) => tickDto(user, d)), due: tasksOf(user).filter((t) => !t.doneAt && t.date === date).map((t) => taskDto(user, t)) }];
+  }
+  if (path === "/api/v1/tasks" && m === "POST") {
+    const title = (body.title ?? "").trim();
+    if (!title) throw bad("Give the task a name");
+    if (body.time && !body.date) throw bad("Pick a date to set a time");
+    const t = { id: `t${S.nextId++}`, title, date: body.date ?? null, time: body.date ? body.time ?? null : null, repeat: taskRepeatFrom(body.repeat, body.date), doneCount: 0, doneAt: null, createdAt: new Date().toISOString() };
+    tasksOf(user).push(t);
+    return [201, taskDto(user, t)];
+  }
+  if ((r = /^\/api\/v1\/tasks\/([^/]+)(\/done)?$/.exec(path))) {
+    const t = tasksOf(user).find((x) => x.id === r[1]);
+    if (!t) throw new HttpError(404, "NOT_FOUND", "Task not found");
+    if (!r[2] && m === "PATCH") {
+      if ("title" in body) t.title = body.title.trim();
+      if ("date" in body) t.date = body.date;
+      if ("time" in body) t.time = body.time;
+      if (!t.date) { t.time = null; t.repeat = null; }
+      if ("repeat" in body) t.repeat = taskRepeatFrom(body.repeat, t.date);
+      return [200, taskDto(user, t)];
+    }
+    if (!r[2] && m === "DELETE") { user.tasks = tasksOf(user).filter((x) => x !== t); user.taskDones = ticksOf(user).filter((d) => d.taskId !== t.id); return [204]; }
+    if (r[2] && m === "POST") {
+      if (t.doneAt) throw new HttpError(409, "ALREADY_DONE", "This task is already done.");
+      const next = afterTick(t);
+      ticksOf(user).push({ id: `d${S.nextId++}`, taskId: t.id, doneOn: TODAY, due: t.date });
+      t.doneCount++;
+      if (next) t.date = next; else t.doneAt = new Date().toISOString();
+      return [200, taskDto(user, t)];
+    }
+    if (r[2] && m === "DELETE") {
+      const ticks = ticksOf(user), i = ticks.map((d) => d.taskId).lastIndexOf(t.id);
+      if (i < 0) throw bad("This task hasn’t been done yet");
+      const [last] = ticks.splice(i, 1);
+      t.date = last.due ?? t.date; t.doneAt = null; t.doneCount = Math.max(0, t.doneCount - 1);
+      return [200, taskDto(user, t)];
+    }
+  }
+  return null;
+}
+
 // ---------- routes ----------
 async function route(req, res, url, user) {
   const { pathname: path, searchParams: q } = url;
@@ -517,7 +654,7 @@ async function route(req, res, url, user) {
     if (m === "POST") {
       if (!(body.name ?? "").trim()) throw bad("Name is required");
       if (body.group !== "Anytime" && !body.time) throw bad("Pick a time, or choose Anytime");
-      const h = { id: `h${S.nextId++}`, name: body.name.trim(), group: body.group, time: body.group === "Anytime" ? null : body.time, schedule: body.schedule ?? { type: "daily" }, goal: goalFrom(body.goal), icon: body.icon ?? null, color: body.color ?? null, reminders: remindersFrom(body.reminders), amounts: new Map(), created: TODAY, dates: new Set() };
+      const h = { id: `h${S.nextId++}`, name: body.name.trim(), group: body.group, time: body.group === "Anytime" ? null : body.time, schedule: withStart(body.schedule) ?? { type: "daily" }, goal: goalFrom(body.goal), icon: body.icon ?? null, color: body.color ?? null, reminders: remindersFrom(body.reminders), amounts: new Map(), created: TODAY, dates: new Set() };
       user.habits.push(h);
       return [201, dto(h)];
     }
@@ -547,7 +684,7 @@ async function route(req, res, url, user) {
     if (m === "GET") return [200, dto(h)];
     if (m === "PATCH") {
       if ("group" in body && body.group !== h.group) h.position = null; // to the end of its new group, like the real API
-      for (const k of ["name", "group", "time", "schedule", "icon", "color"]) if (k in body) h[k] = body[k];
+      for (const k of ["name", "group", "time", "schedule", "icon", "color"]) if (k in body) h[k] = k === "schedule" ? withStart(body[k]) : body[k];
       if ("goal" in body) h.goal = goalFrom(body.goal);
       if ("reminders" in body) h.reminders = remindersFrom(body.reminders);
       if (h.group === "Anytime") h.time = null;
@@ -638,6 +775,8 @@ async function route(req, res, url, user) {
   }
 
   // --- sleep ---
+  if (path === "/__test/tasks-seed") { seedTasks(S.users.get("demo@loop.local")); return [200, { ok: true }]; }
+  if (path.startsWith("/api/v1/tasks")) { const out = await taskRoute(m, path, q, body, need()); if (out) return out; }
   if (path === "/__test/habits-seed") { const u = S.users.get("demo@loop.local"); seedHabits(u); return [200, { ok: true }]; }
   if (path === "/__test/sleep-seed") { const u = S.users.get("demo@loop.local"); seedSleep(u); return [200, { ok: true }]; }
   if (path === "/api/v1/sleep" && m === "GET") return [200, sleepDay(need(), q.get("date") ?? TODAY)];
