@@ -6,9 +6,9 @@ import type { HabitDto } from "@/lib/api-types";
 import type { HabitColor, HabitIcon } from "@/lib/habit-look";
 import { notify } from "@/lib/notify";
 import { useSettings, type LoadStatus } from "@/lib/settings-context";
-import { habitFromDto, skippedOptimistically, toggledOptimistically, withAmount } from "@/lib/habit-mapper";
+import { habitFromDto, skippedOptimistically, slippedOptimistically, toggledOptimistically, withAmount } from "@/lib/habit-mapper";
 import { parseDisplayTime } from "@/lib/time";
-import type { Goal, Habit, Schedule, TimeOfDay } from "@/lib/types";
+import type { Goal, Habit, HabitKind, Schedule, TimeOfDay } from "@/lib/types";
 
 export interface NewHabit {
   name: string;
@@ -23,6 +23,10 @@ export interface NewHabit {
   color?: HabitColor | null;
   /** Its own reminder times, 24-hour "HH:mm". Empty: none. Left out on an edit: unchanged. */
   reminders?: string[];
+  /** "build" (default) or "break". Only when adding: it can't change later. */
+  kind?: HabitKind;
+  /** Habits to break: the first clean day "YYYY-MM-DD". */
+  cleanSince?: string;
 }
 
 interface HabitsContextValue {
@@ -38,6 +42,8 @@ interface HabitsContextValue {
   toggleHabit: (id: string) => Promise<void>;
   /** Skip today for one habit, or take the skip back. */
   toggleSkip: (id: string) => Promise<void>;
+  /** Habits to break: log a slip today (with an optional note), or take it back. Rejects on failure so the dialog can stay open. */
+  setSlip: (id: string, slipped: boolean, note?: string) => Promise<void>;
   /** Count habits: set how far today got. */
   setAmount: (id: string, amount: number) => Promise<void>;
   /** Put a note on today (empty text removes it). Rejects on failure so the editor can stay open. */
@@ -179,6 +185,27 @@ export function HabitsProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const setSlip = React.useCallback(async (id: string, slip: boolean, note?: string) => {
+    const before = habitsRef.current.find((h) => h.id === id);
+    if (!before || inFlight.current.has(id)) return;
+    inFlight.current.add(id);
+    const day = todayRef.current || "today";
+    setHabits((hs) => hs.map((h) => (h.id === id ? slippedOptimistically(h, slip) : h)));
+    try {
+      let dto = slip ? await api.put<HabitDto>(`/habits/${id}/slips/${day}`) : await api.del<HabitDto>(`/habits/${id}/slips/${day}`);
+      const text = note?.trim();
+      if (slip && text) dto = await api.put<HabitDto>(`/habits/${id}/notes/${day}`, { text });
+      setHabits((hs) => hs.map((h) => (h.id === id ? habitFromDto(dto) : h)));
+      bump();
+    } catch (e) {
+      setHabits((hs) => hs.map((h) => (h.id === id ? before : h)));
+      notify("Couldn’t update that habit. Try again.");
+      throw e;
+    } finally {
+      inFlight.current.delete(id);
+    }
+  }, []);
+
   // +/- taps can overlap: each sends the absolute amount, and only the newest answer is applied
   const amountSeq = React.useRef(new Map<string, number>());
   const setAmount = React.useCallback(async (id: string, amount: number) => {
@@ -244,7 +271,8 @@ export function HabitsProvider({ children }: { children: React.ReactNode }) {
     if (moved.length !== ids.length) return;
     // the group's habits take the new order in place; every other habit keeps its place
     let i = 0;
-    const next = before.map((h) => (h.group === group ? moved[i++]! : h)).map((h, position) => ({ ...h, position }));
+    // habits to break sit in the Anytime group but are listed on their own, so they keep their place
+    const next = before.map((h) => (h.group === group && h.kind !== "break" ? moved[i++]! : h)).map((h, position) => ({ ...h, position }));
     const seq = ++orderSeq.current;
     setHabits(next);
     try {
@@ -261,8 +289,8 @@ export function HabitsProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = React.useMemo(
-    () => ({ habits, today, status, version, refresh, syncToday, toggleHabit, toggleSkip, setAmount, setNote, addHabit, updateHabit, deleteHabit, restoreHabit, reorderGroup }),
-    [habits, today, status, version, refresh, syncToday, toggleHabit, toggleSkip, setAmount, setNote, addHabit, updateHabit, deleteHabit, restoreHabit, reorderGroup]
+    () => ({ habits, today, status, version, refresh, syncToday, toggleHabit, toggleSkip, setSlip, setAmount, setNote, addHabit, updateHabit, deleteHabit, restoreHabit, reorderGroup }),
+    [habits, today, status, version, refresh, syncToday, toggleHabit, toggleSkip, setSlip, setAmount, setNote, addHabit, updateHabit, deleteHabit, restoreHabit, reorderGroup]
   );
   return <HabitsContext.Provider value={value}>{children}</HabitsContext.Provider>;
 }

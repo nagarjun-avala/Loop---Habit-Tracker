@@ -177,9 +177,35 @@ function skipsOf(h) {
   for (const p of S.pauses ?? []) for (let d = p.from; d <= p.to; d = addDays(d, 1)) out.add(d);
   return out;
 }
+// habits to break (mirror loop-server/src/lib/break.ts): every day from cleanSince is clean (done) unless slipped
+const isBreak = (h) => h.kind === "break";
+const earliestCleanSince = (today) => `${Number(today.slice(0, 4)) - 5}${today.slice(4)}`;
+function syncClean(h) {
+  h.slips ??= new Set();
+  for (const d of h.slips) if (d < h.cleanSince) h.slips.delete(d);
+  h.created = h.cleanSince < h.createdOn ? h.cleanSince : h.createdOn;
+  h.dates = new Set();
+  for (let d = h.cleanSince; d <= TODAY; d = addDays(d, 1)) if (!h.slips.has(d)) h.dates.add(d);
+}
+function cleanSinceFrom(v) {
+  const d = v ?? TODAY;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) throw bad("Clean since must be a date");
+  if (d > TODAY) throw bad("Clean since can't be in the future");
+  if (d < earliestCleanSince(TODAY)) throw bad("Clean since can go back at most 5 years");
+  return d;
+}
+function assertBreakFields(b) {
+  if (b.time) throw bad("A habit to break has no time");
+  if (b.group !== undefined && b.group !== "Anytime") throw bad("A habit to break has no time of day");
+  if (b.schedule && b.schedule.type !== "daily") throw bad("A habit to break counts every day");
+  if (b.goal) throw bad("A habit to break has no count goal");
+  if (b.reminders?.length) throw bad("A habit to break has no reminders");
+}
+const assertBuild = (h) => { if (isBreak(h)) throw bad("This is a habit to break: log a slip instead"); };
 const dto = (h, asOf = TODAY, sk = skipsOf(h)) => ({
+  kind: h.kind ?? "build", cleanSince: h.cleanSince ?? null, slipped: isBreak(h) && h.slips.has(asOf),
   id: h.id, name: h.name, group: h.group, time: h.time ?? null, done: h.dates.has(asOf),
-  streak: streak(h.schedule, h.dates, asOf, sk), streakUnit: h.schedule.type === "weekly" ? "week" : "day",
+  streak: isBreak(h) && h.slips.has(asOf) ? 0 : streak(h.schedule, h.dates, asOf, sk), streakUnit: h.schedule.type === "weekly" ? "week" : "day",
   schedule: h.schedule, due: dueOn(h.schedule, asOf, h.dates, sk),
   ...(h.schedule.type === "weekly" ? { weekDone: countIn(h.dates, startOfWeek(asOf), asOf), weekTarget: weekTarget(h.schedule, sk, startOfWeek(asOf)) } : {}),
   rate7: rate7(h.schedule, h.dates, asOf, sk),
@@ -355,6 +381,12 @@ function habitStatsFor(u, rangeDays) {
     water, habits: hs.map((x) => { const r = rate(x, start, yesterday); return { id: x.h.id, rate: r.rate, countedDays: r.total }; }) };
 }
 /** Test control: about 120 days of varied habit history (a count habit, skips, a break), the same every run. */
+/** Two habits to break: one clean for weeks with an old slip, one that slipped yesterday. */
+function seedBreak(u) {
+  const mk = (name, icon, color, cleanSince, slips) => { const h = { id: `h${S.nextId++}`, kind: "break", name, group: "Anytime", time: null, schedule: { type: "daily" }, goal: null, icon, color, reminders: [], createdOn: addDays(TODAY, -10), cleanSince, slips: new Set(slips) }; syncClean(h); u.habits.push(h); return h; };
+  mk("No phone in bed", null, null, addDays(TODAY, -40), [addDays(TODAY, -19)]);
+  mk("No sugary drinks", null, null, addDays(TODAY, -20), [addDays(TODAY, -6), addDays(TODAY, -1)]);
+}
 function seedHabits(u) {
   let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   // chance of doing each habit: [before, the last 30 days], lower on Saturdays
@@ -653,6 +685,14 @@ async function route(req, res, url, user) {
     }
     if (m === "POST") {
       if (!(body.name ?? "").trim()) throw bad("Name is required");
+      if (body.kind === "break") {
+        assertBreakFields(body);
+        const h = { id: `h${S.nextId++}`, kind: "break", name: body.name.trim(), group: "Anytime", time: null, schedule: { type: "daily" }, goal: null, icon: body.icon ?? null, color: body.color ?? null, reminders: [], createdOn: TODAY, cleanSince: cleanSinceFrom(body.cleanSince), slips: new Set() };
+        syncClean(h);
+        user.habits.push(h);
+        return [201, dto(h)];
+      }
+      if (body.cleanSince) throw bad("Only a habit to break has a clean since date");
       if (body.group !== "Anytime" && !body.time) throw bad("Pick a time, or choose Anytime");
       const h = { id: `h${S.nextId++}`, name: body.name.trim(), group: body.group, time: body.group === "Anytime" ? null : body.time, schedule: withStart(body.schedule) ?? { type: "daily" }, goal: goalFrom(body.goal), icon: body.icon ?? null, color: body.color ?? null, reminders: remindersFrom(body.reminders), amounts: new Map(), created: TODAY, dates: new Set() };
       user.habits.push(h);
@@ -670,7 +710,7 @@ async function route(req, res, url, user) {
   }
   if (path === "/api/v1/habits/archived" && m === "GET") {
     need();
-    return [200, { habits: (user.archived ?? []).map((h) => ({ id: h.id, name: h.name, group: h.group, time: h.time, schedule: h.schedule, icon: h.icon ?? null, color: h.color ?? null, archivedAt: h.archivedAt })) }];
+    return [200, { habits: (user.archived ?? []).map((h) => ({ id: h.id, name: h.name, group: h.group, time: h.time, schedule: h.schedule, icon: h.icon ?? null, color: h.color ?? null, kind: h.kind ?? "build", archivedAt: h.archivedAt })) }];
   }
   if ((r = /^\/api\/v1\/habits\/([^/]+)\/restore$/.exec(path)) && m === "POST") {
     need(); const i = (user.archived ?? []).findIndex((h) => h.id === r[1]);
@@ -682,7 +722,14 @@ async function route(req, res, url, user) {
   if ((r = /^\/api\/v1\/habits\/([^/]+)$/.exec(path))) {
     need(); const h = habitById(r[1]);
     if (m === "GET") return [200, dto(h)];
+    if (m === "PATCH" && isBreak(h)) {
+      assertBreakFields(body);
+      for (const k of ["name", "icon", "color"]) if (k in body) h[k] = body[k];
+      if (body.cleanSince) { h.cleanSince = cleanSinceFrom(body.cleanSince); syncClean(h); }
+      return [200, dto(h)];
+    }
     if (m === "PATCH") {
+      if (body.cleanSince) throw bad("Only a habit to break has a clean since date");
       if ("group" in body && body.group !== h.group) h.position = null; // to the end of its new group, like the real API
       for (const k of ["name", "group", "time", "schedule", "icon", "color"]) if (k in body) h[k] = k === "schedule" ? withStart(body[k]) : body[k];
       if ("goal" in body) h.goal = goalFrom(body.goal);
@@ -700,10 +747,20 @@ async function route(req, res, url, user) {
   }
   if ((r = /^\/api\/v1\/habits\/([^/]+)\/completions$/.exec(path)) && m === "GET") {
     need(); const h = habitById(r[1]); const month = q.get("month") ?? TODAY.slice(0, 7);
-    return [200, { habitId: h.id, month, dates: [...h.dates].filter((d) => d.startsWith(month)).sort(), notes: [...(h.notes ?? new Map())].filter(([d]) => d.startsWith(month)).sort(([a], [b]) => a.localeCompare(b)).map(([date, text]) => ({ date, text })), startDate: h.created, today: TODAY }];
+    return [200, { habitId: h.id, month, dates: [...h.dates].filter((d) => d.startsWith(month)).sort(), ...(isBreak(h) ? { slips: [...h.slips].filter((d) => d.startsWith(month)).sort() } : {}), notes: [...(h.notes ?? new Map())].filter(([d]) => d.startsWith(month)).sort(([a], [b]) => a.localeCompare(b)).map(([date, text]) => ({ date, text })), startDate: h.created, today: TODAY }];
+  }
+  if ((r = /^\/api\/v1\/habits\/([^/]+)\/slips\/([^/]+)$/.exec(path)) && (m === "PUT" || m === "DELETE")) {
+    need(); const h = habitById(r[1]); const date = r[2] === "today" ? TODAY : r[2];
+    if (!isBreak(h)) throw bad("Only a habit to break can have slips");
+    if (date > TODAY) throw bad("Can't log a slip on a future day");
+    if (date < h.cleanSince) throw bad("That's before this habit's clean since date");
+    if (m === "PUT") h.slips.add(date); else h.slips.delete(date);
+    syncClean(h);
+    return [200, dto(h, date)];
   }
   if ((r = /^\/api\/v1\/habits\/([^/]+)\/completions\/([^/]+)$/.exec(path)) && (m === "PUT" || m === "DELETE")) {
     need(); const h = habitById(r[1]); const date = r[2] === "today" ? TODAY : r[2];
+    assertBuild(h);
     if (m === "PUT") {
       if (date > TODAY) throw bad("Can't record a check-in for a future date");
       if (date < h.created) throw bad("This habit didn't exist yet on that day");
@@ -723,12 +780,14 @@ async function route(req, res, url, user) {
   }
   if ((r = /^\/api\/v1\/habits\/([^/]+)\/skips\/([^/]+)$/.exec(path)) && (m === "PUT" || m === "DELETE")) {
     need(); const h = habitById(r[1]); const date = r[2] === "today" ? TODAY : r[2];
+    assertBuild(h);
     if (m === "PUT") { if (date < h.created) throw bad("This habit didn't exist yet on that day"); (h.skips ??= new Set()).add(date); h.dates.delete(date); h.amounts?.delete(date); }
     else h.skips?.delete(date);
     return [200, dto(h, date > TODAY ? TODAY : date)];
   }
   if ((r = /^\/api\/v1\/habits\/([^/]+)\/progress\/([^/]+)$/.exec(path)) && m === "PUT") {
     need(); const h = habitById(r[1]); const date = r[2] === "today" ? TODAY : r[2];
+    assertBuild(h);
     if (!h.goal) throw bad("This habit has no count goal");
     if (date > TODAY) throw bad("Can't record a check-in for a future date");
     const amount = body.amount;
@@ -777,6 +836,7 @@ async function route(req, res, url, user) {
   // --- sleep ---
   if (path === "/__test/tasks-seed") { seedTasks(S.users.get("demo@loop.local")); return [200, { ok: true }]; }
   if (path.startsWith("/api/v1/tasks")) { const out = await taskRoute(m, path, q, body, need()); if (out) return out; }
+  if (path === "/__test/break-seed") { const u = S.users.get("demo@loop.local"); seedBreak(u); return [200, { ok: true }]; }
   if (path === "/__test/habits-seed") { const u = S.users.get("demo@loop.local"); seedHabits(u); return [200, { ok: true }]; }
   if (path === "/__test/sleep-seed") { const u = S.users.get("demo@loop.local"); seedSleep(u); return [200, { ok: true }]; }
   if (path === "/api/v1/sleep" && m === "GET") return [200, sleepDay(need(), q.get("date") ?? TODAY)];

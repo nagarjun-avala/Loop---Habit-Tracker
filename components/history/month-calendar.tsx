@@ -2,7 +2,7 @@ import type { DayStatus, HabitHistory } from "@/lib/api-types";
 import { formatLongDate, monthGrid, weekdayLabels } from "@/lib/calendar";
 import type { Habit } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { STATUS_CLASS, STATUS_LABEL } from "./day-status";
+import { BREAK_STATUS_LABEL, STATUS_CLASS, STATUS_LABEL } from "./day-status";
 
 interface MonthCalendarProps {
   month: string;
@@ -10,10 +10,13 @@ interface MonthCalendarProps {
   weekStartsOn: number;
   goal: Habit["goal"];
   today: string;
+  /** a habit to break: days read as clean or slipped */
+  breaking?: boolean;
 }
 
 /** One month, each day coloured by what happened. Count habits show how far each day got. */
-export function MonthCalendar({ month, days, weekStartsOn, goal, today }: MonthCalendarProps) {
+export function MonthCalendar({ month, days, weekStartsOn, goal, today, breaking }: MonthCalendarProps) {
+  const labels = breaking ? BREAK_STATUS_LABEL : STATUS_LABEL;
   const byDate = new Map(days.map((d) => [d.date, d]));
   return (
     <div>
@@ -30,7 +33,7 @@ export function MonthCalendar({ month, days, weekStartsOn, goal, today }: MonthC
             <li
               key={date}
               data-status={status}
-              aria-label={`${formatLongDate(date)}: ${STATUS_LABEL[status]}${amount ? `, ${amount}${goal?.unit ? ` ${goal.unit}` : ""}` : ""}`}
+              aria-label={`${formatLongDate(date)}: ${labels[status]}${amount ? `, ${amount}${goal?.unit ? ` ${goal.unit}` : ""}` : ""}`}
               className={cn(
                 "flex h-11 flex-col items-center justify-center rounded-xl text-sm md:h-14",
                 STATUS_CLASS[status],

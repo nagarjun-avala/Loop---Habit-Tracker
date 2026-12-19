@@ -1,4 +1,5 @@
 import { HABIT_COLORS, HABIT_ICONS, NEUTRAL_BADGE, type HabitColor, type HabitIcon } from "@/lib/habit-look";
+import { ShieldCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface HabitBadgeProps {
@@ -7,14 +8,16 @@ interface HabitBadgeProps {
   color: HabitColor | null;
   size?: "sm" | "md";
   className?: string;
+  /** A habit to break: with no icon of its own it wears a shield instead of a letter. */
+  breaking?: boolean;
 }
 
 /**
  * The habit's icon on its colour, or the first letter of its name when it has no icon. Decorative: the name always sits next
  * to it, so screen readers skip it.
  */
-export function HabitBadge({ name, icon, color, size = "md", className }: HabitBadgeProps) {
-  const Icon = icon ? HABIT_ICONS[icon].Icon : null;
+export function HabitBadge({ name, icon, color, size = "md", className, breaking }: HabitBadgeProps) {
+  const Icon = icon ? HABIT_ICONS[icon].Icon : breaking ? ShieldCheck : null;
   return (
     <span
       aria-hidden
