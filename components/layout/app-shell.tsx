@@ -10,6 +10,7 @@ import { useSettings } from "@/lib/settings-context";
 import { cn } from "@/lib/utils";
 import { MobileNav } from "./mobile-nav";
 import { NoticeBanner } from "./notice-banner";
+import { OfflineBar } from "./offline-bar";
 import { Sidebar } from "./sidebar";
 import { TimezoneBanner } from "./timezone-banner";
 import { VerifyEmailBanner } from "./verify-email-banner";
@@ -27,6 +28,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-screen">
       <Sidebar />
       <main aria-busy={loading} className="min-w-0 flex-1">
+        <OfflineBar />
         {/* the sidebar sits flush with the screen's left edge; the page itself is centred and capped, so wide monitors don't stretch it */}
         <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-6 px-5 pb-24 pt-6 md:px-10 md:py-9 md:pb-9">
           {failed ? (

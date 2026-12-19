@@ -17,6 +17,7 @@ import { ChangePasswordDialog } from "./change-password-dialog";
 import { BreakSetting } from "./break-setting";
 import { DataExport } from "./data-export";
 import { DeleteAccountDialog } from "./delete-account-dialog";
+import { InstallApp } from "./install-app";
 import { SignedInDevices } from "./signed-in-devices";
 import { SleepGoalSetting } from "./sleep-goal-setting";
 import { WaterSetting } from "./water-setting";
@@ -110,6 +111,8 @@ export function SettingsView() {
         <SectionCard title="Your data" description="Download everything you’ve put into Loop: habits (deleted ones too), check-ins, counts, skips, notes and breaks. CSV comes as a ZIP of spreadsheets; JSON is one file for other apps.">
           <DataExport />
         </SectionCard>
+
+        <InstallApp />
       </div>
     </>
   );
