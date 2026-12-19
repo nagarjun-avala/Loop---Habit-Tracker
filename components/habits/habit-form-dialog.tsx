@@ -27,7 +27,7 @@ interface HabitFormDialogProps {
 }
 
 export function HabitFormDialog({ trigger, habit }: HabitFormDialogProps) {
-  const { addHabit, updateHabit } = useHabits();
+  const { addHabit, updateHabit, today } = useHabits();
   const weekStartsOn = useAuth().user?.weekStartsOn ?? 1;
   const editing = !!habit;
 
@@ -181,7 +181,7 @@ export function HabitFormDialog({ trigger, habit }: HabitFormDialogProps) {
               </div>
             )}
             <Field label="How often">
-              <SchedulePicker value={schedule} onChange={setSchedule} weekStartsOn={weekStartsOn} />
+              <SchedulePicker value={schedule} onChange={setSchedule} weekStartsOn={weekStartsOn} today={today} />
             </Field>
             <ReminderTimes
               enabled={remind}

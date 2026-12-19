@@ -2,6 +2,7 @@ import { AuthGate } from "@/components/auth/auth-gate";
 import { AppShell } from "@/components/layout/app-shell";
 import { HabitsProvider } from "@/lib/habits-context";
 import { SettingsProvider } from "@/lib/settings-context";
+import { TasksProvider } from "@/lib/tasks-context";
 
 // Everything in this group needs a signed-in user. Leaving the group unmounts these providers,
 // so one person's data never lingers after sign-out.
@@ -10,7 +11,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     <AuthGate>
       <SettingsProvider>
         <HabitsProvider>
-          <AppShell>{children}</AppShell>
+          <TasksProvider>
+            <AppShell>{children}</AppShell>
+          </TasksProvider>
         </HabitsProvider>
       </SettingsProvider>
     </AuthGate>

@@ -24,10 +24,10 @@ function detail(h: Habit) {
   if (h.goal) {
     const goal = `Goal ${h.goal.target}${h.goal.unit ? ` ${h.goal.unit}` : ""}`;
     if (h.schedule.type === "weekly") return `${goal} · ${h.weekDone ?? 0} of ${h.weekTarget ?? h.schedule.times} this week`;
-    return h.schedule.type === "days" ? `${goal} · ${describeSchedule(h.schedule)}` : goal;
+    return h.schedule.type === "days" || h.schedule.type === "custom" ? `${goal} · ${describeSchedule(h.schedule)}` : goal;
   }
   if (h.schedule.type === "weekly") return `${h.weekDone ?? 0} of ${h.weekTarget ?? h.schedule.times} this week`;
-  if (h.schedule.type === "days") return describeSchedule(h.schedule);
+  if (h.schedule.type === "days" || h.schedule.type === "custom") return describeSchedule(h.schedule);
   return null;
 }
 

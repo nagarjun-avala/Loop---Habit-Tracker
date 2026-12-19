@@ -226,11 +226,45 @@ export function SettingsSkeleton() {
   );
 }
 
+/** The Tasks page's list while it loads. */
+export function TasksListSkeleton() {
+  return (
+    <Card className="px-5 py-5 md:px-7" aria-hidden>
+      {[2, 3].map((rows, g) => (
+        <div key={g} className={g ? "mt-5" : ""}>
+          <Skeleton className="h-3.5 w-20" />
+          {Array.from({ length: rows }, (_, i) => (
+            <div key={i} className="flex items-center gap-3 border-b py-3 last:border-b-0">
+              <Skeleton className="h-[30px] w-[30px] shrink-0 rounded-full" />
+              <div className="flex flex-1 flex-col gap-1.5">
+                <Skeleton className={cn("h-4", nameWidth(g * 3 + i))} />
+                <Skeleton className={cn("h-3", detailWidth(g * 3 + i))} />
+              </div>
+            </div>
+          ))}
+        </div>
+      ))}
+    </Card>
+  );
+}
+
+export function TasksSkeleton() {
+  return (
+    <>
+      <LoadingAnnouncement what="your tasks" />
+      <HeaderSkeleton titleWidth="w-32 md:w-40" />
+      <Skeleton className="h-11 w-full max-w-sm rounded-xl" />
+      <TasksListSkeleton />
+    </>
+  );
+}
+
 /** The placeholder for whichever page is loading, chosen by its path. */
 export function PageSkeleton({ pathname }: { pathname: string }) {
   if (pathname === "/habits") return <HabitsSkeleton />;
   if (pathname.startsWith("/habits/")) return <HistorySkeleton />;
   if (pathname === "/analytics") return <AnalyticsSkeleton />;
   if (pathname === "/settings") return <SettingsSkeleton />;
+  if (pathname === "/tasks") return <TasksSkeleton />;
   return <TodaySkeleton />;
 }
