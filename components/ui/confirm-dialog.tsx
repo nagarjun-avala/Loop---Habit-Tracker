@@ -10,9 +10,11 @@ interface ConfirmDialogProps {
   confirmLabel: string;
   onConfirm: () => void;
   destructive?: boolean;
+  /** The button that closes without doing anything. Default "Cancel". */
+  cancelLabel?: string;
 }
 
-export function ConfirmDialog({ trigger, title, description, confirmLabel, onConfirm, destructive }: ConfirmDialogProps) {
+export function ConfirmDialog({ trigger, title, description, confirmLabel, onConfirm, destructive, cancelLabel = "Cancel" }: ConfirmDialogProps) {
   return (
     <Dialog>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
@@ -23,7 +25,7 @@ export function ConfirmDialog({ trigger, title, description, confirmLabel, onCon
         </DialogHeader>
         <DialogFooter>
           <DialogClose asChild>
-            <Button variant="outline">Cancel</Button>
+            <Button variant="outline">{cancelLabel}</Button>
           </DialogClose>
           <DialogClose asChild>
             <Button variant={destructive ? "destructive" : "default"} onClick={onConfirm}>{confirmLabel}</Button>

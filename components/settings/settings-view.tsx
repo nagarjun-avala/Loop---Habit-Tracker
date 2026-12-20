@@ -19,6 +19,7 @@ import { ImportDialog } from "./import-dialog";
 import { DeleteAccountDialog } from "./delete-account-dialog";
 import { InstallApp } from "./install-app";
 import { LanguageRegionSetting } from "./language-region-setting";
+import { PlanSetting } from "./plan-setting";
 import { SignedInDevices } from "./signed-in-devices";
 import { SignInSecurity } from "./two-step-setting";
 import { SleepGoalSetting } from "./sleep-goal-setting";
@@ -43,6 +44,10 @@ export function SettingsView() {
 
         <SectionCard title="Appearance" description="Choose a theme, or follow your device.">
           <AppearanceSetting />
+        </SectionCard>
+
+        <SectionCard id="plan" title="Your plan" description="What your account includes. Everything you add to Loop stays yours on any plan." className="scroll-mt-24 lg:col-span-2">
+          <PlanSetting />
         </SectionCard>
 
         <SectionCard title="Body and water" description="Used only to suggest your daily water target. Never shown anywhere else." className="lg:col-span-2">

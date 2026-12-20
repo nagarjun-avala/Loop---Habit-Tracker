@@ -236,6 +236,51 @@ function dayStats(u, date) {
   return { total, done, percent: total ? Math.round((done / total) * 100) : 0 };
 }
 const avg = (days) => { const real = days.filter((d) => d.total > 0); return real.length ? Math.round(real.reduce((s, d) => s + d.percent, 0) / real.length) : null; };
+// ---------- Loop Plus (a stand-in for loop-server/src/services/billing.ts) ----------
+// u.billing.mode: "everyone" (PRO_FOR_ALL, the default), "trial", "free", "plus". Set with POST /__test/billing.
+const billingOf = (u) => (u.billing ??= { mode: "everyone", available: true, period: "year", cancelAtEnd: false, nextPeriod: null });
+const proOf = (u) => billingOf(u).mode !== "free";
+const PLUS_PRICES = { month: 99, year: 799 };
+const isoIn = (days) => new Date(Date.parse(`${TODAY}T12:00:00Z`) + days * 86400000).toISOString();
+function billingView(u) {
+  const b = billingOf(u);
+  const plus = b.mode === "plus";
+  return {
+    plan: proOf(u) ? "Plus" : "Free", everyone: b.mode === "everyone", available: b.available, prices: PLUS_PRICES,
+    trial: b.mode === "trial" ? { endsAt: isoIn(9), daysLeft: 9 } : null, trialUsed: b.mode === "free",
+    subscription: plus ? { period: b.period, nextPeriod: b.cancelAtEnd ? null : b.nextPeriod, status: "active", renewsAt: b.cancelAtEnd ? null : isoIn(b.period === "year" ? 365 : 30), endsAt: b.cancelAtEnd ? isoIn(b.period === "year" ? 365 : 30) : null, cancelAtEnd: b.cancelAtEnd } : null,
+    gifted: false,
+  };
+}
+function billingRoute(m, path, body, u) {
+  const b = billingOf(u);
+  if (path === "/api/v1/billing" && m === "GET") return [200, billingView(u)];
+  if (path === "/api/v1/billing/subscribe" && m === "POST") {
+    if (!b.available) throw new HttpError(503, "BILLING_OFF", "Payments aren’t set up yet.");
+    if (b.mode === "plus" && !b.cancelAtEnd) throw new HttpError(409, "ALREADY_PLUS", "You already have Loop Plus.");
+    if (body.period !== "month" && body.period !== "year") throw new HttpError(400, "VALIDATION", "Pick monthly or yearly");
+    b.pendingPeriod = body.period;
+    return [200, { subscriptionId: "sub_mock1", keyId: "rzp_test_mock", period: body.period, amount: PLUS_PRICES[body.period], prefill: { name: u.name ?? "", email: u.email } }];
+  }
+  if (path === "/api/v1/billing/confirm" && m === "POST") {
+    if (body.signature !== "sig_ok" || body.subscriptionId !== "sub_mock1") throw new HttpError(400, "BAD_SIGNATURE", "We couldn’t confirm that payment. If you were charged, Plus turns on within a few minutes.");
+    Object.assign(b, { mode: "plus", period: b.pendingPeriod ?? "year", cancelAtEnd: false, nextPeriod: null });
+    return [200, billingView(u)];
+  }
+  if (path === "/api/v1/billing/cancel" && m === "POST") {
+    if (b.mode !== "plus") throw new HttpError(409, "NO_SUBSCRIPTION", "You don’t have a Loop Plus subscription.");
+    b.cancelAtEnd = true; b.nextPeriod = null;
+    return [200, billingView(u)];
+  }
+  if (path === "/api/v1/billing/switch" && m === "POST") {
+    if (b.mode !== "plus") throw new HttpError(409, "NO_SUBSCRIPTION", "You don’t have a Loop Plus subscription.");
+    if (b.upi) throw new HttpError(409, "SWITCH_NOT_SUPPORTED", "Plans paid with UPI Autopay can’t switch period. Cancel Plus, then pick the other period once it ends.");
+    b.nextPeriod = body.period === b.period ? null : body.period;
+    return [200, billingView(u)];
+  }
+  return null;
+}
+
 const userDto = (u) => ({ id: u.id, email: u.email, emailVerified: u.emailVerified, pendingEmail: u.pendingEmail, name: u.name, timezone: u.timezone, locale: u.locale, weekStartsOn: u.weekStartsOn, reminderEnabled: u.reminderEnabled, reminderTime: u.reminderTime, timeFormat: u.timeFormat ?? null, twoStepEnabled: !!u.twoStep });
 
 // the parsed JSON body; the raw text rides along (not enumerable) for file uploads like import
@@ -355,7 +400,7 @@ function waterDay(u, date) {
   const t = waterTarget(w.settings, day);
   return { date, isToday: date === TODAY, entries: entries.map(({ id, amountMl, loggedAt }) => ({ id, amountMl, loggedAt })), totalMl: entries.reduce((a, e) => a + e.amountMl, 0), exerciseMinutes: day?.exerciseMinutes ?? 0, exerciseIntensity: day?.exerciseIntensity ?? null, caffeinatedDrinks: day?.caffeinatedDrinks ?? null, alcoholicDrinks: day?.alcoholicDrinks ?? null, bodyTempC: day?.bodyTempC ?? null, extraLossMl: day?.extraLossMl ?? null, targetMl: t?.targetMl ?? null, breakdown: t };
 }
-const waterOverview = (u) => !u.water ? { pro: true, settings: null, suggestion: null, missing: ["weight", "birthYear", "sex"], today: null } : { pro: true, settings: u.water.settings, suggestion: waterSuggest(u.water.settings), missing: waterMissing(u.water.settings), today: waterDay(u, TODAY) };
+const waterOverview = (u) => !u.water ? { pro: proOf(u), settings: null, suggestion: null, missing: ["weight", "birthYear", "sex"], today: null } : { pro: proOf(u), settings: u.water.settings, suggestion: waterSuggest(u.water.settings), missing: waterMissing(u.water.settings), today: waterDay(u, TODAY) };
 /** Minutes past midnight in India time (the demo account's zone) for an ISO instant. */
 const istMinute = (iso) => { const d = new Date(new Date(iso).getTime() + 330 * 60000); return d.getUTCHours() * 60 + d.getUTCMinutes(); };
 const istDate = (iso) => new Date(new Date(iso).getTime() + 330 * 60000).toISOString().slice(0, 10);
@@ -440,7 +485,7 @@ function habitStatsFor(u, rangeDays) {
     for (const d of days(start, yesterday)) { if (!first || d < first) continue; const wd = waterDay(u, d); const p = percents.get(d); if (wd.targetMl === null || p === null) continue; (wd.totalMl >= wd.targetMl ? met : missed).push(p); }
     if (met.length >= 5 && missed.length >= 5) water = { metPercent: mean(met), missedPercent: mean(missed), metDays: met.length, missedDays: missed.length };
   }
-  return { pro: true, rangeDays, completion, previousCompletion, delta: completion !== null && previousCompletion !== null ? completion - previousCompletion : null, trend,
+  return { pro: proOf(u), rangeDays, completion, previousCompletion, delta: completion !== null && previousCompletion !== null ? completion - previousCompletion : null, trend,
     improving: movers.filter((m) => ch(m) > 0).sort((a, b) => ch(b) - ch(a)).slice(0, 3), slipping: movers.filter((m) => ch(m) < 0).sort((a, b) => ch(a) - ch(b)).slice(0, 3),
     byWeekday, bestWeekday: enough ? best[0] : null, worstWeekday: enough ? worst[0] : null, byTimeOfDay, countHabits,
     skips: hs.reduce((n, x) => n + ownSkips(x), 0), pausedDays: days(start, TODAY).filter((d) => paused.has(d)).length,
@@ -483,7 +528,7 @@ const sleepGoal = (u) => { const g = sleepOf(u).goal; const age = u.water?.setti
 function sleepDay(u, date) {
   const list = sleepOf(u).entries.filter((e) => e.date === date).sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "Night" ? -1 : 1));
   const sum = (k) => list.filter((e) => !k || e.kind === k).reduce((a, e) => a + e.minutes, 0);
-  return { date, isToday: date === TODAY, pro: true, entries: list.map((e) => ({ ...e, crossesMidnight: !!(e.start && e.end && e.end <= e.start) })), totalMinutes: sum(), nightMinutes: sum("Night"), napMinutes: sum("Nap"), maxEntries: SLEEP_MAX, nextKind: list.some((e) => e.kind === "Night") ? "Nap" : "Night", ...sleepGoal(u) };
+  return { date, isToday: date === TODAY, pro: proOf(u), entries: list.map((e) => ({ ...e, crossesMidnight: !!(e.start && e.end && e.end <= e.start) })), totalMinutes: sum(), nightMinutes: sum("Night"), napMinutes: sum("Nap"), maxEntries: SLEEP_MAX, nextKind: list.some((e) => e.kind === "Night") ? "Nap" : "Night", ...sleepGoal(u) };
 }
 function saveSleep(u, existing, b) {
   const date = existing?.date ?? b.date ?? TODAY;
@@ -521,7 +566,7 @@ function sleepStatsFor(u, rangeDays) {
   const pct = (d) => dayStats(u, d.date).percent;
   const full = logged.filter((d) => tot(d) >= goalMinutes).map((d) => pct(d)), short = logged.filter((d) => tot(d) < goalMinutes).map((d) => pct(d));
   const we = (d) => [0, 6].includes(weekday(d.date));
-  return { pro: true, rangeDays, goalMinutes, days, averageMinutes: avg(logged.map(tot)), previousAverageMinutes: avg(prev), loggedDays: logged.length, goalMet: logged.filter((d) => tot(d) >= goalMinutes).length,
+  return { pro: proOf(u), rangeDays, goalMinutes, days, averageMinutes: avg(logged.map(tot)), previousAverageMinutes: avg(prev), loggedDays: logged.length, goalMet: logged.filter((d) => tot(d) >= goalMinutes).length,
     bedtime: hh(bed), wakeTime: hh(wake), nights: spans.slice(-14), byWeekday: [0, 1, 2, 3, 4, 5, 6].map((w) => avg(logged.filter((d) => weekday(d.date) === w).map(tot))),
     weekdayAverage: avg(logged.filter((d) => !we(d)).map(tot)), weekendAverage: avg(logged.filter(we).map(tot)), napDays: logged.filter((d) => d.napMinutes > 0).length,
     usualNapMinutes: med(inR.filter((e) => e.kind === "Nap").map((e) => e.minutes)), longestNight: nights[0] ? { date: nights[0].date, minutes: nights[0].nightMinutes } : null,
@@ -968,6 +1013,9 @@ async function route(req, res, url, user) {
     if (m === "DELETE") { sleepOf(u).entries = sleepOf(u).entries.filter((x) => x !== e); return [200, sleepDay(u, e.date)]; }
   }
   if (path === "/api/v1/sleep/goal" && m === "PUT") { const u = need(); sleepOf(u).goal = body.goalMinutes; return [200, sleepGoal(u)]; }
+  if (path === "/__test/billing") { const u = S.users.get("demo@loop.local"); Object.assign(billingOf(u), body); return [200, { ok: true }]; }
+  if (path.startsWith("/api/v1/billing")) { const out = billingRoute(m, path, body, need()); if (out) return out; }
+  if (path === "/api/v1/sleep/stats" && m === "GET" && Number(q.get("range")) > 90 && !proOf(need())) throw new HttpError(402, "PRO_REQUIRED", "A year of sleep needs Loop Plus.");
   if (path === "/api/v1/sleep/stats" && m === "GET") return [200, sleepStatsFor(need(), Number(q.get("range") ?? 30))];
 
   // --- analytics ---
@@ -986,6 +1034,7 @@ async function route(req, res, url, user) {
   if (path === "/api/v1/analytics/habits") {
     need(); const r = Number(q.get("range") ?? 30);
     if (![7, 30, 90, 365].includes(r)) throw bad("Use 7, 30, 90 or 365");
+    if (r > 90 && !proOf(user)) throw new HttpError(402, "PRO_REQUIRED", "A year of habit analytics needs Loop Plus.");
     return [200, habitStatsFor(user, r)];
   }
   if (path === "/api/v1/analytics/heatmap") {
