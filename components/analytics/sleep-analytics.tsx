@@ -261,7 +261,7 @@ export function SleepAnalytics() {
           ))}
         </div>
       </div>
-      {plusNote && <PlusNote onClose={() => setPlusNote(false)}>A year of sleep comes with Loop Plus. See how your sleep moved across the seasons.</PlusNote>}
+      {plusNote && <PlusNote floating onClose={() => setPlusNote(false)}>A year of sleep comes with Loop Plus. See how your sleep moved across the seasons.</PlusNote>}
 
       {!stats ? (
         <div aria-busy="true" className="mt-5 flex flex-col gap-4">

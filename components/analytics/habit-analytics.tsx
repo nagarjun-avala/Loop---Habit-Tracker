@@ -449,7 +449,7 @@ export function HabitAnalytics({ range, onRange, stats, error }: { range: number
           ))}
         </div>
       </div>
-      {plusNote && <PlusNote onClose={() => setPlusNote(false)}>A year of analytics comes with Loop Plus. See how each habit moved across seasons, and your best and worst months.</PlusNote>}
+      {plusNote && <PlusNote floating onClose={() => setPlusNote(false)}>A year of analytics comes with Loop Plus. See how each habit moved across seasons, and your best and worst months.</PlusNote>}
 
       {error && !stats ? (
         <p role="alert" className="py-6 text-sm text-red-600 dark:text-red-400">
