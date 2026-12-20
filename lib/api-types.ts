@@ -30,6 +30,10 @@ export interface HabitDto {
   color?: string | null;
   /** Its own reminder times, 24-hour "HH:mm" sorted. Missing from an API older than habit reminders. */
   reminders?: string[];
+  /** Missing from an API older than habits to break (all habits were "build" then). */
+  kind?: "build" | "break";
+  cleanSince?: string | null;
+  slipped?: boolean;
 }
 
 /** A break from every habit, "from" to "to" inclusive. */
@@ -61,6 +65,7 @@ export interface ArchivedHabitDto {
   color?: string | null;
   /** When it was deleted (ISO instant). */
   archivedAt: string;
+  kind?: "build" | "break";
 }
 
 export interface MeDto {
@@ -76,6 +81,16 @@ export interface MeDto {
   reminderEnabled: boolean;
   /** 24-hour "HH:mm" */
   reminderTime: string;
+  /** "12h", "24h", or null for the region's own clock. */
+  timeFormat?: "12h" | "24h" | null;
+  /** Signing in with a password also needs an authenticator app code. */
+  twoStepEnabled?: boolean;
+}
+
+export interface TwoStepStatus {
+  enabled: boolean;
+  enabledAt: string | null;
+  backupCodesLeft: number;
 }
 
 export interface WeekResponse {
@@ -105,6 +120,8 @@ export interface MonthCompletions {
   dates: string[];
   /** days in that month with a note, oldest first (missing from an API older than notes) */
   notes?: { date: string; text: string }[];
+  /** habits to break: days in that month with a slip (dates then holds the clean days) */
+  slips?: string[];
   /** first day a check-in makes sense (the day the habit was created) */
   startDate: string;
   today: string;
@@ -172,4 +189,30 @@ export interface HabitStats {
   mostSkipped: (HabitRef & { days: number })[];
   water: { metPercent: number; missedPercent: number; metDays: number; missedDays: number } | null;
   habits: { id: string; rate: number | null; countedDays: number }[];
+}
+
+/** POST /me/import/preview: what an imported file holds, before anything is saved. */
+export interface ImportPreview {
+  source: "loop-json" | "loop-csv" | "loop-habit-tracker" | "csv";
+  habits: { key: number; name: string; kind: "build" | "break"; checkIns: number; skips: number; slips: number; notes: number; from: string | null; to: string | null; match: { id: string; name: string } | null }[];
+  existing: { id: string; name: string; kind: "build" | "break" }[];
+  extras: { pauses: number; tasks: number; waterEntries: number; sleepEntries: number };
+  dropped: { future: number; tooOld: number; unreadable: number };
+}
+
+/** POST /me/import: what was added. */
+export interface ImportSummary {
+  habitsAdded: number;
+  habitsMerged: number;
+  checkIns: number;
+  amounts: number;
+  skips: number;
+  slips: number;
+  notes: number;
+  pauses: number;
+  tasks: number;
+  waterEntries: number;
+  sleepEntries: number;
+  alreadyThere: number;
+  dropped: { future: number; tooOld: number; unreadable: number };
 }

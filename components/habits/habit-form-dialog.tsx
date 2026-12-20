@@ -12,13 +12,19 @@ import { useHabits } from "@/lib/habits-context";
 import { timedGroups } from "@/lib/constants";
 import { groupForTime, toInputTime } from "@/lib/time";
 import { DAILY } from "@/lib/schedule";
-import type { Habit, Schedule, TimedGroup } from "@/lib/types";
+import type { Habit, HabitKind, Schedule, TimedGroup } from "@/lib/types";
 import type { HabitColor, HabitIcon } from "@/lib/habit-look";
 import { LookPicker } from "./look-picker";
 import { ReminderTimes } from "./reminder-times";
 import { SchedulePicker } from "./schedule-picker";
 
 const MAX_NAME = 60;
+/** How far back "Clean since" can go (the API allows the same). */
+const CLEAN_SINCE_MAX_YEARS = 5;
+const earliestCleanSince = (today: string) => `${Number(today.slice(0, 4)) - CLEAN_SINCE_MAX_YEARS}${today.slice(4)}`;
+const KIND_LABELS = ["Build a habit", "Break a habit"] as const;
+type KindLabel = (typeof KIND_LABELS)[number];
+const kindLabel = (k: HabitKind): KindLabel => (k === "break" ? "Break a habit" : "Build a habit");
 
 interface HabitFormDialogProps {
   trigger: React.ReactNode;
@@ -32,6 +38,9 @@ export function HabitFormDialog({ trigger, habit }: HabitFormDialogProps) {
   const editing = !!habit;
 
   const [open, setOpen] = React.useState(false);
+  const [kind, setKind] = React.useState<HabitKind>("build");
+  const [cleanSince, setCleanSince] = React.useState("");
+  const [cleanError, setCleanError] = React.useState<string>();
   const [name, setName] = React.useState("");
   const [time, setTime] = React.useState("08:00");
   const [group, setGroup] = React.useState<TimedGroup>("Morning");
@@ -56,6 +65,9 @@ export function HabitFormDialog({ trigger, habit }: HabitFormDialogProps) {
     setOpen(next);
     if (next) {
       setName(habit?.name ?? "");
+      setKind(habit?.kind ?? "build");
+      setCleanSince(habit?.cleanSince ?? today);
+      setCleanError(undefined);
       setHasTime(habit ? habit.group !== "Anytime" : true);
       setTime(habit?.time ? toInputTime(habit.time) : "08:00");
       setGroup(habit && habit.group !== "Anytime" ? habit.group : "Morning");
@@ -87,6 +99,7 @@ export function HabitFormDialog({ trigger, habit }: HabitFormDialogProps) {
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return setError("Give your habit a name.");
+    if (kind === "break") return submitBreak();
     if (hasTime && !time) return setError("Pick a time for this habit.");
     // an Anytime habit is sent without a time, in the Anytime group
     const timing = hasTime ? { group, time } : { group: "Anytime" as const, time: null };
@@ -108,6 +121,26 @@ export function HabitFormDialog({ trigger, habit }: HabitFormDialogProps) {
     }
   };
 
+  const breaking = kind === "break";
+
+  // A habit to break has only a name, a look and the day it's been clean since
+  const submitBreak = async () => {
+    if (!cleanSince) return setCleanError("Pick the first clean day.");
+    if (cleanSince > today) return setCleanError("Clean since can't be in the future.");
+    if (cleanSince < earliestCleanSince(today)) return setCleanError(`Clean since can go back at most ${CLEAN_SINCE_MAX_YEARS} years.`);
+    setSubmitting(true);
+    setFormError(undefined);
+    try {
+      if (habit) await updateHabit(habit.id, { name, icon, color, cleanSince });
+      else await addHabit({ name, group: "Anytime", time: null, schedule: DAILY, icon, color, kind: "break", cleanSince });
+      setOpen(false);
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "Something went wrong. Try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
@@ -115,16 +148,29 @@ export function HabitFormDialog({ trigger, habit }: HabitFormDialogProps) {
         <form onSubmit={onSubmit} noValidate>
           <DialogHeader>
             <DialogTitle>{editing ? "Edit habit" : "Add a habit"}</DialogTitle>
-            <DialogDescription>{editing ? "Your history stays. Streaks are recalculated if you change how often." : "Small and specific is easier to keep."}</DialogDescription>
+            <DialogDescription>
+              {editing
+                ? breaking
+                  ? "Your slips stay. Moving clean since later drops slips before it."
+                  : "Your history stays. Streaks are recalculated if you change how often."
+                : breaking
+                  ? "Every day counts as clean until you log a slip."
+                  : "Small and specific is easier to keep."}
+            </DialogDescription>
           </DialogHeader>
 
           <div className="flex flex-col gap-4">
+            {!editing && (
+              <Field label="What kind">
+                <SegmentedControl label="What kind" value={kindLabel(kind)} options={KIND_LABELS} onChange={(l) => setKind(l === "Break a habit" ? "break" : "build")} />
+              </Field>
+            )}
             <Field label="Habit name" htmlFor="habit-name" error={error}>
               <Input
                 id="habit-name"
                 autoFocus
                 maxLength={MAX_NAME}
-                placeholder="e.g. Stretch for 5 minutes"
+                placeholder={breaking ? "e.g. No phone in bed" : "e.g. Stretch for 5 minutes"}
                 value={name}
                 aria-invalid={!!error}
                 onChange={(e) => {
@@ -134,21 +180,40 @@ export function HabitFormDialog({ trigger, habit }: HabitFormDialogProps) {
               />
             </Field>
             <LookPicker name={name} icon={icon} color={color} onIconChange={setIcon} onColorChange={setColor} />
-            <div className="flex items-center justify-between gap-4">
-              <div>
-                <p className="text-sm font-semibold">Set a time</p>
-                <p className="text-sm text-muted-foreground">{hasTime ? "Listed at that time of day." : "No set time. It sits under Anytime."}</p>
-              </div>
-              <Switch label="Set a time" checked={hasTime} onCheckedChange={onHasTimeChange} />
-            </div>
-            {hasTime && (
+            {breaking && (
+              <Field label="Clean since" htmlFor="habit-clean-since" error={cleanError}>
+                <Input
+                  id="habit-clean-since"
+                  type="date"
+                  min={earliestCleanSince(today)}
+                  max={today}
+                  value={cleanSince}
+                  aria-invalid={!!cleanError}
+                  onChange={(e) => {
+                    setCleanSince(e.target.value);
+                    if (cleanError) setCleanError(undefined);
+                  }}
+                />
+                <p className="text-sm text-muted-foreground">Already stopped a while ago? Pick the first day you didn’t do it, up to {CLEAN_SINCE_MAX_YEARS} years back.</p>
+              </Field>
+            )}
+            {!breaking && (
               <>
-                <Field label="Time" htmlFor="habit-time">
-                  <Input id="habit-time" type="time" value={time} onChange={(e) => onTimeChange(e.target.value)} />
-                </Field>
-                <Field label="Time of day">
-                  <SegmentedControl label="Time of day" value={group} options={timedGroups as TimedGroup[]} onChange={setGroup} />
-                </Field>
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <p className="text-sm font-semibold">Set a time</p>
+                  <p className="text-sm text-muted-foreground">{hasTime ? "Listed at that time of day." : "No set time. It sits under Anytime."}</p>
+                </div>
+                <Switch label="Set a time" checked={hasTime} onCheckedChange={onHasTimeChange} />
+              </div>
+              {hasTime && (
+                <>
+                  <Field label="Time" htmlFor="habit-time">
+                    <Input id="habit-time" type="time" value={time} onChange={(e) => onTimeChange(e.target.value)} />
+                  </Field>
+                  <Field label="Time of day">
+                    <SegmentedControl label="Time of day" value={group} options={timedGroups as TimedGroup[]} onChange={setGroup} />
+                  </Field>
               </>
             )}
             <div className="flex items-center justify-between gap-4">
@@ -194,6 +259,8 @@ export function HabitFormDialog({ trigger, habit }: HabitFormDialogProps) {
               suggested={hasTime && time ? time : "09:00"}
             />
             {reminderError && <p role="alert" className="-mt-2 text-sm text-red-600 dark:text-red-400">{reminderError}</p>}
+            </>
+            )}
           </div>
 
           {formError && <p role="alert" className="mt-4 text-sm text-red-600 dark:text-red-400">{formError}</p>}

@@ -20,6 +20,7 @@ import { useDayHabits } from "@/lib/use-day-habits";
 import { useNow } from "@/lib/use-now";
 import { AddHabitDialog } from "./add-habit-dialog";
 import { DailyProgressCard } from "./daily-progress-card";
+import { BreakRow } from "./break-row";
 import { HabitGroup } from "./habit-group";
 import { StatCard } from "./stat-card";
 import { WeekStrip } from "./week-strip";
@@ -48,9 +49,11 @@ export function TodayView() {
   // What counts today: habits that are expected, or that you did anyway. Rest days and "N a week" habits with slack don't.
   const counted = habits.filter(counts);
   const rest = habits.filter(isRestDay);
-  const listed = habits.filter((h) => !isRestDay(h));
+  // habits to break get their own section: there's nothing to tick, only a slip to log
+  const breaking = habits.filter((h) => h.kind === "break");
+  const listed = habits.filter((h) => !isRestDay(h) && h.kind !== "break");
   const done = habits.filter((h) => h.done).length;
-  const nextUp = isPast ? undefined : counted.find((h) => !h.done);
+  const nextUp = isPast ? undefined : counted.find((h) => !h.done && h.kind !== "break");
   // compare streaks in days so a 4-week streak can beat a 10-day one
   const inDays = (h: { streak: number; streakUnit: string }) => (h.streakUnit === "week" ? h.streak * 7 : h.streak);
   const longest = todayHabits.length ? todayHabits.reduce((a, b) => (inDays(b) > inDays(a) ? b : a)) : undefined;
@@ -128,6 +131,14 @@ export function TodayView() {
                 <>
                   {groupOrder.map((g) => <HabitGroup key={g} title={g} habits={listed.filter((h) => h.group === g)} onToggle={day.toggle} onAmount={day.setAmount} onSkip={day.toggleSkip} onNote={day.setNote} />)}
                   <HabitGroup title={isPast ? "Not scheduled that day" : "Not scheduled today"} habits={rest} onToggle={day.toggle} onAmount={day.setAmount} onNote={day.setNote} />
+                  {breaking.length > 0 && (
+                    <section aria-label="Breaking">
+                      <h3 className="mb-1.5 mt-[18px] text-[15px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Breaking</h3>
+                      <ul>
+                        {breaking.map((h) => <BreakRow key={h.id} habit={h} onSlip={day.setSlip} onNote={day.setNote} today={!isPast} />)}
+                      </ul>
+                    </section>
+                  )}
                 </>
               )}
             </Card>

@@ -1,5 +1,6 @@
 "use client";
 
+import { formatWeekdayShort } from "@/lib/format";
 import * as React from "react";
 import Link from "next/link";
 import { ArrowDown, ArrowUp, Droplet, TrendingUp } from "lucide-react";
@@ -10,6 +11,8 @@ import type { HabitRef, HabitStats } from "@/lib/api-types";
 import { useAuth } from "@/lib/auth-context";
 import { formatShortDate } from "@/lib/calendar";
 import { cn } from "@/lib/utils";
+import { PlusTag } from "@/components/ui/plus-tag";
+import { PlusNote } from "./plus-note";
 
 export const HABIT_RANGES = [
   { days: 7, label: "7 days" },
@@ -130,9 +133,7 @@ function TrendChart({ stats }: { stats: HabitStats }) {
             {!weekly && i === last
               ? "Today"
               : pts.length <= 7
-                ? new Date(`${p.date}T00:00:00`).toLocaleDateString("en", {
-                    weekday: "short",
-                  })
+                ? formatWeekdayShort(p.date)
                 : formatShortDate(p.date).replace(/^\w+ /, "")}
           </text>
         ))}
@@ -405,8 +406,11 @@ function skipCaption(s: HabitStats) {
 /** The Habits card on the Analytics page: the chosen range's completion, trend, movers and patterns. */
 export function HabitAnalytics({ range, onRange, stats, error }: { range: number; onRange: (days: number) => void; stats?: HabitStats; error: boolean }) {
   const { user } = useAuth();
+  const [plusNote, setPlusNote] = React.useState(false);
   const weekStartsOn = user?.weekStartsOn ?? 1;
-  const ranges = HABIT_RANGES.filter((r) => !("advanced" in r) || stats?.pro);
+  const ranges = HABIT_RANGES;
+  // a Free account sees the year with a Plus tag; picking it explains Plus instead of switching
+  const locked = stats ? !stats.pro : false;
 
   return (
     <Card role="region" aria-labelledby="habit-analytics-title" className="px-5 py-6 md:px-7">
@@ -425,7 +429,7 @@ export function HabitAnalytics({ range, onRange, stats, error }: { range: number
         <div
           role="radiogroup"
           aria-label="Habits range"
-          className={cn("grid w-full gap-1 rounded-xl bg-muted p-1 text-sm sm:w-auto", ranges.length === 4 ? "grid-cols-4" : "grid-cols-3")}
+          className={cn("grid w-full gap-1 rounded-xl bg-muted p-1 text-sm sm:w-auto", "grid-cols-4")}
         >
           {ranges.map((r) => (
             <button
@@ -433,17 +437,19 @@ export function HabitAnalytics({ range, onRange, stats, error }: { range: number
               type="button"
               role="radio"
               aria-checked={range === r.days}
-              onClick={() => onRange(r.days)}
+              onClick={() => ("advanced" in r && locked ? setPlusNote(true) : (setPlusNote(false), onRange(r.days)))}
               className={cn(
                 "min-h-9 whitespace-nowrap rounded-lg px-2 sm:px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 range === r.days ? "bg-card font-semibold shadow-sm" : "text-muted-foreground hover:text-foreground",
               )}
             >
               {r.label}
+              {"advanced" in r && locked && <PlusTag className="ml-1 align-[1px]" />}
             </button>
           ))}
         </div>
       </div>
+      {plusNote && <PlusNote floating onClose={() => setPlusNote(false)}>A year of analytics comes with Loop Plus. See how each habit moved across seasons, and your best and worst months.</PlusNote>}
 
       {error && !stats ? (
         <p role="alert" className="py-6 text-sm text-red-600 dark:text-red-400">

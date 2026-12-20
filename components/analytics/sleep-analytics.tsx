@@ -1,5 +1,6 @@
 "use client";
 
+import { formatHour, formatWeekdayShort } from "@/lib/format";
 import * as React from "react";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -9,6 +10,8 @@ import { formatShortDate } from "@/lib/calendar";
 import { useHabits } from "@/lib/habits-context";
 import { hm, hmSpaced, to12h, type SleepStats } from "@/lib/sleep";
 import { cn } from "@/lib/utils";
+import { PlusTag } from "@/components/ui/plus-tag";
+import { PlusNote } from "./plus-note";
 
 const RANGES = [
   { days: 7, label: "7 days" },
@@ -54,7 +57,7 @@ function barsFor(stats: SleepStats): Bar[] {
     const fromEnd = n - 1 - i;
     if (!weekly && i === n - 1) b.tick = "Today";
     else if (fromEnd % every === 0 && (weekly || fromEnd >= 3 || n <= 7)) {
-      b.tick = weekly ? formatShortDate(b.key).replace(/^\w+ /, "") : n <= 7 ? new Date(`${b.key}T00:00:00`).toLocaleDateString("en", { weekday: "short" }) : formatShortDate(b.key);
+      b.tick = weekly ? formatShortDate(b.key).replace(/^\w+ /, "") : n <= 7 ? formatWeekdayShort(b.key) : formatShortDate(b.key);
     }
   });
   return bars;
@@ -120,7 +123,7 @@ function Stat({ label, value, caption, highlight }: { label: string; value: stri
 function BedWake({ stats }: { stats: SleepStats }) {
   const from = -3 * 60, span = 12 * 60; // 9 PM the evening before to 9 AM
   const pct = (m: number) => Math.min(100, Math.max(0, ((m - from) / span) * 100));
-  const labels: [string, number][] = [["9 PM", 0], ["12 AM", 25], ["3 AM", 50], ["6 AM", 75], ["9 AM", 100]];
+  const labels: [string, number][] = [[formatHour(21), 0], [formatHour(0), 25], [formatHour(3), 50], [formatHour(6), 75], [formatHour(9), 100]];
   const weekendLater = (() => {
     const we = stats.nights.filter((n) => [0, 6].includes(new Date(`${n.date}T00:00:00`).getDay())).map((n) => n.from);
     const wk = stats.nights.filter((n) => ![0, 6].includes(new Date(`${n.date}T00:00:00`).getDay())).map((n) => n.from);
@@ -212,6 +215,7 @@ function describeAverage(s: SleepStats) {
 export function SleepAnalytics() {
   const { version } = useHabits();
   const [range, setRange] = React.useState(30);
+  const [plusNote, setPlusNote] = React.useState(false);
   const [stats, setStats] = React.useState<SleepStats>();
   const [error, setError] = React.useState(false);
   const [hasAny, setHasAny] = React.useState<boolean | null>(null);
@@ -223,7 +227,8 @@ export function SleepAnalytics() {
         if (cancelled) return;
         setStats(s);
         setError(false);
-        if (hasAny === null) setHasAny(s.loggedDays > 0 || s.previousAverageMinutes !== null);
+        // only the first answer decides whether the card shows at all
+        setHasAny((h) => h ?? (s.loggedDays > 0 || s.previousAverageMinutes !== null));
       },
       () => !cancelled && setError(true)
     );
@@ -233,7 +238,9 @@ export function SleepAnalytics() {
   }, [range, version]);
 
   if (hasAny === false || (error && !stats)) return null;
-  const ranges = RANGES.filter((r) => !("advanced" in r) || stats?.pro);
+  const ranges = RANGES;
+  // a Free account sees the year with a Plus tag; picking it explains Plus instead of switching
+  const locked = stats ? !stats.pro : false;
 
   return (
     <Card className="px-5 py-6 md:px-7">
@@ -245,15 +252,17 @@ export function SleepAnalytics() {
             <p className="text-sm text-muted-foreground">{stats ? `Hours slept each ${range > 90 ? "week (daily average)" : "day"} against your ${hm(stats.goalMinutes)} goal` : "Hours slept each day"}</p>
           </div>
         </div>
-        <div role="radiogroup" aria-label="Sleep range" className={cn("grid gap-1 rounded-xl bg-muted p-1 text-sm", ranges.length === 4 ? "grid-cols-4" : "grid-cols-3")}>
+        <div role="radiogroup" aria-label="Sleep range" className={cn("grid gap-1 rounded-xl bg-muted p-1 text-sm", "grid-cols-4")}>
           {ranges.map((r) => (
-            <button key={r.days} type="button" role="radio" aria-checked={range === r.days} onClick={() => setRange(r.days)}
+            <button key={r.days} type="button" role="radio" aria-checked={range === r.days} onClick={() => ("advanced" in r && locked ? setPlusNote(true) : (setPlusNote(false), setRange(r.days)))}
               className={cn("min-h-9 rounded-lg px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", range === r.days ? "bg-card font-semibold shadow-sm" : "text-muted-foreground hover:text-foreground")}>
               {r.label}
+              {"advanced" in r && locked && <PlusTag className="ml-1 align-[1px]" />}
             </button>
           ))}
         </div>
       </div>
+      {plusNote && <PlusNote floating onClose={() => setPlusNote(false)}>A year of sleep comes with Loop Plus. See how your sleep moved across the seasons.</PlusNote>}
 
       {!stats ? (
         <div aria-busy="true" className="mt-5 flex flex-col gap-4">

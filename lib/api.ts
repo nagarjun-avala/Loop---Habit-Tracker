@@ -64,6 +64,21 @@ async function download(path: string, fallbackName: string): Promise<{ blob: Blo
   return { blob: await res.blob(), filename: name ?? fallbackName };
 }
 
+/** Sends a file as the raw request body (an import) and reads the JSON answer. */
+async function upload<T>(path: string, file: Blob, headers: Record<string, string> = {}): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}${path}`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/octet-stream", ...headers }, body: file });
+  } catch {
+    throw new ApiError(0, "NETWORK", "Can’t reach the server.");
+  }
+  const json = await res.json().catch(() => null);
+  if (res.status === 401) onUnauthorized?.();
+  if (res.status === 413) throw new ApiError(413, "TOO_LARGE", "That file is larger than 10 MB.");
+  if (!res.ok) throw new ApiError(res.status, json?.error?.code ?? "ERROR", json?.error?.message ?? res.statusText);
+  return json as T;
+}
+
 export const api = {
   get: <T>(path: string) => request<T>("GET", path),
   post: <T>(path: string, body: unknown) => request<T>("POST", path, body),
@@ -71,4 +86,5 @@ export const api = {
   put: <T>(path: string, body?: unknown) => request<T>("PUT", path, body),
   del: <T = void>(path: string, body?: unknown) => request<T>("DELETE", path, body),
   download,
+  upload,
 };

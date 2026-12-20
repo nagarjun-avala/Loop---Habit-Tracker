@@ -160,3 +160,20 @@ for (const width of [320, 360, 390]) {
     });
   });
 }
+
+// The time zone banner's message was squeezed to one word per line beside its buttons; the buttons now wrap below it.
+for (const width of [320, 390]) {
+  test.describe(`time zone banner at ${width}px`, () => {
+    // short place names ("UTC", "Keep Kolkata") left room for both buttons beside the message
+    test.use({ viewport: { width, height: 740 }, timezoneId: "UTC" });
+
+    test("its message keeps a readable width", async ({ signedIn: page }) => {
+      await openToday(page);
+      const banner = page.getByRole("region", { name: "Time zone" });
+      const message = await settled(banner.locator("p"));
+      expect(message.width).toBeGreaterThanOrEqual(200);
+      expect(message.height).toBeLessThanOrEqual(5 * 24);
+      expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
+    });
+  });
+}

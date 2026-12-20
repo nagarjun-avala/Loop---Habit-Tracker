@@ -10,6 +10,7 @@ This is the web app. It needs the **Loop server** (separate project, `loop-serve
 cp .env.local.example .env.local   # NEXT_PUBLIC_API_URL=http://localhost:4000/api/v1
 npm install
 npm run dev                        # http://localhost:3000
+npm run lint                       # ESLint (Next.js rules + TypeScript), also run in CI
 ```
 
 Add the front end's origin to the server's `CORS_ORIGIN` (default `http://localhost:3000`).
@@ -62,6 +63,25 @@ Run `npm run check:deploy` on the server to check the server's side. If login st
 `set-cookie: loop_session=…` on a request to **your app's own address** (`/api/v1/auth/login`). If the request goes to a different address, the app was built
 without the setting above.
 In local development use `localhost` for both (not `127.0.0.1` for one of them).
+
+### About, pricing and policy pages
+
+`/about`, `/pricing`, `/contact`, `/terms`, `/privacy` and `/refunds` are public (app/(info)), linked under the sign-in form and at the
+bottom of Settings. Razorpay checks for them before it allows live payments. The contact details on them come from
+`NEXT_PUBLIC_OPERATOR_NAME`, `NEXT_PUBLIC_CONTACT_EMAIL`, `NEXT_PUBLIC_CONTACT_PHONE` and `NEXT_PUBLIC_CONTACT_ADDRESS` (set on the host,
+then rebuild); prices and the policy date live in `lib/site-info.ts`. Have the wording checked before relying on it.
+
+## Installable app
+
+Loop can be installed from the browser (Chrome, Edge, Samsung Internet, Android Chrome, and Safari on iPhone/iPad via Share → Add to Home Screen).
+- `app/manifest.ts` (served as `/manifest.webmanifest`) and `public/icons/` (192, 512 and a maskable 512 cut from the ring mark).
+- `public/sw.js`: a hand-written service worker, registered only in production builds (`components/pwa/service-worker.tsx`), so dev and
+  the e2e tests run without one. It saves built files (`/_next/static`, icons), always loads pages from the network and shows
+  `public/offline.html` when that fails, and never touches `/api`. Bump `VERSION` in it when its rules change.
+- Settings has an "Install Loop" card (`components/settings/install-app.tsx`, state in `lib/install.ts`): a button where the browser offers
+  install, the Share steps on iPhone/iPad, a tick when opened as the installed app, and nothing where install isn't possible.
+- `components/layout/offline-bar.tsx` shows a bar while the device is offline. Check-ins need a connection; there is no offline queue.
+- No push notifications yet.
 
 ## Tests
 Browser tests run the real app in a real browser (Chromium) against a stand-in API (`e2e/mock-api`), so no database or server is needed:

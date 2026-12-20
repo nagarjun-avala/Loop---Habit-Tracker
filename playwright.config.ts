@@ -35,6 +35,6 @@ export default defineConfig({
   webServer: [
     { command: "node e2e/mock-api/server.mjs", url: "http://localhost:4000/__test/config", reuseExistingServer: !process.env.CI, timeout: 30_000 },
     // API_ORIGIN makes the app forward /api/v1 to the stand-in, exactly as it does to your real API in production
-    { command: "npm run dev", url: "http://localhost:3000/login", env: { API_ORIGIN: "http://localhost:4000" }, reuseExistingServer: !process.env.CI, timeout: 180_000 },
+    { command: "npm run dev", url: "http://localhost:3000/login", env: { API_ORIGIN: "http://localhost:4000", NEXT_PUBLIC_OPERATOR_NAME: "Test Operator", NEXT_PUBLIC_CONTACT_EMAIL: "hello@example.com", NEXT_PUBLIC_CONTACT_ADDRESS: "1 Test Street, Bengaluru, Karnataka 560001, India" }, reuseExistingServer: !process.env.CI, timeout: 180_000 },
   ],
 });

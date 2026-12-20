@@ -12,6 +12,7 @@ on:
 
 jobs:
   typecheck:
+    name: typecheck and lint
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -22,6 +23,7 @@ jobs:
           cache: npm
       - run: npm ci || npm install
       - run: npx tsc --noEmit
+      - run: npm run lint -- --max-warnings 0
 
   e2e:
     name: e2e (${{ matrix.name }})

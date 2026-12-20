@@ -1,3 +1,4 @@
+import { formatClock, formatClockShort } from "./format";
 // Sleep tracking: API shapes and display helpers. The rules are checked on the server (loop-server src/lib/sleep.ts); the app
 // repeats the simple ones so the form can say what's wrong before saving.
 
@@ -88,11 +89,8 @@ export function rangeMinutes(start: string, end: string): number {
 
 export const crossesMidnight = (start: string, end: string) => end <= start;
 
-/** "14:05" -> "2:05 PM" */
-export function to12h(hhmm: string): string {
-  const [h, m] = hhmm.split(":").map(Number) as [number, number];
-  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
-}
+/** "14:05" -> "2:05 PM", or "14:05" on a 24-hour clock */
+export const to12h = (hhmm: string): string => formatClock(hhmm);
 
 /** "23:15" -> "11:15pm", for tight rows. */
-export const shortTime = (hhmm: string) => to12h(hhmm).replace(" AM", "am").replace(" PM", "pm");
+export const shortTime = (hhmm: string) => formatClockShort(hhmm);

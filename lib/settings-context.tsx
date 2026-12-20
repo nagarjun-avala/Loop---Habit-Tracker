@@ -4,6 +4,7 @@ import * as React from "react";
 import { api } from "@/lib/api";
 import type { MeDto } from "@/lib/api-types";
 import { notify } from "@/lib/notify";
+import { regionOf, setFormatPrefs, type RegionTag, type TimeFormat } from "@/lib/format";
 
 export interface Settings {
   name: string;
@@ -11,10 +12,14 @@ export interface Settings {
   reminderEnabled: boolean;
   /** "HH:mm" */
   reminderTime: string;
+  /** How dates, times and numbers look (en-IN, en-US, ...). */
+  locale: RegionTag;
+  /** The clock; null follows the region. */
+  timeFormat: TimeFormat | null;
 }
 
 export type LoadStatus = "loading" | "ready" | "error";
-type Editable = Partial<Pick<Settings, "name" | "reminderEnabled" | "reminderTime">>;
+type Editable = Partial<Pick<Settings, "name" | "reminderEnabled" | "reminderTime" | "locale" | "timeFormat">>;
 
 interface SettingsContextValue {
   settings: Settings;
@@ -29,7 +34,7 @@ interface SettingsContextValue {
   adoptDeviceTimezone: () => Promise<void>;
 }
 
-const DEFAULTS: Settings = { name: "", timezone: "Asia/Kolkata", reminderEnabled: true, reminderTime: "20:00" };
+const DEFAULTS: Settings = { name: "", timezone: "Asia/Kolkata", reminderEnabled: true, reminderTime: "20:00", locale: "en-IN", timeFormat: null };
 const SettingsContext = React.createContext<SettingsContextValue | null>(null);
 
 const fromMe = (me: MeDto): Settings => ({
@@ -37,12 +42,16 @@ const fromMe = (me: MeDto): Settings => ({
   timezone: me.timezone,
   reminderEnabled: me.reminderEnabled,
   reminderTime: me.reminderTime,
+  locale: regionOf(me.locale),
+  timeFormat: me.timeFormat ?? null,
 });
 
 export function SettingsProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = React.useState<Settings>(DEFAULTS);
   const [status, setStatus] = React.useState<LoadStatus>("loading");
   const pending = React.useRef<Editable>({});
+  // formatters read these (lib/format.ts); before the first load, AuthProvider has already set them from the signed-in user
+  if (status === "ready") setFormatPrefs(settings.locale, settings.timeFormat);
   const timer = React.useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const reload = React.useCallback(async () => {

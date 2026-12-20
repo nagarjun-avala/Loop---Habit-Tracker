@@ -26,7 +26,15 @@ export const habitFromDto = (d: HabitDto): Habit => ({
   icon: iconFrom(d.icon),
   color: colorFrom(d.color),
   reminders: d.reminders ?? [],
+  kind: d.kind ?? "build",
+  cleanSince: d.cleanSince ?? null,
+  slipped: d.slipped ?? false,
 });
+
+/** What the UI shows the instant you log a slip on a habit to break, or take it back. */
+export function slippedOptimistically(h: Habit, slip: boolean): Habit {
+  return { ...h, slipped: slip, done: !slip, amount: slip ? 0 : 1, streak: slip ? 0 : h.streak };
+}
 
 /**
  * What the UI shows the instant you tick a box, before the server answers (it then replaces this with the real numbers).

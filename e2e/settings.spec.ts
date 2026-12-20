@@ -82,7 +82,7 @@ test.describe("profile and preferences", () => {
 test.describe("account", () => {
   test("changing the password checks the old one and the confirmation", async ({ signedIn: page }) => {
     await page.goto("/settings");
-    await page.getByRole("button", { name: "Change password" }).click();
+    await page.getByRole("button", { name: "Change", exact: true }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Current password").fill("wrong-current");
     await dialog.getByLabel("New password", { exact: true }).fill("a-brand-new-password");

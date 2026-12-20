@@ -177,9 +177,35 @@ function skipsOf(h) {
   for (const p of S.pauses ?? []) for (let d = p.from; d <= p.to; d = addDays(d, 1)) out.add(d);
   return out;
 }
+// habits to break (mirror loop-server/src/lib/break.ts): every day from cleanSince is clean (done) unless slipped
+const isBreak = (h) => h.kind === "break";
+const earliestCleanSince = (today) => `${Number(today.slice(0, 4)) - 5}${today.slice(4)}`;
+function syncClean(h) {
+  h.slips ??= new Set();
+  for (const d of h.slips) if (d < h.cleanSince) h.slips.delete(d);
+  h.created = h.cleanSince < h.createdOn ? h.cleanSince : h.createdOn;
+  h.dates = new Set();
+  for (let d = h.cleanSince; d <= TODAY; d = addDays(d, 1)) if (!h.slips.has(d)) h.dates.add(d);
+}
+function cleanSinceFrom(v) {
+  const d = v ?? TODAY;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) throw bad("Clean since must be a date");
+  if (d > TODAY) throw bad("Clean since can't be in the future");
+  if (d < earliestCleanSince(TODAY)) throw bad("Clean since can go back at most 5 years");
+  return d;
+}
+function assertBreakFields(b) {
+  if (b.time) throw bad("A habit to break has no time");
+  if (b.group !== undefined && b.group !== "Anytime") throw bad("A habit to break has no time of day");
+  if (b.schedule && b.schedule.type !== "daily") throw bad("A habit to break counts every day");
+  if (b.goal) throw bad("A habit to break has no count goal");
+  if (b.reminders?.length) throw bad("A habit to break has no reminders");
+}
+const assertBuild = (h) => { if (isBreak(h)) throw bad("This is a habit to break: log a slip instead"); };
 const dto = (h, asOf = TODAY, sk = skipsOf(h)) => ({
+  kind: h.kind ?? "build", cleanSince: h.cleanSince ?? null, slipped: isBreak(h) && h.slips.has(asOf),
   id: h.id, name: h.name, group: h.group, time: h.time ?? null, done: h.dates.has(asOf),
-  streak: streak(h.schedule, h.dates, asOf, sk), streakUnit: h.schedule.type === "weekly" ? "week" : "day",
+  streak: isBreak(h) && h.slips.has(asOf) ? 0 : streak(h.schedule, h.dates, asOf, sk), streakUnit: h.schedule.type === "weekly" ? "week" : "day",
   schedule: h.schedule, due: dueOn(h.schedule, asOf, h.dates, sk),
   ...(h.schedule.type === "weekly" ? { weekDone: countIn(h.dates, startOfWeek(asOf), asOf), weekTarget: weekTarget(h.schedule, sk, startOfWeek(asOf)) } : {}),
   rate7: rate7(h.schedule, h.dates, asOf, sk),
@@ -210,11 +236,123 @@ function dayStats(u, date) {
   return { total, done, percent: total ? Math.round((done / total) * 100) : 0 };
 }
 const avg = (days) => { const real = days.filter((d) => d.total > 0); return real.length ? Math.round(real.reduce((s, d) => s + d.percent, 0) / real.length) : null; };
-const userDto = (u) => ({ id: u.id, email: u.email, emailVerified: u.emailVerified, pendingEmail: u.pendingEmail, name: u.name, timezone: u.timezone, locale: u.locale, weekStartsOn: u.weekStartsOn, reminderEnabled: u.reminderEnabled, reminderTime: u.reminderTime });
+// ---------- Loop Plus (a stand-in for loop-server/src/services/billing.ts) ----------
+// u.billing.mode: "everyone" (PRO_FOR_ALL, the default), "trial", "free", "plus". Set with POST /__test/billing.
+const billingOf = (u) => (u.billing ??= { mode: "everyone", available: true, period: "year", cancelAtEnd: false, nextPeriod: null });
+const proOf = (u) => billingOf(u).mode !== "free";
+const PLUS_PRICES = { month: 99, year: 799 };
+const isoIn = (days) => new Date(Date.parse(`${TODAY}T12:00:00Z`) + days * 86400000).toISOString();
+function billingView(u) {
+  const b = billingOf(u);
+  const plus = b.mode === "plus";
+  return {
+    plan: proOf(u) ? "Plus" : "Free", everyone: b.mode === "everyone", available: b.available, prices: PLUS_PRICES,
+    trial: b.mode === "trial" ? { endsAt: isoIn(9), daysLeft: 9 } : null, trialUsed: b.mode === "free",
+    subscription: plus ? { period: b.period, nextPeriod: b.cancelAtEnd ? null : b.nextPeriod, status: "active", renewsAt: b.cancelAtEnd ? null : isoIn(b.period === "year" ? 365 : 30), endsAt: b.cancelAtEnd ? isoIn(b.period === "year" ? 365 : 30) : null, cancelAtEnd: b.cancelAtEnd } : null,
+    gifted: false,
+  };
+}
+function billingRoute(m, path, body, u) {
+  const b = billingOf(u);
+  if (path === "/api/v1/billing" && m === "GET") return [200, billingView(u)];
+  if (path === "/api/v1/billing/subscribe" && m === "POST") {
+    if (!b.available) throw new HttpError(503, "BILLING_OFF", "Payments aren’t set up yet.");
+    if (b.mode === "plus" && !b.cancelAtEnd) throw new HttpError(409, "ALREADY_PLUS", "You already have Loop Plus.");
+    if (body.period !== "month" && body.period !== "year") throw new HttpError(400, "VALIDATION", "Pick monthly or yearly");
+    b.pendingPeriod = body.period;
+    return [200, { subscriptionId: "sub_mock1", keyId: "rzp_test_mock", period: body.period, amount: PLUS_PRICES[body.period], prefill: { name: u.name ?? "", email: u.email } }];
+  }
+  if (path === "/api/v1/billing/confirm" && m === "POST") {
+    if (body.signature !== "sig_ok" || body.subscriptionId !== "sub_mock1") throw new HttpError(400, "BAD_SIGNATURE", "We couldn’t confirm that payment. If you were charged, Plus turns on within a few minutes.");
+    Object.assign(b, { mode: "plus", period: b.pendingPeriod ?? "year", cancelAtEnd: false, nextPeriod: null });
+    return [200, billingView(u)];
+  }
+  if (path === "/api/v1/billing/cancel" && m === "POST") {
+    if (b.mode !== "plus") throw new HttpError(409, "NO_SUBSCRIPTION", "You don’t have a Loop Plus subscription.");
+    b.cancelAtEnd = true; b.nextPeriod = null;
+    return [200, billingView(u)];
+  }
+  if (path === "/api/v1/billing/switch" && m === "POST") {
+    if (b.mode !== "plus") throw new HttpError(409, "NO_SUBSCRIPTION", "You don’t have a Loop Plus subscription.");
+    if (b.upi) throw new HttpError(409, "SWITCH_NOT_SUPPORTED", "Plans paid with UPI Autopay can’t switch period. Cancel Plus, then pick the other period once it ends.");
+    b.nextPeriod = body.period === b.period ? null : body.period;
+    return [200, billingView(u)];
+  }
+  return null;
+}
 
-function readBody(req) { return new Promise((resolve) => { let b = ""; req.on("data", (c) => (b += c)); req.on("end", () => { try { resolve(b ? JSON.parse(b) : {}); } catch { resolve({}); } }); }); }
+const userDto = (u) => ({ id: u.id, email: u.email, emailVerified: u.emailVerified, pendingEmail: u.pendingEmail, name: u.name, timezone: u.timezone, locale: u.locale, weekStartsOn: u.weekStartsOn, reminderEnabled: u.reminderEnabled, reminderTime: u.reminderTime, timeFormat: u.timeFormat ?? null, twoStepEnabled: !!u.twoStep });
+
+// the parsed JSON body; the raw text rides along (not enumerable) for file uploads like import
+function readBody(req) { return new Promise((resolve) => { let b = ""; req.on("data", (c) => (b += c)); req.on("end", () => { let o = {}; try { o = b ? JSON.parse(b) : {}; } catch { o = {}; } if (!o || typeof o !== "object") o = {}; Object.defineProperty(o, "__raw", { value: b }); resolve(o); }); }); }
+
+// ---------- import (a small stand-in for loop-server/src/lib/import: Loop JSON backups and date,habit CSVs) ----------
+function readImport(raw) {
+  const dropped = { future: 0, tooOld: 0, unreadable: 0 };
+  const habits = [];
+  const add = (name, kind = "build") => { let h = habits.find((x) => x.name.toLowerCase() === name.toLowerCase()); if (!h) habits.push((h = { key: habits.length, name, kind, done: new Set(), skips: new Set(), slips: new Set() })); return h; };
+  const ok = (d) => { if (!/^\d{4}-\d{2}-\d{2}$/.test(d ?? "")) return (dropped.unreadable++, null); if (d > TODAY) return (dropped.future++, null); if (d < "2000-01-01") return (dropped.tooOld++, null); return d; };
+  const text = (raw ?? "").replace(/^\uFEFF/, "");
+  if (!text.trim()) throw bad("That file is empty.");
+  if (text.trimStart().startsWith("{")) {
+    let data; try { data = JSON.parse(text); } catch { throw bad("This JSON file looks damaged."); }
+    if (data?.format !== "loop-export") throw bad("This JSON file isn't a Loop backup.");
+    const byId = new Map();
+    for (const h of data.habits ?? []) if (!h.deletedAt) byId.set(h.id, add(h.name, h.kind === "break" ? "break" : "build"));
+    for (const c of data.checkIns ?? []) { const h = byId.get(c.habitId), d = ok(c.date); if (h && d) h.done.add(d); }
+    for (const c of data.skips ?? []) { const h = byId.get(c.habitId), d = ok(c.date); if (h && d) h.skips.add(d); }
+    for (const c of data.slips ?? []) { const h = byId.get(c.habitId), d = ok(c.date); if (h && d) h.slips.add(d); }
+    return { source: "loop-json", habits, dropped, extras: { pauses: (data.pauses ?? []).length, tasks: (data.tasks ?? []).length, waterEntries: (data.water?.entries ?? []).length, sleepEntries: (data.sleep?.entries ?? []).length } };
+  }
+  const [head, ...lines] = text.split(/\r?\n/).filter((l) => l.trim());
+  const cols = (head ?? "").toLowerCase().split(",").map((c) => c.trim());
+  if (!cols.includes("date") || !cols.includes("habit")) throw bad("Loop couldn't read this CSV. It needs a header row with at least “date” and “habit” columns. Download the template to see the layout.");
+  for (const line of lines) {
+    const cells = line.split(","), get = (k) => (cells[cols.indexOf(k)] ?? "").trim();
+    const d = ok(get("date")); const name = get("habit"); if (!name) { dropped.unreadable++; continue; }
+    const h = add(name); if (!d) continue;
+    const st = get("status").toLowerCase();
+    if (st === "skipped" || st === "skip") h.skips.add(d); else if (st === "slipped") h.slips.add(d); else h.done.add(d);
+  }
+  return { source: "csv", habits, dropped, extras: { pauses: 0, tasks: 0, waterEntries: 0, sleepEntries: 0 } };
+}
+function importPreview(u, file) {
+  const match = (h) => u.habits.find((e) => e.name.toLowerCase() === h.name.toLowerCase() && (e.kind ?? "build") === h.kind) ?? null;
+  return {
+    source: file.source,
+    habits: file.habits.map((h) => { const ds = [...h.done, ...h.skips, ...h.slips].sort(); const m = match(h); return { key: h.key, name: h.name, kind: h.kind, checkIns: h.kind === "break" ? 0 : h.done.size, skips: h.skips.size, slips: h.slips.size, notes: 0, from: ds[0] ?? null, to: ds.at(-1) ?? null, match: m ? { id: m.id, name: m.name } : null }; }),
+    existing: u.habits.map((e) => ({ id: e.id, name: e.name, kind: e.kind ?? "build" })),
+    extras: file.extras, dropped: file.dropped,
+  };
+}
+function runImport(u, file, header) {
+  const choices = new Map();
+  for (const part of (header ?? "").split(";").filter(Boolean)) { const m = /^(\d+)=(new|skip|merge:(\w+))$/.exec(part.trim()); if (!m) throw bad("Unreadable import choices"); choices.set(Number(m[1]), m[3] ? { action: "merge", into: m[3] } : { action: m[2] }); }
+  const sum = { habitsAdded: 0, habitsMerged: 0, checkIns: 0, amounts: 0, skips: 0, slips: 0, notes: 0, pauses: 0, tasks: 0, waterEntries: 0, sleepEntries: 0, alreadyThere: 0, dropped: file.dropped };
+  for (const h of file.habits) {
+    const preview = importPreview(u, { ...file, habits: [h] }).habits[0];
+    const c = choices.get(h.key) ?? (preview.match ? { action: "merge", into: preview.match.id } : { action: "new" });
+    if (c.action === "skip") continue;
+    let target;
+    if (c.action === "merge") { target = u.habits.find((e) => e.id === c.into); if (!target) throw bad(`Pick a habit to merge “${h.name}” into`); sum.habitsMerged++; }
+    else {
+      const first = [...h.done, ...h.skips, ...h.slips].sort()[0] ?? TODAY;
+      target = h.kind === "break" ? { id: `h${S.nextId++}`, kind: "break", name: h.name, group: "Anytime", time: null, schedule: { type: "daily" }, goal: null, icon: null, color: null, reminders: [], createdOn: first, cleanSince: first, slips: new Set() } : { id: `h${S.nextId++}`, name: h.name, group: "Anytime", time: null, schedule: { type: "daily" }, goal: null, icon: null, color: null, reminders: [], amounts: new Map(), created: first, dates: new Set() };
+      if (h.kind === "break") syncClean(target);
+      u.habits.push(target); sum.habitsAdded++;
+    }
+    if (isBreak(target)) { for (const d of h.slips) { if (target.slips.has(d)) sum.alreadyThere++; else { target.slips.add(d); sum.slips++; } } syncClean(target); continue; }
+    for (const d of h.done) { if (target.dates.has(d)) sum.alreadyThere++; else { target.dates.add(d); sum.checkIns++; if (d < target.created) target.created = d; } }
+    for (const d of h.skips) if (!target.dates.has(d) && !(target.skips ?? new Set()).has(d)) { (target.skips ??= new Set()).add(d); sum.skips++; }
+  }
+  return sum;
+}
 const cookieOf = (req) => /(?:^|;\s*)loop_session=([^;]+)/.exec(req.headers.cookie ?? "")?.[1];
 const sessionUser = (req) => { const email = S.sessions.get(cookieOf(req) ?? ""); return email ? S.users.get(email) : undefined; };
+
+const MOCK_SECRET = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP";
+const MOCK_TOTP = "123456";
+const MOCK_BACKUP_CODES = ["7Q4K-9XRM", "M6HF-3BZC", "T4NE-7GDS", "B5YH-6RFT", "H7AS-4QJD", "D2LP-8WTN", "R9VJ-5KQA", "X8CW-2PLM", "K3ZU-9NVE", "P2MG-8CXL"];
 
 class HttpError extends Error { constructor(status, code, message) { super(message); this.status = status; this.code = code; } }
 const bad = (message) => new HttpError(400, "VALIDATION_ERROR", message);
@@ -262,7 +400,7 @@ function waterDay(u, date) {
   const t = waterTarget(w.settings, day);
   return { date, isToday: date === TODAY, entries: entries.map(({ id, amountMl, loggedAt }) => ({ id, amountMl, loggedAt })), totalMl: entries.reduce((a, e) => a + e.amountMl, 0), exerciseMinutes: day?.exerciseMinutes ?? 0, exerciseIntensity: day?.exerciseIntensity ?? null, caffeinatedDrinks: day?.caffeinatedDrinks ?? null, alcoholicDrinks: day?.alcoholicDrinks ?? null, bodyTempC: day?.bodyTempC ?? null, extraLossMl: day?.extraLossMl ?? null, targetMl: t?.targetMl ?? null, breakdown: t };
 }
-const waterOverview = (u) => !u.water ? { pro: true, settings: null, suggestion: null, missing: ["weight", "birthYear", "sex"], today: null } : { pro: true, settings: u.water.settings, suggestion: waterSuggest(u.water.settings), missing: waterMissing(u.water.settings), today: waterDay(u, TODAY) };
+const waterOverview = (u) => !u.water ? { pro: proOf(u), settings: null, suggestion: null, missing: ["weight", "birthYear", "sex"], today: null } : { pro: proOf(u), settings: u.water.settings, suggestion: waterSuggest(u.water.settings), missing: waterMissing(u.water.settings), today: waterDay(u, TODAY) };
 /** Minutes past midnight in India time (the demo account's zone) for an ISO instant. */
 const istMinute = (iso) => { const d = new Date(new Date(iso).getTime() + 330 * 60000); return d.getUTCHours() * 60 + d.getUTCMinutes(); };
 const istDate = (iso) => new Date(new Date(iso).getTime() + 330 * 60000).toISOString().slice(0, 10);
@@ -347,7 +485,7 @@ function habitStatsFor(u, rangeDays) {
     for (const d of days(start, yesterday)) { if (!first || d < first) continue; const wd = waterDay(u, d); const p = percents.get(d); if (wd.targetMl === null || p === null) continue; (wd.totalMl >= wd.targetMl ? met : missed).push(p); }
     if (met.length >= 5 && missed.length >= 5) water = { metPercent: mean(met), missedPercent: mean(missed), metDays: met.length, missedDays: missed.length };
   }
-  return { pro: true, rangeDays, completion, previousCompletion, delta: completion !== null && previousCompletion !== null ? completion - previousCompletion : null, trend,
+  return { pro: proOf(u), rangeDays, completion, previousCompletion, delta: completion !== null && previousCompletion !== null ? completion - previousCompletion : null, trend,
     improving: movers.filter((m) => ch(m) > 0).sort((a, b) => ch(b) - ch(a)).slice(0, 3), slipping: movers.filter((m) => ch(m) < 0).sort((a, b) => ch(a) - ch(b)).slice(0, 3),
     byWeekday, bestWeekday: enough ? best[0] : null, worstWeekday: enough ? worst[0] : null, byTimeOfDay, countHabits,
     skips: hs.reduce((n, x) => n + ownSkips(x), 0), pausedDays: days(start, TODAY).filter((d) => paused.has(d)).length,
@@ -355,6 +493,12 @@ function habitStatsFor(u, rangeDays) {
     water, habits: hs.map((x) => { const r = rate(x, start, yesterday); return { id: x.h.id, rate: r.rate, countedDays: r.total }; }) };
 }
 /** Test control: about 120 days of varied habit history (a count habit, skips, a break), the same every run. */
+/** Two habits to break: one clean for weeks with an old slip, one that slipped yesterday. */
+function seedBreak(u) {
+  const mk = (name, icon, color, cleanSince, slips) => { const h = { id: `h${S.nextId++}`, kind: "break", name, group: "Anytime", time: null, schedule: { type: "daily" }, goal: null, icon, color, reminders: [], createdOn: addDays(TODAY, -10), cleanSince, slips: new Set(slips) }; syncClean(h); u.habits.push(h); return h; };
+  mk("No phone in bed", null, null, addDays(TODAY, -40), [addDays(TODAY, -19)]);
+  mk("No sugary drinks", null, null, addDays(TODAY, -20), [addDays(TODAY, -6), addDays(TODAY, -1)]);
+}
 function seedHabits(u) {
   let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   // chance of doing each habit: [before, the last 30 days], lower on Saturdays
@@ -384,7 +528,7 @@ const sleepGoal = (u) => { const g = sleepOf(u).goal; const age = u.water?.setti
 function sleepDay(u, date) {
   const list = sleepOf(u).entries.filter((e) => e.date === date).sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "Night" ? -1 : 1));
   const sum = (k) => list.filter((e) => !k || e.kind === k).reduce((a, e) => a + e.minutes, 0);
-  return { date, isToday: date === TODAY, pro: true, entries: list.map((e) => ({ ...e, crossesMidnight: !!(e.start && e.end && e.end <= e.start) })), totalMinutes: sum(), nightMinutes: sum("Night"), napMinutes: sum("Nap"), maxEntries: SLEEP_MAX, nextKind: list.some((e) => e.kind === "Night") ? "Nap" : "Night", ...sleepGoal(u) };
+  return { date, isToday: date === TODAY, pro: proOf(u), entries: list.map((e) => ({ ...e, crossesMidnight: !!(e.start && e.end && e.end <= e.start) })), totalMinutes: sum(), nightMinutes: sum("Night"), napMinutes: sum("Nap"), maxEntries: SLEEP_MAX, nextKind: list.some((e) => e.kind === "Night") ? "Nap" : "Night", ...sleepGoal(u) };
 }
 function saveSleep(u, existing, b) {
   const date = existing?.date ?? b.date ?? TODAY;
@@ -422,7 +566,7 @@ function sleepStatsFor(u, rangeDays) {
   const pct = (d) => dayStats(u, d.date).percent;
   const full = logged.filter((d) => tot(d) >= goalMinutes).map((d) => pct(d)), short = logged.filter((d) => tot(d) < goalMinutes).map((d) => pct(d));
   const we = (d) => [0, 6].includes(weekday(d.date));
-  return { pro: true, rangeDays, goalMinutes, days, averageMinutes: avg(logged.map(tot)), previousAverageMinutes: avg(prev), loggedDays: logged.length, goalMet: logged.filter((d) => tot(d) >= goalMinutes).length,
+  return { pro: proOf(u), rangeDays, goalMinutes, days, averageMinutes: avg(logged.map(tot)), previousAverageMinutes: avg(prev), loggedDays: logged.length, goalMet: logged.filter((d) => tot(d) >= goalMinutes).length,
     bedtime: hh(bed), wakeTime: hh(wake), nights: spans.slice(-14), byWeekday: [0, 1, 2, 3, 4, 5, 6].map((w) => avg(logged.filter((d) => weekday(d.date) === w).map(tot))),
     weekdayAverage: avg(logged.filter((d) => !we(d)).map(tot)), weekendAverage: avg(logged.filter(we).map(tot)), napDays: logged.filter((d) => d.napMinutes > 0).length,
     usualNapMinutes: med(inR.filter((e) => e.kind === "Nap").map((e) => e.minutes)), longestNight: nights[0] ? { date: nights[0].date, minutes: nights[0].nightMinutes } : null,
@@ -568,8 +712,35 @@ async function route(req, res, url, user) {
   if (m === "POST" && path === "/api/v1/auth/login") {
     const u = S.users.get((body.email ?? "").trim().toLowerCase());
     if (!u || u.password !== body.password) throw new HttpError(401, "INVALID_CREDENTIALS", "Incorrect email or password");
+    if (u.twoStep) {
+      const ticket = randomBytes(16).toString("hex");
+      S.twoStepTickets ??= new Map();
+      S.twoStepTickets.set(ticket, u.email);
+      res.setHeader("Set-Cookie", `loop_two_step=${ticket}; Path=/; HttpOnly; SameSite=Lax`);
+      return [200, { twoStepRequired: true }];
+    }
     newSession(res, u.email, req.headers["user-agent"] ?? null);
     return [200, userDto(u)];
+  }
+  // Two-step stand-in: the app code is always MOCK_TOTP; backup codes are made at setup.
+  if (m === "POST" && path === "/api/v1/auth/two-step") {
+    const ticket = /(?:^|;\s*)loop_two_step=([^;]+)/.exec(req.headers.cookie ?? "")?.[1];
+    const email = ticket && S.twoStepTickets?.get(ticket);
+    const u = email && S.users.get(email);
+    if (!u || !u.twoStep) throw new HttpError(401, "TWO_STEP_EXPIRED", "That took too long. Sign in again.");
+    let usedBackupCode = false;
+    if (body.code) {
+      if (body.code !== MOCK_TOTP) throw bad("That code didn’t work. 4 tries left.");
+    } else {
+      const c = String(body.backupCode ?? "").toUpperCase().replace(/[\s-]/g, "");
+      const i = u.twoStep.codes.findIndex((x) => x.replace("-", "") === c);
+      if (i < 0) throw bad("That backup code didn’t work. 4 tries left.");
+      u.twoStep.codes.splice(i, 1);
+      usedBackupCode = true;
+    }
+    S.twoStepTickets.delete(ticket);
+    newSession(res, u.email, req.headers["user-agent"] ?? null);
+    return [200, { ...userDto(u), usedBackupCode, backupCodesLeft: u.twoStep.codes.length }];
   }
   if (m === "POST" && path === "/api/v1/auth/logout") { S.sessions.delete(cookieOf(req) ?? ""); res.setHeader("Set-Cookie", "loop_session=; Path=/; Max-Age=0"); return [204];
   }
@@ -601,6 +772,8 @@ async function route(req, res, url, user) {
     if (p.from >= TODAY) S.pauses = S.pauses.filter((x) => x !== p); else p.to = addDays(TODAY, -1);
     return [204];
   }
+  if (path === "/api/v1/me/import/preview" && m === "POST") return [200, importPreview(need(), readImport(body.__raw))];
+  if (path === "/api/v1/me/import" && m === "POST") { const u = need(); return [200, runImport(u, readImport(body.__raw), req.headers["x-import-choices"])]; }
   if (path === "/api/v1/me/export" && m === "GET") {
     const u = need();
     const format = url.searchParams.get("format") ?? "json";
@@ -635,8 +808,32 @@ async function route(req, res, url, user) {
   if (path === "/api/v1/me") {
     const u = need();
     if (m === "GET") return [200, userDto(u)];
-    if (m === "PATCH") { for (const k of ["name", "timezone", "reminderEnabled", "reminderTime", "locale", "weekStartsOn"]) if (k in body) u[k] = body[k]; return [200, userDto(u)]; }
+    if (m === "PATCH") { for (const k of ["name", "timezone", "reminderEnabled", "reminderTime", "locale", "timeFormat", "weekStartsOn"]) if (k in body) u[k] = body[k]; return [200, userDto(u)]; }
     if (m === "DELETE") { if (body.password !== u.password) throw new HttpError(403, "WRONG_PASSWORD", "Password is incorrect"); S.users.delete(u.email); res.setHeader("Set-Cookie", "loop_session=; Path=/; Max-Age=0"); return [204]; }
+  }
+  if (path.startsWith("/api/v1/me/two-step")) {
+    const u = need();
+    const wrongPassword = () => { if (body.password !== u.password) throw new HttpError(403, "WRONG_PASSWORD", "Password is incorrect"); };
+    const status = () => ({ enabled: !!u.twoStep, enabledAt: u.twoStep?.since ?? null, backupCodesLeft: u.twoStep?.codes.length ?? 0 });
+    if (m === "GET" && path === "/api/v1/me/two-step") return [200, status()];
+    if (m === "POST" && path === "/api/v1/me/two-step/setup") {
+      wrongPassword();
+      u.pendingTwoStep = true;
+      return [200, { secret: MOCK_SECRET, otpauthUrl: `otpauth://totp/Loop%3A${encodeURIComponent(u.email)}?secret=${MOCK_SECRET}&issuer=Loop&algorithm=SHA1&digits=6&period=30` }];
+    }
+    if (m === "POST" && path === "/api/v1/me/two-step/enable") {
+      if (!u.pendingTwoStep) throw bad("Start the setup again");
+      if (body.code !== MOCK_TOTP) throw bad("That code didn’t work. Check the time on your phone and try the newest code.");
+      u.pendingTwoStep = false;
+      u.twoStep = { since: new Date().toISOString(), codes: [...MOCK_BACKUP_CODES] };
+      return [200, { backupCodes: u.twoStep.codes }];
+    }
+    if (m === "POST" && path === "/api/v1/me/two-step/disable") { wrongPassword(); u.twoStep = null; return [204]; }
+    if (m === "POST" && path === "/api/v1/me/two-step/backup-codes") {
+      wrongPassword();
+      u.twoStep.codes = MOCK_BACKUP_CODES.map((c) => { const r = c.replace("-", "").split("").reverse().join(""); return `${r.slice(0, 4)}-${r.slice(4)}`; });
+      return [200, { backupCodes: u.twoStep.codes }];
+    }
   }
   if (m === "POST" && path === "/api/v1/me/password") { const u = need(); if (body.currentPassword !== u.password) throw new HttpError(403, "WRONG_PASSWORD", "Password is incorrect"); u.password = body.newPassword; return [204]; }
   if (m === "POST" && path === "/api/v1/me/email") { const u = need(); if (body.password !== u.password) throw new HttpError(403, "WRONG_PASSWORD", "Password is incorrect"); u.pendingEmail = body.newEmail; return [204]; }
@@ -653,6 +850,14 @@ async function route(req, res, url, user) {
     }
     if (m === "POST") {
       if (!(body.name ?? "").trim()) throw bad("Name is required");
+      if (body.kind === "break") {
+        assertBreakFields(body);
+        const h = { id: `h${S.nextId++}`, kind: "break", name: body.name.trim(), group: "Anytime", time: null, schedule: { type: "daily" }, goal: null, icon: body.icon ?? null, color: body.color ?? null, reminders: [], createdOn: TODAY, cleanSince: cleanSinceFrom(body.cleanSince), slips: new Set() };
+        syncClean(h);
+        user.habits.push(h);
+        return [201, dto(h)];
+      }
+      if (body.cleanSince) throw bad("Only a habit to break has a clean since date");
       if (body.group !== "Anytime" && !body.time) throw bad("Pick a time, or choose Anytime");
       const h = { id: `h${S.nextId++}`, name: body.name.trim(), group: body.group, time: body.group === "Anytime" ? null : body.time, schedule: withStart(body.schedule) ?? { type: "daily" }, goal: goalFrom(body.goal), icon: body.icon ?? null, color: body.color ?? null, reminders: remindersFrom(body.reminders), amounts: new Map(), created: TODAY, dates: new Set() };
       user.habits.push(h);
@@ -670,7 +875,7 @@ async function route(req, res, url, user) {
   }
   if (path === "/api/v1/habits/archived" && m === "GET") {
     need();
-    return [200, { habits: (user.archived ?? []).map((h) => ({ id: h.id, name: h.name, group: h.group, time: h.time, schedule: h.schedule, icon: h.icon ?? null, color: h.color ?? null, archivedAt: h.archivedAt })) }];
+    return [200, { habits: (user.archived ?? []).map((h) => ({ id: h.id, name: h.name, group: h.group, time: h.time, schedule: h.schedule, icon: h.icon ?? null, color: h.color ?? null, kind: h.kind ?? "build", archivedAt: h.archivedAt })) }];
   }
   if ((r = /^\/api\/v1\/habits\/([^/]+)\/restore$/.exec(path)) && m === "POST") {
     need(); const i = (user.archived ?? []).findIndex((h) => h.id === r[1]);
@@ -682,7 +887,14 @@ async function route(req, res, url, user) {
   if ((r = /^\/api\/v1\/habits\/([^/]+)$/.exec(path))) {
     need(); const h = habitById(r[1]);
     if (m === "GET") return [200, dto(h)];
+    if (m === "PATCH" && isBreak(h)) {
+      assertBreakFields(body);
+      for (const k of ["name", "icon", "color"]) if (k in body) h[k] = body[k];
+      if (body.cleanSince) { h.cleanSince = cleanSinceFrom(body.cleanSince); syncClean(h); }
+      return [200, dto(h)];
+    }
     if (m === "PATCH") {
+      if (body.cleanSince) throw bad("Only a habit to break has a clean since date");
       if ("group" in body && body.group !== h.group) h.position = null; // to the end of its new group, like the real API
       for (const k of ["name", "group", "time", "schedule", "icon", "color"]) if (k in body) h[k] = k === "schedule" ? withStart(body[k]) : body[k];
       if ("goal" in body) h.goal = goalFrom(body.goal);
@@ -700,10 +912,20 @@ async function route(req, res, url, user) {
   }
   if ((r = /^\/api\/v1\/habits\/([^/]+)\/completions$/.exec(path)) && m === "GET") {
     need(); const h = habitById(r[1]); const month = q.get("month") ?? TODAY.slice(0, 7);
-    return [200, { habitId: h.id, month, dates: [...h.dates].filter((d) => d.startsWith(month)).sort(), notes: [...(h.notes ?? new Map())].filter(([d]) => d.startsWith(month)).sort(([a], [b]) => a.localeCompare(b)).map(([date, text]) => ({ date, text })), startDate: h.created, today: TODAY }];
+    return [200, { habitId: h.id, month, dates: [...h.dates].filter((d) => d.startsWith(month)).sort(), ...(isBreak(h) ? { slips: [...h.slips].filter((d) => d.startsWith(month)).sort() } : {}), notes: [...(h.notes ?? new Map())].filter(([d]) => d.startsWith(month)).sort(([a], [b]) => a.localeCompare(b)).map(([date, text]) => ({ date, text })), startDate: h.created, today: TODAY }];
+  }
+  if ((r = /^\/api\/v1\/habits\/([^/]+)\/slips\/([^/]+)$/.exec(path)) && (m === "PUT" || m === "DELETE")) {
+    need(); const h = habitById(r[1]); const date = r[2] === "today" ? TODAY : r[2];
+    if (!isBreak(h)) throw bad("Only a habit to break can have slips");
+    if (date > TODAY) throw bad("Can't log a slip on a future day");
+    if (date < h.cleanSince) throw bad("That's before this habit's clean since date");
+    if (m === "PUT") h.slips.add(date); else h.slips.delete(date);
+    syncClean(h);
+    return [200, dto(h, date)];
   }
   if ((r = /^\/api\/v1\/habits\/([^/]+)\/completions\/([^/]+)$/.exec(path)) && (m === "PUT" || m === "DELETE")) {
     need(); const h = habitById(r[1]); const date = r[2] === "today" ? TODAY : r[2];
+    assertBuild(h);
     if (m === "PUT") {
       if (date > TODAY) throw bad("Can't record a check-in for a future date");
       if (date < h.created) throw bad("This habit didn't exist yet on that day");
@@ -723,12 +945,14 @@ async function route(req, res, url, user) {
   }
   if ((r = /^\/api\/v1\/habits\/([^/]+)\/skips\/([^/]+)$/.exec(path)) && (m === "PUT" || m === "DELETE")) {
     need(); const h = habitById(r[1]); const date = r[2] === "today" ? TODAY : r[2];
+    assertBuild(h);
     if (m === "PUT") { if (date < h.created) throw bad("This habit didn't exist yet on that day"); (h.skips ??= new Set()).add(date); h.dates.delete(date); h.amounts?.delete(date); }
     else h.skips?.delete(date);
     return [200, dto(h, date > TODAY ? TODAY : date)];
   }
   if ((r = /^\/api\/v1\/habits\/([^/]+)\/progress\/([^/]+)$/.exec(path)) && m === "PUT") {
     need(); const h = habitById(r[1]); const date = r[2] === "today" ? TODAY : r[2];
+    assertBuild(h);
     if (!h.goal) throw bad("This habit has no count goal");
     if (date > TODAY) throw bad("Can't record a check-in for a future date");
     const amount = body.amount;
@@ -777,6 +1001,7 @@ async function route(req, res, url, user) {
   // --- sleep ---
   if (path === "/__test/tasks-seed") { seedTasks(S.users.get("demo@loop.local")); return [200, { ok: true }]; }
   if (path.startsWith("/api/v1/tasks")) { const out = await taskRoute(m, path, q, body, need()); if (out) return out; }
+  if (path === "/__test/break-seed") { const u = S.users.get("demo@loop.local"); seedBreak(u); return [200, { ok: true }]; }
   if (path === "/__test/habits-seed") { const u = S.users.get("demo@loop.local"); seedHabits(u); return [200, { ok: true }]; }
   if (path === "/__test/sleep-seed") { const u = S.users.get("demo@loop.local"); seedSleep(u); return [200, { ok: true }]; }
   if (path === "/api/v1/sleep" && m === "GET") return [200, sleepDay(need(), q.get("date") ?? TODAY)];
@@ -788,6 +1013,9 @@ async function route(req, res, url, user) {
     if (m === "DELETE") { sleepOf(u).entries = sleepOf(u).entries.filter((x) => x !== e); return [200, sleepDay(u, e.date)]; }
   }
   if (path === "/api/v1/sleep/goal" && m === "PUT") { const u = need(); sleepOf(u).goal = body.goalMinutes; return [200, sleepGoal(u)]; }
+  if (path === "/__test/billing") { const u = S.users.get("demo@loop.local"); Object.assign(billingOf(u), body); return [200, { ok: true }]; }
+  if (path.startsWith("/api/v1/billing")) { const out = billingRoute(m, path, body, need()); if (out) return out; }
+  if (path === "/api/v1/sleep/stats" && m === "GET" && Number(q.get("range")) > 90 && !proOf(need())) throw new HttpError(402, "PRO_REQUIRED", "A year of sleep needs Loop Plus.");
   if (path === "/api/v1/sleep/stats" && m === "GET") return [200, sleepStatsFor(need(), Number(q.get("range") ?? 30))];
 
   // --- analytics ---
@@ -806,6 +1034,7 @@ async function route(req, res, url, user) {
   if (path === "/api/v1/analytics/habits") {
     need(); const r = Number(q.get("range") ?? 30);
     if (![7, 30, 90, 365].includes(r)) throw bad("Use 7, 30, 90 or 365");
+    if (r > 90 && !proOf(user)) throw new HttpError(402, "PRO_REQUIRED", "A year of habit analytics needs Loop Plus.");
     return [200, habitStatsFor(user, r)];
   }
   if (path === "/api/v1/analytics/heatmap") {

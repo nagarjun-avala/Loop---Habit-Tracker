@@ -21,5 +21,9 @@ export const STATUS_LABEL: Record<DayStatus, string> = {
   future: "still to come",
 };
 
+/** Habits to break: a done day is a clean day and a missed one is a slip. */
+export const BREAK_STATUS_LABEL: Record<DayStatus, string> = { ...STATUS_LABEL, done: "clean", missed: "slipped", pending: "clean so far" };
+
 /** The kinds shown in the legend, in reading order. */
 export const LEGEND: DayStatus[] = ["done", "missed", "skipped", "rest"];
+export const BREAK_LEGEND: DayStatus[] = ["done", "missed"];

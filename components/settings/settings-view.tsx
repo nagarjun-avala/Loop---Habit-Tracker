@@ -13,11 +13,16 @@ import { useSettings } from "@/lib/settings-context";
 import { AppearanceSetting } from "./appearance-setting";
 import { api } from "@/lib/api";
 import { ChangeEmailDialog } from "./change-email-dialog";
-import { ChangePasswordDialog } from "./change-password-dialog";
 import { BreakSetting } from "./break-setting";
 import { DataExport } from "./data-export";
+import { ImportDialog } from "./import-dialog";
 import { DeleteAccountDialog } from "./delete-account-dialog";
+import { InstallApp } from "./install-app";
+import { InfoLinks } from "@/components/info/info-links";
+import { LanguageRegionSetting } from "./language-region-setting";
+import { PlanSetting } from "./plan-setting";
 import { SignedInDevices } from "./signed-in-devices";
+import { SignInSecurity } from "./two-step-setting";
 import { SleepGoalSetting } from "./sleep-goal-setting";
 import { WaterSetting } from "./water-setting";
 import { WeekStartSetting } from "./week-start-setting";
@@ -42,12 +47,20 @@ export function SettingsView() {
           <AppearanceSetting />
         </SectionCard>
 
+        <SectionCard id="plan" title="Your plan" description="What your account includes. Everything you add to Loop stays yours on any plan." className="scroll-mt-24 lg:col-span-2">
+          <PlanSetting />
+        </SectionCard>
+
         <SectionCard title="Body and water" description="Used only to suggest your daily water target. Never shown anywhere else." className="lg:col-span-2">
           <WaterSetting />
         </SectionCard>
 
         <SectionCard title="Sleep goal" description="What the Sleep card on Today and the Sleep analytics measure each day against." className="lg:col-span-2">
           <SleepGoalSetting />
+        </SectionCard>
+
+        <SectionCard title="Language and region" description="How dates, times and numbers look across Loop and in reminder emails.">
+          <LanguageRegionSetting />
         </SectionCard>
 
         <SectionCard title="Daily reminder" description="We’ll email you at this time on days you still have habits left, in your own time zone. Habits with their own reminder times get those instead. Turning this off stops all reminder emails.">
@@ -72,7 +85,7 @@ export function SettingsView() {
         <SectionCard title="Account" description={user ? `${user.email} · ${user.emailVerified ? "Verified" : "Not verified"}` : undefined}>
           {user?.pendingEmail && (
             <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-accent-border bg-accent px-4 py-3 text-sm text-accent-foreground">
-              <p className="min-w-0 flex-1">
+              <p className="min-w-[14rem] flex-1">
                 Waiting for you to confirm <span className="font-semibold">{user.pendingEmail}</span>. Open the link we sent there to finish the change.
               </p>
               <Button
@@ -86,7 +99,6 @@ export function SettingsView() {
           )}
           <div className="flex flex-wrap gap-3">
             <ChangeEmailDialog trigger={<Button variant="outline">Change email</Button>} />
-            <ChangePasswordDialog trigger={<Button variant="outline">Change password</Button>} />
             <Button variant="outline" onClick={() => void flush().then(logout)}>
               <LogOut className="h-4 w-4" aria-hidden /> Log out
             </Button>
@@ -103,14 +115,26 @@ export function SettingsView() {
           <BreakSetting />
         </SectionCard>
 
+        <SectionCard title="Sign-in and security" description="How you sign in to Loop.">
+          <SignInSecurity />
+        </SectionCard>
+
         <SectionCard title="Signed-in devices" description="Browsers where you're signed in to Loop. Sign out any you don't recognise.">
           <SignedInDevices />
         </SectionCard>
 
-        <SectionCard title="Your data" description="Download everything you’ve put into Loop: habits (deleted ones too), check-ins, counts, skips, notes and breaks. CSV comes as a ZIP of spreadsheets; JSON is one file for other apps.">
+        <SectionCard title="Your data" description="Download everything you’ve put into Loop, or bring habits in from a file. CSV comes as a ZIP of spreadsheets; JSON is one file that Loop can import again.">
           <DataExport />
+          <div className="mt-5 border-t pt-4">
+            <p className="text-sm font-semibold">Import</p>
+            <p className="mb-3 text-sm text-muted-foreground">Loop backups, Loop Habit Tracker (Android) exports and spreadsheets (CSV). Nothing is deleted.</p>
+            <ImportDialog />
+          </div>
         </SectionCard>
+
+        <InstallApp />
       </div>
+      <InfoLinks className="mt-10" />
     </>
   );
 }

@@ -3,13 +3,17 @@
 import * as React from "react";
 import { api, ApiError, setUnauthorizedHandler } from "@/lib/api";
 import type { MeDto } from "@/lib/api-types";
+import { setFormatPrefs } from "@/lib/format";
 
 export type AuthStatus = "loading" | "authenticated" | "anonymous" | "error";
 
 interface AuthContextValue {
   user: MeDto | null;
   status: AuthStatus;
-  login: (email: string, password: string) => Promise<void>;
+  /** "two-step": the password was right, and the account needs a code next (verifyTwoStep). */
+  login: (email: string, password: string) => Promise<"done" | "two-step">;
+  /** The second sign-in step: a code from the authenticator app, or a backup code. Returns how many backup codes are left when one was used. */
+  verifyTwoStep: (input: { code: string } | { backupCode: string }) => Promise<{ backupCodesLeft: number | null }>;
   register: (input: { email: string; password: string; name?: string }) => Promise<void>;
   logout: () => Promise<void>;
   /** Re-check the session (e.g. after the server was unreachable). */
@@ -38,6 +42,14 @@ const AuthContext = React.createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = React.useState<MeDto | null>(null);
   const [status, setStatus] = React.useState<AuthStatus>("loading");
+  // Dates and times follow the account's region and clock from the first render of the app (lib/format.ts). Applied only when
+  // the account's values change, so a re-render with an older copy never undoes a change just made in Settings.
+  const appliedFormat = React.useRef("");
+  const formatKey = user ? `${user.locale}|${user.timeFormat ?? ""}` : "";
+  if (user && appliedFormat.current !== formatKey) {
+    appliedFormat.current = formatKey;
+    setFormatPrefs(user.locale, user.timeFormat ?? null);
+  }
 
   const signedOut = React.useCallback(() => {
     setUser(null);
@@ -66,14 +78,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [signedOut]);
 
   const login = React.useCallback(async (email: string, password: string) => {
-    await api.post("/auth/login", { email, password });
+    const r = await api.post<{ twoStepRequired?: boolean }>("/auth/login", { email, password });
+    if (r?.twoStepRequired) return "two-step" as const;
     setUser(await confirmSession());
     setStatus("authenticated");
+    return "done" as const;
+  }, []);
+
+  const verifyTwoStep = React.useCallback(async (input: { code: string } | { backupCode: string }) => {
+    const r = await api.post<{ usedBackupCode?: boolean; backupCodesLeft?: number }>("/auth/two-step", input);
+    setUser(await confirmSession());
+    setStatus("authenticated");
+    return { backupCodesLeft: r?.usedBackupCode ? (r.backupCodesLeft ?? 0) : null };
   }, []);
 
   const register = React.useCallback(async (input: { email: string; password: string; name?: string }) => {
     const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    await api.post("/auth/register", { ...input, timezone });
+    // the browser's language picks the region for dates and times (changeable in Settings)
+    await api.post("/auth/register", { ...input, timezone, locale: navigator.language });
     setUser(await confirmSession());
     setStatus("authenticated");
   }, []);
@@ -92,8 +114,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = React.useMemo(
-    () => ({ user, status, login, register, logout, retry, refreshUser }),
-    [user, status, login, register, logout, retry, refreshUser]
+    () => ({ user, status, login, verifyTwoStep, register, logout, retry, refreshUser }),
+    [user, status, login, verifyTwoStep, register, logout, retry, refreshUser]
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
