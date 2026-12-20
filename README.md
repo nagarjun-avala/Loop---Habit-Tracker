@@ -10,6 +10,7 @@ This is the web app. It needs the **Loop server** (separate project, `loop-serve
 cp .env.local.example .env.local   # NEXT_PUBLIC_API_URL=http://localhost:4000/api/v1
 npm install
 npm run dev                        # http://localhost:3000
+npm run lint                       # ESLint (Next.js rules + TypeScript), also run in CI
 ```
 
 Add the front end's origin to the server's `CORS_ORIGIN` (default `http://localhost:3000`).

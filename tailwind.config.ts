@@ -1,3 +1,4 @@
+import animate from "tailwindcss-animate";
 import type { Config } from "tailwindcss";
 
 const config: Config = {
@@ -29,6 +30,6 @@ const config: Config = {
       borderRadius: { xl: "12px", "2xl": "16px", "3xl": "20px" },
     },
   },
-  plugins: [require("tailwindcss-animate")],
+  plugins: [animate],
 };
 export default config;
