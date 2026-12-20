@@ -10,6 +10,8 @@ import { formatShortDate } from "@/lib/calendar";
 import { useHabits } from "@/lib/habits-context";
 import { hm, hmSpaced, to12h, type SleepStats } from "@/lib/sleep";
 import { cn } from "@/lib/utils";
+import { PlusTag } from "@/components/ui/plus-tag";
+import { PlusNote } from "./plus-note";
 
 const RANGES = [
   { days: 7, label: "7 days" },
@@ -213,6 +215,7 @@ function describeAverage(s: SleepStats) {
 export function SleepAnalytics() {
   const { version } = useHabits();
   const [range, setRange] = React.useState(30);
+  const [plusNote, setPlusNote] = React.useState(false);
   const [stats, setStats] = React.useState<SleepStats>();
   const [error, setError] = React.useState(false);
   const [hasAny, setHasAny] = React.useState<boolean | null>(null);
@@ -235,7 +238,9 @@ export function SleepAnalytics() {
   }, [range, version]);
 
   if (hasAny === false || (error && !stats)) return null;
-  const ranges = RANGES.filter((r) => !("advanced" in r) || stats?.pro);
+  const ranges = RANGES;
+  // a Free account sees the year with a Plus tag; picking it explains Plus instead of switching
+  const locked = stats ? !stats.pro : false;
 
   return (
     <Card className="px-5 py-6 md:px-7">
@@ -247,15 +252,17 @@ export function SleepAnalytics() {
             <p className="text-sm text-muted-foreground">{stats ? `Hours slept each ${range > 90 ? "week (daily average)" : "day"} against your ${hm(stats.goalMinutes)} goal` : "Hours slept each day"}</p>
           </div>
         </div>
-        <div role="radiogroup" aria-label="Sleep range" className={cn("grid gap-1 rounded-xl bg-muted p-1 text-sm", ranges.length === 4 ? "grid-cols-4" : "grid-cols-3")}>
+        <div role="radiogroup" aria-label="Sleep range" className={cn("grid gap-1 rounded-xl bg-muted p-1 text-sm", "grid-cols-4")}>
           {ranges.map((r) => (
-            <button key={r.days} type="button" role="radio" aria-checked={range === r.days} onClick={() => setRange(r.days)}
+            <button key={r.days} type="button" role="radio" aria-checked={range === r.days} onClick={() => ("advanced" in r && locked ? setPlusNote(true) : (setPlusNote(false), setRange(r.days)))}
               className={cn("min-h-9 rounded-lg px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", range === r.days ? "bg-card font-semibold shadow-sm" : "text-muted-foreground hover:text-foreground")}>
               {r.label}
+              {"advanced" in r && locked && <PlusTag className="ml-1 align-[1px]" />}
             </button>
           ))}
         </div>
       </div>
+      {plusNote && <PlusNote floating onClose={() => setPlusNote(false)}>A year of sleep comes with Loop Plus. See how your sleep moved across the seasons.</PlusNote>}
 
       {!stats ? (
         <div aria-busy="true" className="mt-5 flex flex-col gap-4">

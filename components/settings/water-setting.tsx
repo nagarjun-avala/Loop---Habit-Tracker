@@ -6,6 +6,8 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { BodyFields, bodyFormFrom, bodyPayload, Choice, type BodyForm } from "@/components/water/body-fields";
+import { PlusNote } from "@/components/analytics/plus-note";
+import { PlusTag } from "@/components/ui/plus-tag";
 import { api } from "@/lib/api";
 import { useHabits } from "@/lib/habits-context";
 import { BMI_BAND_LABEL, litres, type VolumeUnit, type WaterOverview, type WaterSettings } from "@/lib/water";
@@ -35,6 +37,7 @@ export function WaterSetting() {
   const [own, setOwn] = React.useState<string | null>(null);
   const [unit, setUnit] = React.useState<VolumeUnit>("ml");
   const [advanced, setAdvanced] = React.useState(false);
+  const [plusNote, setPlusNote] = React.useState(false);
   const [adv, setAdv] = React.useState<Advanced>(advancedFrom(null));
   const [error, setError] = React.useState<string>();
   const [saved, setSaved] = React.useState(false);
@@ -137,35 +140,37 @@ export function WaterSetting() {
           : "Fill in your details and save to start tracking water."}
       </p>
 
-      {overview.pro && (
-        <div className="mt-5 rounded-2xl border p-4">
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <p className="text-base font-medium">Fuller calculator</p>
-              <p className="text-sm text-muted-foreground">Counts heat and humidity, altitude, how hard you train, coffee and alcohol, and the water you get from food.</p>
-            </div>
-            <Switch label="Fuller calculator" checked={advanced} onCheckedChange={setAdvanced} />
+      {/* on Free it shows with a Plus tag, and turning it on explains Plus instead */}
+      <div className="mt-5 rounded-2xl border p-4">
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <p className="flex items-center gap-2 text-base font-medium">Fuller calculator{!overview.pro && <PlusTag />}</p>
+            <p className="text-sm text-muted-foreground">Counts heat and humidity, altitude, how hard you train, coffee and alcohol, and the water you get from food.</p>
           </div>
-          {advanced && (
-            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {([
-                ["temperatureC", "Usual temp (°C)", "e.g. 30"],
-                ["humidityPct", "Humidity (%)", "e.g. 60"],
-                ["altitudeMeters", "Altitude (m)", "e.g. 900"],
-                ["foodPct", "From food (%)", "20"],
-                ["wakeHours", "Hours awake", "16"],
-                ["glassSizeMl", "Glass size (ml)", "250"],
-                ["sweatRateLPerHr", "Sweat rate (L/h)", "If measured"],
-                ["maxFluidLitres", "Doctor’s limit (L)", "If you have one"],
-              ] as const).map(([key, label, placeholder]) => (
-                <Field key={key} label={label} htmlFor={`water-${key}`}>
-                  <Input id={`water-${key}`} inputMode="decimal" placeholder={placeholder} value={adv[key]} onChange={(e) => setAdv((a) => ({ ...a, [key]: e.target.value }))} />
-                </Field>
-              ))}
-            </div>
-          )}
+          <Switch label="Fuller calculator" checked={overview.pro && advanced} onCheckedChange={(v) => (overview.pro ? setAdvanced(v) : setPlusNote(v))} />
         </div>
-      )}
+        {!overview.pro && plusNote && (
+          <PlusNote onClose={() => setPlusNote(false)}>The fuller calculator comes with Loop Plus. It adjusts your target for heat, altitude, training, caffeine and food.</PlusNote>
+        )}
+        {overview.pro && advanced && (
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {([
+              ["temperatureC", "Usual temp (°C)", "e.g. 30"],
+              ["humidityPct", "Humidity (%)", "e.g. 60"],
+              ["altitudeMeters", "Altitude (m)", "e.g. 900"],
+              ["foodPct", "From food (%)", "20"],
+              ["wakeHours", "Hours awake", "16"],
+              ["glassSizeMl", "Glass size (ml)", "250"],
+              ["sweatRateLPerHr", "Sweat rate (L/h)", "If measured"],
+              ["maxFluidLitres", "Doctor’s limit (L)", "If you have one"],
+            ] as const).map(([key, label, placeholder]) => (
+              <Field key={key} label={label} htmlFor={`water-${key}`}>
+                <Input id={`water-${key}`} inputMode="decimal" placeholder={placeholder} value={adv[key]} onChange={(e) => setAdv((a) => ({ ...a, [key]: e.target.value }))} />
+              </Field>
+            ))}
+          </div>
+        )}
+      </div>
 
       {error && <p role="alert" className="mt-4 text-sm text-red-600 dark:text-red-400">{error}</p>}
       <div className="mt-5 flex items-center gap-3">
