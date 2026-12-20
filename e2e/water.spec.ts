@@ -1,4 +1,3 @@
-import type { Page } from "@playwright/test";
 import { expect, openToday, test } from "./support/test";
 
 const MOCK = "http://localhost:4000";

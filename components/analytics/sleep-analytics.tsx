@@ -224,7 +224,8 @@ export function SleepAnalytics() {
         if (cancelled) return;
         setStats(s);
         setError(false);
-        if (hasAny === null) setHasAny(s.loggedDays > 0 || s.previousAverageMinutes !== null);
+        // only the first answer decides whether the card shows at all
+        setHasAny((h) => h ?? (s.loggedDays > 0 || s.previousAverageMinutes !== null));
       },
       () => !cancelled && setError(true)
     );
