@@ -64,6 +64,13 @@ Run `npm run check:deploy` on the server to check the server's side. If login st
 without the setting above.
 In local development use `localhost` for both (not `127.0.0.1` for one of them).
 
+### About, pricing and policy pages
+
+`/about`, `/pricing`, `/contact`, `/terms`, `/privacy` and `/refunds` are public (app/(info)), linked under the sign-in form and at the
+bottom of Settings. Razorpay checks for them before it allows live payments. The contact details on them come from
+`NEXT_PUBLIC_OPERATOR_NAME`, `NEXT_PUBLIC_CONTACT_EMAIL`, `NEXT_PUBLIC_CONTACT_PHONE` and `NEXT_PUBLIC_CONTACT_ADDRESS` (set on the host,
+then rebuild); prices and the policy date live in `lib/site-info.ts`. Have the wording checked before relying on it.
+
 ## Installable app
 
 Loop can be installed from the browser (Chrome, Edge, Samsung Internet, Android Chrome, and Safari on iPhone/iPad via Share → Add to Home Screen).

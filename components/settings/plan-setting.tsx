@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { Check, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -227,7 +228,11 @@ function GetPlusDialog({ open, onOpenChange, prices, onPaid }: { open: boolean; 
         <Button className="w-full" disabled={busy} onClick={() => void pay()}>
           {busy ? "Waiting for payment…" : `Continue to payment · ${rupees(prices[period])}`}
         </Button>
-        <p className="text-center text-xs text-muted-foreground">You’ll confirm the payment with Razorpay. Plus starts as soon as it goes through.</p>
+        <p className="text-center text-xs text-muted-foreground">
+          You’ll confirm the payment with Razorpay. Plus starts as soon as it goes through. By continuing you agree to the{" "}
+          <Link href="/terms" className="underline underline-offset-2 hover:text-foreground">terms</Link> and{" "}
+          <Link href="/refunds" className="underline underline-offset-2 hover:text-foreground">refund policy</Link>.
+        </p>
       </DialogContent>
     </Dialog>
   );
