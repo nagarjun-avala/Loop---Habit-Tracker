@@ -81,6 +81,8 @@ export interface MeDto {
   reminderEnabled: boolean;
   /** 24-hour "HH:mm" */
   reminderTime: string;
+  /** "12h", "24h", or null for the region's own clock. */
+  timeFormat?: "12h" | "24h" | null;
 }
 
 export interface WeekResponse {

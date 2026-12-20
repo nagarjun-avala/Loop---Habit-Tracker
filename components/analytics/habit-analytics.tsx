@@ -1,5 +1,6 @@
 "use client";
 
+import { formatWeekdayShort } from "@/lib/format";
 import * as React from "react";
 import Link from "next/link";
 import { ArrowDown, ArrowUp, Droplet, TrendingUp } from "lucide-react";
@@ -130,9 +131,7 @@ function TrendChart({ stats }: { stats: HabitStats }) {
             {!weekly && i === last
               ? "Today"
               : pts.length <= 7
-                ? new Date(`${p.date}T00:00:00`).toLocaleDateString("en", {
-                    weekday: "short",
-                  })
+                ? formatWeekdayShort(p.date)
                 : formatShortDate(p.date).replace(/^\w+ /, "")}
           </text>
         ))}

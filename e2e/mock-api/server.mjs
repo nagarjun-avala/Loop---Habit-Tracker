@@ -236,7 +236,7 @@ function dayStats(u, date) {
   return { total, done, percent: total ? Math.round((done / total) * 100) : 0 };
 }
 const avg = (days) => { const real = days.filter((d) => d.total > 0); return real.length ? Math.round(real.reduce((s, d) => s + d.percent, 0) / real.length) : null; };
-const userDto = (u) => ({ id: u.id, email: u.email, emailVerified: u.emailVerified, pendingEmail: u.pendingEmail, name: u.name, timezone: u.timezone, locale: u.locale, weekStartsOn: u.weekStartsOn, reminderEnabled: u.reminderEnabled, reminderTime: u.reminderTime });
+const userDto = (u) => ({ id: u.id, email: u.email, emailVerified: u.emailVerified, pendingEmail: u.pendingEmail, name: u.name, timezone: u.timezone, locale: u.locale, weekStartsOn: u.weekStartsOn, reminderEnabled: u.reminderEnabled, reminderTime: u.reminderTime, timeFormat: u.timeFormat ?? null });
 
 function readBody(req) { return new Promise((resolve) => { let b = ""; req.on("data", (c) => (b += c)); req.on("end", () => { try { resolve(b ? JSON.parse(b) : {}); } catch { resolve({}); } }); }); }
 const cookieOf = (req) => /(?:^|;\s*)loop_session=([^;]+)/.exec(req.headers.cookie ?? "")?.[1];
@@ -667,7 +667,7 @@ async function route(req, res, url, user) {
   if (path === "/api/v1/me") {
     const u = need();
     if (m === "GET") return [200, userDto(u)];
-    if (m === "PATCH") { for (const k of ["name", "timezone", "reminderEnabled", "reminderTime", "locale", "weekStartsOn"]) if (k in body) u[k] = body[k]; return [200, userDto(u)]; }
+    if (m === "PATCH") { for (const k of ["name", "timezone", "reminderEnabled", "reminderTime", "locale", "timeFormat", "weekStartsOn"]) if (k in body) u[k] = body[k]; return [200, userDto(u)]; }
     if (m === "DELETE") { if (body.password !== u.password) throw new HttpError(403, "WRONG_PASSWORD", "Password is incorrect"); S.users.delete(u.email); res.setHeader("Set-Cookie", "loop_session=; Path=/; Max-Age=0"); return [204]; }
   }
   if (m === "POST" && path === "/api/v1/me/password") { const u = need(); if (body.currentPassword !== u.password) throw new HttpError(403, "WRONG_PASSWORD", "Password is incorrect"); u.password = body.newPassword; return [204]; }

@@ -1,5 +1,6 @@
 "use client";
 
+import { formatInstantTime } from "@/lib/format";
 import * as React from "react";
 import { ChevronDown, Droplet, Plus, Settings2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -17,7 +18,7 @@ import { WaterSetupDialog } from "./water-setup-dialog";
 const QUICK_ADD = [250, 500, 1000];
 const QUICK =
   "flex min-h-10 flex-1 items-center justify-center gap-1 rounded-xl border bg-secondary text-sm font-semibold transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
-const timeOf = (iso: string) => new Date(iso).toLocaleTimeString("en", { hour: "numeric", minute: "2-digit" });
+const timeOf = (iso: string) => formatInstantTime(iso);
 
 interface WaterCardProps {
   /** The day being looked at on the Today page. */

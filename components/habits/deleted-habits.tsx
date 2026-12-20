@@ -1,5 +1,6 @@
 "use client";
 
+import { formatInstantDay } from "@/lib/format";
 import * as React from "react";
 import { RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -13,7 +14,7 @@ import { colorFrom, iconFrom } from "@/lib/habit-look";
 import { formatTimeInput } from "@/lib/time";
 import { HabitBadge } from "./habit-badge";
 
-const deletedOn = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+const deletedOn = (iso: string) => formatInstantDay(iso);
 
 /** Habits you deleted, with a way to bring each one back (history and streak included). Hidden when there are none. */
 export function DeletedHabits() {

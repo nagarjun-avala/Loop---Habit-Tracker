@@ -18,6 +18,7 @@ import { BreakSetting } from "./break-setting";
 import { DataExport } from "./data-export";
 import { DeleteAccountDialog } from "./delete-account-dialog";
 import { InstallApp } from "./install-app";
+import { LanguageRegionSetting } from "./language-region-setting";
 import { SignedInDevices } from "./signed-in-devices";
 import { SleepGoalSetting } from "./sleep-goal-setting";
 import { WaterSetting } from "./water-setting";
@@ -49,6 +50,10 @@ export function SettingsView() {
 
         <SectionCard title="Sleep goal" description="What the Sleep card on Today and the Sleep analytics measure each day against." className="lg:col-span-2">
           <SleepGoalSetting />
+        </SectionCard>
+
+        <SectionCard title="Language and region" description="How dates, times and numbers look across Loop and in reminder emails.">
+          <LanguageRegionSetting />
         </SectionCard>
 
         <SectionCard title="Daily reminder" description="We’ll email you at this time on days you still have habits left, in your own time zone. Habits with their own reminder times get those instead. Turning this off stops all reminder emails.">
