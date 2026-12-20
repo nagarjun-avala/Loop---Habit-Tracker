@@ -9,7 +9,7 @@ import { notify } from "@/lib/notify";
 type Format = "json" | "csv";
 
 /** Saves a file the page already holds, as if it were a normal download. */
-function save(blob: Blob, filename: string) {
+export function save(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
