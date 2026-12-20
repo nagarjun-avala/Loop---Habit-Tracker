@@ -238,7 +238,70 @@ function dayStats(u, date) {
 const avg = (days) => { const real = days.filter((d) => d.total > 0); return real.length ? Math.round(real.reduce((s, d) => s + d.percent, 0) / real.length) : null; };
 const userDto = (u) => ({ id: u.id, email: u.email, emailVerified: u.emailVerified, pendingEmail: u.pendingEmail, name: u.name, timezone: u.timezone, locale: u.locale, weekStartsOn: u.weekStartsOn, reminderEnabled: u.reminderEnabled, reminderTime: u.reminderTime, timeFormat: u.timeFormat ?? null });
 
-function readBody(req) { return new Promise((resolve) => { let b = ""; req.on("data", (c) => (b += c)); req.on("end", () => { try { resolve(b ? JSON.parse(b) : {}); } catch { resolve({}); } }); }); }
+// the parsed JSON body; the raw text rides along (not enumerable) for file uploads like import
+function readBody(req) { return new Promise((resolve) => { let b = ""; req.on("data", (c) => (b += c)); req.on("end", () => { let o = {}; try { o = b ? JSON.parse(b) : {}; } catch { o = {}; } if (!o || typeof o !== "object") o = {}; Object.defineProperty(o, "__raw", { value: b }); resolve(o); }); }); }
+
+// ---------- import (a small stand-in for loop-server/src/lib/import: Loop JSON backups and date,habit CSVs) ----------
+function readImport(raw) {
+  const dropped = { future: 0, tooOld: 0, unreadable: 0 };
+  const habits = [];
+  const add = (name, kind = "build") => { let h = habits.find((x) => x.name.toLowerCase() === name.toLowerCase()); if (!h) habits.push((h = { key: habits.length, name, kind, done: new Set(), skips: new Set(), slips: new Set() })); return h; };
+  const ok = (d) => { if (!/^\d{4}-\d{2}-\d{2}$/.test(d ?? "")) return (dropped.unreadable++, null); if (d > TODAY) return (dropped.future++, null); if (d < "2000-01-01") return (dropped.tooOld++, null); return d; };
+  const text = (raw ?? "").replace(/^\uFEFF/, "");
+  if (!text.trim()) throw bad("That file is empty.");
+  if (text.trimStart().startsWith("{")) {
+    let data; try { data = JSON.parse(text); } catch { throw bad("This JSON file looks damaged."); }
+    if (data?.format !== "loop-export") throw bad("This JSON file isn't a Loop backup.");
+    const byId = new Map();
+    for (const h of data.habits ?? []) if (!h.deletedAt) byId.set(h.id, add(h.name, h.kind === "break" ? "break" : "build"));
+    for (const c of data.checkIns ?? []) { const h = byId.get(c.habitId), d = ok(c.date); if (h && d) h.done.add(d); }
+    for (const c of data.skips ?? []) { const h = byId.get(c.habitId), d = ok(c.date); if (h && d) h.skips.add(d); }
+    for (const c of data.slips ?? []) { const h = byId.get(c.habitId), d = ok(c.date); if (h && d) h.slips.add(d); }
+    return { source: "loop-json", habits, dropped, extras: { pauses: (data.pauses ?? []).length, tasks: (data.tasks ?? []).length, waterEntries: (data.water?.entries ?? []).length, sleepEntries: (data.sleep?.entries ?? []).length } };
+  }
+  const [head, ...lines] = text.split(/\r?\n/).filter((l) => l.trim());
+  const cols = (head ?? "").toLowerCase().split(",").map((c) => c.trim());
+  if (!cols.includes("date") || !cols.includes("habit")) throw bad("Loop couldn't read this CSV. It needs a header row with at least “date” and “habit” columns. Download the template to see the layout.");
+  for (const line of lines) {
+    const cells = line.split(","), get = (k) => (cells[cols.indexOf(k)] ?? "").trim();
+    const d = ok(get("date")); const name = get("habit"); if (!name) { dropped.unreadable++; continue; }
+    const h = add(name); if (!d) continue;
+    const st = get("status").toLowerCase();
+    if (st === "skipped" || st === "skip") h.skips.add(d); else if (st === "slipped") h.slips.add(d); else h.done.add(d);
+  }
+  return { source: "csv", habits, dropped, extras: { pauses: 0, tasks: 0, waterEntries: 0, sleepEntries: 0 } };
+}
+function importPreview(u, file) {
+  const match = (h) => u.habits.find((e) => e.name.toLowerCase() === h.name.toLowerCase() && (e.kind ?? "build") === h.kind) ?? null;
+  return {
+    source: file.source,
+    habits: file.habits.map((h) => { const ds = [...h.done, ...h.skips, ...h.slips].sort(); const m = match(h); return { key: h.key, name: h.name, kind: h.kind, checkIns: h.kind === "break" ? 0 : h.done.size, skips: h.skips.size, slips: h.slips.size, notes: 0, from: ds[0] ?? null, to: ds.at(-1) ?? null, match: m ? { id: m.id, name: m.name } : null }; }),
+    existing: u.habits.map((e) => ({ id: e.id, name: e.name, kind: e.kind ?? "build" })),
+    extras: file.extras, dropped: file.dropped,
+  };
+}
+function runImport(u, file, header) {
+  const choices = new Map();
+  for (const part of (header ?? "").split(";").filter(Boolean)) { const m = /^(\d+)=(new|skip|merge:(\w+))$/.exec(part.trim()); if (!m) throw bad("Unreadable import choices"); choices.set(Number(m[1]), m[3] ? { action: "merge", into: m[3] } : { action: m[2] }); }
+  const sum = { habitsAdded: 0, habitsMerged: 0, checkIns: 0, amounts: 0, skips: 0, slips: 0, notes: 0, pauses: 0, tasks: 0, waterEntries: 0, sleepEntries: 0, alreadyThere: 0, dropped: file.dropped };
+  for (const h of file.habits) {
+    const preview = importPreview(u, { ...file, habits: [h] }).habits[0];
+    const c = choices.get(h.key) ?? (preview.match ? { action: "merge", into: preview.match.id } : { action: "new" });
+    if (c.action === "skip") continue;
+    let target;
+    if (c.action === "merge") { target = u.habits.find((e) => e.id === c.into); if (!target) throw bad(`Pick a habit to merge “${h.name}” into`); sum.habitsMerged++; }
+    else {
+      const first = [...h.done, ...h.skips, ...h.slips].sort()[0] ?? TODAY;
+      target = h.kind === "break" ? { id: `h${S.nextId++}`, kind: "break", name: h.name, group: "Anytime", time: null, schedule: { type: "daily" }, goal: null, icon: null, color: null, reminders: [], createdOn: first, cleanSince: first, slips: new Set() } : { id: `h${S.nextId++}`, name: h.name, group: "Anytime", time: null, schedule: { type: "daily" }, goal: null, icon: null, color: null, reminders: [], amounts: new Map(), created: first, dates: new Set() };
+      if (h.kind === "break") syncClean(target);
+      u.habits.push(target); sum.habitsAdded++;
+    }
+    if (isBreak(target)) { for (const d of h.slips) { if (target.slips.has(d)) sum.alreadyThere++; else { target.slips.add(d); sum.slips++; } } syncClean(target); continue; }
+    for (const d of h.done) { if (target.dates.has(d)) sum.alreadyThere++; else { target.dates.add(d); sum.checkIns++; if (d < target.created) target.created = d; } }
+    for (const d of h.skips) if (!target.dates.has(d) && !(target.skips ?? new Set()).has(d)) { (target.skips ??= new Set()).add(d); sum.skips++; }
+  }
+  return sum;
+}
 const cookieOf = (req) => /(?:^|;\s*)loop_session=([^;]+)/.exec(req.headers.cookie ?? "")?.[1];
 const sessionUser = (req) => { const email = S.sessions.get(cookieOf(req) ?? ""); return email ? S.users.get(email) : undefined; };
 
@@ -633,6 +696,8 @@ async function route(req, res, url, user) {
     if (p.from >= TODAY) S.pauses = S.pauses.filter((x) => x !== p); else p.to = addDays(TODAY, -1);
     return [204];
   }
+  if (path === "/api/v1/me/import/preview" && m === "POST") return [200, importPreview(need(), readImport(body.__raw))];
+  if (path === "/api/v1/me/import" && m === "POST") { const u = need(); return [200, runImport(u, readImport(body.__raw), req.headers["x-import-choices"])]; }
   if (path === "/api/v1/me/export" && m === "GET") {
     const u = need();
     const format = url.searchParams.get("format") ?? "json";
