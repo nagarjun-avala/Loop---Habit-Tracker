@@ -83,6 +83,14 @@ export interface MeDto {
   reminderTime: string;
   /** "12h", "24h", or null for the region's own clock. */
   timeFormat?: "12h" | "24h" | null;
+  /** Signing in with a password also needs an authenticator app code. */
+  twoStepEnabled?: boolean;
+}
+
+export interface TwoStepStatus {
+  enabled: boolean;
+  enabledAt: string | null;
+  backupCodesLeft: number;
 }
 
 export interface WeekResponse {

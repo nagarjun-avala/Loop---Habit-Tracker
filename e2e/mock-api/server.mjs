@@ -236,7 +236,7 @@ function dayStats(u, date) {
   return { total, done, percent: total ? Math.round((done / total) * 100) : 0 };
 }
 const avg = (days) => { const real = days.filter((d) => d.total > 0); return real.length ? Math.round(real.reduce((s, d) => s + d.percent, 0) / real.length) : null; };
-const userDto = (u) => ({ id: u.id, email: u.email, emailVerified: u.emailVerified, pendingEmail: u.pendingEmail, name: u.name, timezone: u.timezone, locale: u.locale, weekStartsOn: u.weekStartsOn, reminderEnabled: u.reminderEnabled, reminderTime: u.reminderTime, timeFormat: u.timeFormat ?? null });
+const userDto = (u) => ({ id: u.id, email: u.email, emailVerified: u.emailVerified, pendingEmail: u.pendingEmail, name: u.name, timezone: u.timezone, locale: u.locale, weekStartsOn: u.weekStartsOn, reminderEnabled: u.reminderEnabled, reminderTime: u.reminderTime, timeFormat: u.timeFormat ?? null, twoStepEnabled: !!u.twoStep });
 
 // the parsed JSON body; the raw text rides along (not enumerable) for file uploads like import
 function readBody(req) { return new Promise((resolve) => { let b = ""; req.on("data", (c) => (b += c)); req.on("end", () => { let o = {}; try { o = b ? JSON.parse(b) : {}; } catch { o = {}; } if (!o || typeof o !== "object") o = {}; Object.defineProperty(o, "__raw", { value: b }); resolve(o); }); }); }
@@ -304,6 +304,10 @@ function runImport(u, file, header) {
 }
 const cookieOf = (req) => /(?:^|;\s*)loop_session=([^;]+)/.exec(req.headers.cookie ?? "")?.[1];
 const sessionUser = (req) => { const email = S.sessions.get(cookieOf(req) ?? ""); return email ? S.users.get(email) : undefined; };
+
+const MOCK_SECRET = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP";
+const MOCK_TOTP = "123456";
+const MOCK_BACKUP_CODES = ["7Q4K-9XRM", "M6HF-3BZC", "T4NE-7GDS", "B5YH-6RFT", "H7AS-4QJD", "D2LP-8WTN", "R9VJ-5KQA", "X8CW-2PLM", "K3ZU-9NVE", "P2MG-8CXL"];
 
 class HttpError extends Error { constructor(status, code, message) { super(message); this.status = status; this.code = code; } }
 const bad = (message) => new HttpError(400, "VALIDATION_ERROR", message);
@@ -663,8 +667,35 @@ async function route(req, res, url, user) {
   if (m === "POST" && path === "/api/v1/auth/login") {
     const u = S.users.get((body.email ?? "").trim().toLowerCase());
     if (!u || u.password !== body.password) throw new HttpError(401, "INVALID_CREDENTIALS", "Incorrect email or password");
+    if (u.twoStep) {
+      const ticket = randomBytes(16).toString("hex");
+      S.twoStepTickets ??= new Map();
+      S.twoStepTickets.set(ticket, u.email);
+      res.setHeader("Set-Cookie", `loop_two_step=${ticket}; Path=/; HttpOnly; SameSite=Lax`);
+      return [200, { twoStepRequired: true }];
+    }
     newSession(res, u.email, req.headers["user-agent"] ?? null);
     return [200, userDto(u)];
+  }
+  // Two-step stand-in: the app code is always MOCK_TOTP; backup codes are made at setup.
+  if (m === "POST" && path === "/api/v1/auth/two-step") {
+    const ticket = /(?:^|;\s*)loop_two_step=([^;]+)/.exec(req.headers.cookie ?? "")?.[1];
+    const email = ticket && S.twoStepTickets?.get(ticket);
+    const u = email && S.users.get(email);
+    if (!u || !u.twoStep) throw new HttpError(401, "TWO_STEP_EXPIRED", "That took too long. Sign in again.");
+    let usedBackupCode = false;
+    if (body.code) {
+      if (body.code !== MOCK_TOTP) throw bad("That code didn’t work. 4 tries left.");
+    } else {
+      const c = String(body.backupCode ?? "").toUpperCase().replace(/[\s-]/g, "");
+      const i = u.twoStep.codes.findIndex((x) => x.replace("-", "") === c);
+      if (i < 0) throw bad("That backup code didn’t work. 4 tries left.");
+      u.twoStep.codes.splice(i, 1);
+      usedBackupCode = true;
+    }
+    S.twoStepTickets.delete(ticket);
+    newSession(res, u.email, req.headers["user-agent"] ?? null);
+    return [200, { ...userDto(u), usedBackupCode, backupCodesLeft: u.twoStep.codes.length }];
   }
   if (m === "POST" && path === "/api/v1/auth/logout") { S.sessions.delete(cookieOf(req) ?? ""); res.setHeader("Set-Cookie", "loop_session=; Path=/; Max-Age=0"); return [204];
   }
@@ -734,6 +765,30 @@ async function route(req, res, url, user) {
     if (m === "GET") return [200, userDto(u)];
     if (m === "PATCH") { for (const k of ["name", "timezone", "reminderEnabled", "reminderTime", "locale", "timeFormat", "weekStartsOn"]) if (k in body) u[k] = body[k]; return [200, userDto(u)]; }
     if (m === "DELETE") { if (body.password !== u.password) throw new HttpError(403, "WRONG_PASSWORD", "Password is incorrect"); S.users.delete(u.email); res.setHeader("Set-Cookie", "loop_session=; Path=/; Max-Age=0"); return [204]; }
+  }
+  if (path.startsWith("/api/v1/me/two-step")) {
+    const u = need();
+    const wrongPassword = () => { if (body.password !== u.password) throw new HttpError(403, "WRONG_PASSWORD", "Password is incorrect"); };
+    const status = () => ({ enabled: !!u.twoStep, enabledAt: u.twoStep?.since ?? null, backupCodesLeft: u.twoStep?.codes.length ?? 0 });
+    if (m === "GET" && path === "/api/v1/me/two-step") return [200, status()];
+    if (m === "POST" && path === "/api/v1/me/two-step/setup") {
+      wrongPassword();
+      u.pendingTwoStep = true;
+      return [200, { secret: MOCK_SECRET, otpauthUrl: `otpauth://totp/Loop%3A${encodeURIComponent(u.email)}?secret=${MOCK_SECRET}&issuer=Loop&algorithm=SHA1&digits=6&period=30` }];
+    }
+    if (m === "POST" && path === "/api/v1/me/two-step/enable") {
+      if (!u.pendingTwoStep) throw bad("Start the setup again");
+      if (body.code !== MOCK_TOTP) throw bad("That code didn’t work. Check the time on your phone and try the newest code.");
+      u.pendingTwoStep = false;
+      u.twoStep = { since: new Date().toISOString(), codes: [...MOCK_BACKUP_CODES] };
+      return [200, { backupCodes: u.twoStep.codes }];
+    }
+    if (m === "POST" && path === "/api/v1/me/two-step/disable") { wrongPassword(); u.twoStep = null; return [204]; }
+    if (m === "POST" && path === "/api/v1/me/two-step/backup-codes") {
+      wrongPassword();
+      u.twoStep.codes = MOCK_BACKUP_CODES.map((c) => { const r = c.replace("-", "").split("").reverse().join(""); return `${r.slice(0, 4)}-${r.slice(4)}`; });
+      return [200, { backupCodes: u.twoStep.codes }];
+    }
   }
   if (m === "POST" && path === "/api/v1/me/password") { const u = need(); if (body.currentPassword !== u.password) throw new HttpError(403, "WRONG_PASSWORD", "Password is incorrect"); u.password = body.newPassword; return [204]; }
   if (m === "POST" && path === "/api/v1/me/email") { const u = need(); if (body.password !== u.password) throw new HttpError(403, "WRONG_PASSWORD", "Password is incorrect"); u.pendingEmail = body.newEmail; return [204]; }

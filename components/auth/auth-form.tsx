@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/lib/auth-context";
+import { TwoStepForm } from "./two-step-form";
 
 const COPY = {
   login: { title: "Welcome back", cta: "Log in", alt: "New to Loop?", altLink: "Create an account", href: "/register" },
@@ -25,6 +26,7 @@ export function AuthForm({ mode }: { mode: keyof typeof COPY }) {
   const [password, setPassword] = React.useState("");
   const [error, setError] = React.useState<string>();
   const [submitting, setSubmitting] = React.useState(false);
+  const [needsCode, setNeedsCode] = React.useState(false);
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -35,14 +37,33 @@ export function AuthForm({ mode }: { mode: keyof typeof COPY }) {
     setSubmitting(true);
     setError(undefined);
     try {
-      if (mode === "login") await login(email.trim(), password);
-      else await register({ email: email.trim(), password, name: name.trim() || undefined });
+      if (mode === "login") {
+        if ((await login(email.trim(), password)) === "two-step") {
+          setNeedsCode(true);
+          setSubmitting(false);
+          return;
+        }
+      } else await register({ email: email.trim(), password, name: name.trim() || undefined });
       router.replace("/");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong. Try again.");
       setSubmitting(false);
     }
   };
+
+  if (needsCode) {
+    return (
+      <Card className="w-full max-w-sm">
+        <TwoStepForm
+          onDone={() => router.replace("/")}
+          onCancel={() => {
+            setNeedsCode(false);
+            setPassword("");
+          }}
+        />
+      </Card>
+    );
+  }
 
   return (
     <Card className="w-full max-w-sm">

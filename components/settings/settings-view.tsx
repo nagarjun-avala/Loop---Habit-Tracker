@@ -13,7 +13,6 @@ import { useSettings } from "@/lib/settings-context";
 import { AppearanceSetting } from "./appearance-setting";
 import { api } from "@/lib/api";
 import { ChangeEmailDialog } from "./change-email-dialog";
-import { ChangePasswordDialog } from "./change-password-dialog";
 import { BreakSetting } from "./break-setting";
 import { DataExport } from "./data-export";
 import { ImportDialog } from "./import-dialog";
@@ -21,6 +20,7 @@ import { DeleteAccountDialog } from "./delete-account-dialog";
 import { InstallApp } from "./install-app";
 import { LanguageRegionSetting } from "./language-region-setting";
 import { SignedInDevices } from "./signed-in-devices";
+import { SignInSecurity } from "./two-step-setting";
 import { SleepGoalSetting } from "./sleep-goal-setting";
 import { WaterSetting } from "./water-setting";
 import { WeekStartSetting } from "./week-start-setting";
@@ -93,7 +93,6 @@ export function SettingsView() {
           )}
           <div className="flex flex-wrap gap-3">
             <ChangeEmailDialog trigger={<Button variant="outline">Change email</Button>} />
-            <ChangePasswordDialog trigger={<Button variant="outline">Change password</Button>} />
             <Button variant="outline" onClick={() => void flush().then(logout)}>
               <LogOut className="h-4 w-4" aria-hidden /> Log out
             </Button>
@@ -108,6 +107,10 @@ export function SettingsView() {
 
         <SectionCard title="Take a break" description="Going away or unwell? Nothing is expected on these days, your streaks are kept, and no reminders are sent.">
           <BreakSetting />
+        </SectionCard>
+
+        <SectionCard title="Sign-in and security" description="How you sign in to Loop.">
+          <SignInSecurity />
         </SectionCard>
 
         <SectionCard title="Signed-in devices" description="Browsers where you're signed in to Loop. Sign out any you don't recognise.">
