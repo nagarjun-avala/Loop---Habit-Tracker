@@ -1,5 +1,6 @@
 "use client";
 
+import { formatNumber, formatRegion } from "@/lib/format";
 import * as React from "react";
 import { FileUp, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -20,8 +21,8 @@ const SOURCE_LABEL: Record<ImportPreview["source"], string> = {
 const TEMPLATE = "date,habit,status,amount,note\r\n2026-12-01,Read 20 pages,done,,\r\n2026-12-01,Drink water,,8,\r\n2026-12-02,Read 20 pages,skipped,,Travelling\r\n2026-12-02,Drink water,,6,\r\n";
 
 const selectClass = "h-9 max-w-full rounded-xl border border-input bg-card px-2.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
-const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
-const month = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
+const plural = (n: number, one: string, many = `${one}s`) => `${formatNumber(n)} ${n === 1 ? one : many}`;
+const month = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString(formatRegion(), { month: "short", year: "numeric", timeZone: "UTC" });
 const range = (from: string | null, to: string | null) => (!from || !to ? "No days" : month(from) === month(to) ? month(from) : `${month(from)} – ${month(to)}`);
 
 /** "new", "skip", or the id of an existing habit to merge into. */
@@ -261,7 +262,7 @@ function SummaryView({ summary: s }: { summary: ImportSummary }) {
           {shown.map(([label, n]) => (
             <div key={label}>
               <dt className="text-muted-foreground">{label}</dt>
-              <dd className="font-display text-xl font-semibold">{n.toLocaleString("en")}</dd>
+              <dd className="font-display text-xl font-semibold">{formatNumber(n)}</dd>
             </div>
           ))}
         </dl>
