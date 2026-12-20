@@ -188,3 +188,29 @@ export interface HabitStats {
   water: { metPercent: number; missedPercent: number; metDays: number; missedDays: number } | null;
   habits: { id: string; rate: number | null; countedDays: number }[];
 }
+
+/** POST /me/import/preview: what an imported file holds, before anything is saved. */
+export interface ImportPreview {
+  source: "loop-json" | "loop-csv" | "loop-habit-tracker" | "csv";
+  habits: { key: number; name: string; kind: "build" | "break"; checkIns: number; skips: number; slips: number; notes: number; from: string | null; to: string | null; match: { id: string; name: string } | null }[];
+  existing: { id: string; name: string; kind: "build" | "break" }[];
+  extras: { pauses: number; tasks: number; waterEntries: number; sleepEntries: number };
+  dropped: { future: number; tooOld: number; unreadable: number };
+}
+
+/** POST /me/import: what was added. */
+export interface ImportSummary {
+  habitsAdded: number;
+  habitsMerged: number;
+  checkIns: number;
+  amounts: number;
+  skips: number;
+  slips: number;
+  notes: number;
+  pauses: number;
+  tasks: number;
+  waterEntries: number;
+  sleepEntries: number;
+  alreadyThere: number;
+  dropped: { future: number; tooOld: number; unreadable: number };
+}

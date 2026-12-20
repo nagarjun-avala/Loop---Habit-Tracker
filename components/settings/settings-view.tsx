@@ -15,6 +15,7 @@ import { api } from "@/lib/api";
 import { ChangeEmailDialog } from "./change-email-dialog";
 import { BreakSetting } from "./break-setting";
 import { DataExport } from "./data-export";
+import { ImportDialog } from "./import-dialog";
 import { DeleteAccountDialog } from "./delete-account-dialog";
 import { InstallApp } from "./install-app";
 import { SignedInDevices } from "./signed-in-devices";
@@ -111,8 +112,13 @@ export function SettingsView() {
           <SignedInDevices />
         </SectionCard>
 
-        <SectionCard title="Your data" description="Download everything you’ve put into Loop: habits (deleted ones too), check-ins, counts, skips, notes and breaks. CSV comes as a ZIP of spreadsheets; JSON is one file for other apps.">
+        <SectionCard title="Your data" description="Download everything you’ve put into Loop, or bring habits in from a file. CSV comes as a ZIP of spreadsheets; JSON is one file that Loop can import again.">
           <DataExport />
+          <div className="mt-5 border-t pt-4">
+            <p className="text-sm font-semibold">Import</p>
+            <p className="mb-3 text-sm text-muted-foreground">Loop backups, Loop Habit Tracker (Android) exports and spreadsheets (CSV). Nothing is deleted.</p>
+            <ImportDialog />
+          </div>
         </SectionCard>
 
         <InstallApp />
