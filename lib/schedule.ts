@@ -24,7 +24,8 @@ export function describeSchedule(s: Schedule): string {
 }
 
 /** "12 day streak" / "3 week streak" / "No streak". A custom habit counts its own days in a row: "4 in a row". */
-export const streakLabel = (h: Pick<Habit, "streak" | "streakUnit"> & { schedule?: Schedule }) =>
+export const streakLabel = (h: Pick<Habit, "streak" | "streakUnit"> & { schedule?: Schedule; kind?: Habit["kind"] }) =>
+  h.kind === "break" ? `${h.streak} ${h.streak === 1 ? "day" : "days"} clean` :
   h.streak <= 0 ? "No streak" : h.schedule?.type === "custom" ? `${h.streak} in a row` : `${h.streak} ${h.streakUnit} streak`;
 
 /** Does this habit count on the day shown? (expected, or done anyway) */

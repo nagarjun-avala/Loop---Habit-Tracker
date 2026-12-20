@@ -15,15 +15,16 @@ import type { Habit } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { HabitBadge } from "./habit-badge";
 
-/** A month calendar for one habit: tap any day since it was created to mark it done or not done. */
+/** A month calendar for one habit: tap any day since it was created to mark it done or not done (for a habit to break: clean or slipped). */
 export function HabitCalendarDialog({ habit, trigger, historyLink = true }: { habit: Habit; trigger: React.ReactNode; historyLink?: boolean }) {
   const { today, syncToday } = useHabits();
   const { user } = useAuth();
   const weekStartsOn = user?.weekStartsOn ?? 1;
+  const breaking = habit.kind === "break";
 
   const [open, setOpen] = React.useState(false);
   const [month, setMonth] = React.useState("");
-  const [data, setData] = React.useState<{ month: string; dates: Set<string>; notes: Map<string, string> } | null>(null);
+  const [data, setData] = React.useState<{ month: string; dates: Set<string>; slips: Set<string>; notes: Map<string, string> } | null>(null);
   const [startDate, setStartDate] = React.useState("");
   const [error, setError] = React.useState<string>();
   const inFlight = React.useRef(new Set<string>());
@@ -45,7 +46,7 @@ export function HabitCalendarDialog({ habit, trigger, historyLink = true }: { ha
       .get<MonthCompletions>(`/habits/${habit.id}/completions?month=${month}`)
       .then((r) => {
         if (cancelled) return;
-        setData({ month: r.month, dates: new Set(r.dates), notes: new Map((r.notes ?? []).map((n) => [n.date, n.text])) });
+        setData({ month: r.month, dates: new Set(r.dates), slips: new Set(r.slips ?? []), notes: new Map((r.notes ?? []).map((n) => [n.date, n.text])) });
         setStartDate(r.startDate);
       })
       .catch((e: Error) => !cancelled && setError(e.message));
@@ -59,18 +60,25 @@ export function HabitCalendarDialog({ habit, trigger, historyLink = true }: { ha
   const toggle = async (date: string) => {
     if (!ready || !data || inFlight.current.has(date)) return;
     inFlight.current.add(date);
-    const next = !data.dates.has(date);
+    // for a habit to break, a tap toggles a slip: a slipped day is not clean, an unslipped one is
+    const next = breaking ? data.slips.has(date) : !data.dates.has(date);
     const set = (on: boolean) =>
       setData((d) => {
         if (!d || d.month !== month) return d;
         const dates = new Set(d.dates);
+        const slips = new Set(d.slips);
         if (on) dates.add(date);
         else dates.delete(date);
-        return { ...d, dates };
+        if (breaking && on) slips.delete(date);
+        else if (breaking) slips.add(date);
+        return { ...d, dates, slips };
       });
     set(next);
     try {
-      if (next) await api.put<HabitDto>(`/habits/${habit.id}/completions/${date}`);
+      if (breaking) {
+        if (next) await api.del<HabitDto>(`/habits/${habit.id}/slips/${date}`);
+        else await api.put<HabitDto>(`/habits/${habit.id}/slips/${date}`);
+      } else if (next) await api.put<HabitDto>(`/habits/${habit.id}/completions/${date}`);
       else await api.del<HabitDto>(`/habits/${habit.id}/completions/${date}`);
       void syncToday(); // the streak shown elsewhere has changed
     } catch (e) {
@@ -84,6 +92,8 @@ export function HabitCalendarDialog({ habit, trigger, historyLink = true }: { ha
   const prevDisabled = !startDate || shiftMonth(month, -1) < startDate.slice(0, 7);
   const nextDisabled = !month || month >= today.slice(0, 7);
   const count = ready && data ? data.dates.size : 0;
+  const slipCount = ready && data ? data.slips.size : 0;
+  const monthName = month ? formatMonth(month).split(" ")[0] : "";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -91,10 +101,10 @@ export function HabitCalendarDialog({ habit, trigger, historyLink = true }: { ha
       <DialogContent>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2.5 pr-8">
-            <HabitBadge name={habit.name} icon={habit.icon} color={habit.color} size="sm" />
+            <HabitBadge name={habit.name} icon={habit.icon} color={habit.color} size="sm" breaking={breaking} />
             <span className="min-w-0 break-words">{habit.name}</span>
           </DialogTitle>
-          <DialogDescription>Tap a day to mark it done or not done.</DialogDescription>
+          <DialogDescription>{breaking ? "Every day is clean unless you slipped. Tap a day to log or undo a slip." : "Tap a day to mark it done or not done."}</DialogDescription>
         </DialogHeader>
 
         <div className="mb-3 flex items-center justify-between">
@@ -118,33 +128,38 @@ export function HabitCalendarDialog({ habit, trigger, historyLink = true }: { ha
               {(month ? monthGrid(month, weekStartsOn) : []).map((date, i) => {
                 if (!date) return <span key={`blank-${i}`} />;
                 const isDone = ready && !!data?.dates.has(date);
+                const isSlip = breaking && ready && !!data?.slips.has(date);
                 const note = ready ? data?.notes.get(date) : undefined;
                 const unavailable = date > today || date < startDate;
                 return (
                   <button
                     key={date}
                     type="button"
-                    aria-pressed={isDone}
-                    aria-label={`${formatLongDate(date)}: ${isDone ? "done" : "not done"}${note ? ", has a note" : ""}`}
+                    aria-pressed={breaking ? isSlip : isDone}
+                    aria-label={`${formatLongDate(date)}: ${breaking ? (isSlip ? "slipped" : isDone ? "clean" : "not tracked") : isDone ? "done" : "not done"}${note ? ", has a note" : ""}`}
                     title={note}
                     disabled={!ready || unavailable}
                     onClick={() => void toggle(date)}
                     className={cn(
                       "relative flex h-10 items-center justify-center rounded-xl text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                      isDone ? "bg-primary font-semibold text-primary-foreground" : "border bg-card hover:bg-muted",
-                      date === today && !isDone && "border-foreground",
+                      isDone ? "bg-primary font-semibold text-primary-foreground" : isSlip ? "bg-red-600 font-semibold text-white dark:bg-red-500" : "border bg-card hover:bg-muted",
+                      date === today && !isDone && !isSlip && "border-foreground",
                       (unavailable || !ready) && "cursor-not-allowed opacity-30 hover:bg-card"
                     )}
                   >
                     {Number(date.slice(8))}
-                    {note && <span aria-hidden className={cn("absolute bottom-1 h-1 w-1 rounded-full", isDone ? "bg-primary-foreground" : "bg-primary")} />}
+                    {note && <span aria-hidden className={cn("absolute bottom-1 h-1 w-1 rounded-full", isDone ? "bg-primary-foreground" : isSlip ? "bg-white" : "bg-primary")} />}
                   </button>
                 );
               })}
             </div>
             <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm">
               <p className="text-muted-foreground">
-                {ready ? `${count} ${count === 1 ? "day" : "days"} done in ${formatMonth(month).split(" ")[0]}` : "Loading…"}
+                {!ready
+                  ? "Loading…"
+                  : breaking
+                    ? `${count} clean, ${slipCount} ${slipCount === 1 ? "slip" : "slips"} in ${monthName}`
+                    : `${count} ${count === 1 ? "day" : "days"} done in ${monthName}`}
               </p>
               {historyLink && (
                 <Link href={`/habits/${habit.id}`} className="rounded-sm font-medium text-success hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">

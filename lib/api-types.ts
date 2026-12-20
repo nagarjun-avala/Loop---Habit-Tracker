@@ -30,6 +30,10 @@ export interface HabitDto {
   color?: string | null;
   /** Its own reminder times, 24-hour "HH:mm" sorted. Missing from an API older than habit reminders. */
   reminders?: string[];
+  /** Missing from an API older than habits to break (all habits were "build" then). */
+  kind?: "build" | "break";
+  cleanSince?: string | null;
+  slipped?: boolean;
 }
 
 /** A break from every habit, "from" to "to" inclusive. */
@@ -61,6 +65,7 @@ export interface ArchivedHabitDto {
   color?: string | null;
   /** When it was deleted (ISO instant). */
   archivedAt: string;
+  kind?: "build" | "break";
 }
 
 export interface MeDto {
@@ -105,6 +110,8 @@ export interface MonthCompletions {
   dates: string[];
   /** days in that month with a note, oldest first (missing from an API older than notes) */
   notes?: { date: string; text: string }[];
+  /** habits to break: days in that month with a slip (dates then holds the clean days) */
+  slips?: string[];
   /** first day a check-in makes sense (the day the habit was created) */
   startDate: string;
   today: string;

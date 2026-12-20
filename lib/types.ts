@@ -54,7 +54,15 @@ export interface Habit {
   color: HabitColor | null;
   /** Its own reminder times, 24-hour "HH:mm" sorted. Empty: none (it is in the daily reminder email). */
   reminders: string[];
+  /** "build": something to do. "break": something to stay away from, where `done` means clean (no slip) on the day shown. */
+  kind: HabitKind;
+  /** Habits to break: the first clean day "YYYY-MM-DD". Null for habits to build. */
+  cleanSince: string | null;
+  /** Habits to break: a slip was logged on the day shown. */
+  slipped: boolean;
 }
+
+export type HabitKind = "build" | "break";
 
 export interface DaySummary {
   label: string;

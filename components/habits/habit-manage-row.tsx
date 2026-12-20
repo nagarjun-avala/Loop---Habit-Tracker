@@ -3,6 +3,7 @@ import { Bell, CalendarDays, GripVertical, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { describeSchedule, streakLabel } from "@/lib/schedule";
 import { formatTimeInput } from "@/lib/time";
+import { formatShortDate } from "@/lib/calendar";
 import type { Habit } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { DeleteHabitDialog } from "./delete-habit-dialog";
@@ -55,11 +56,11 @@ export function HabitManageRow({ habit, dragHandle, dragging, style, ref }: Habi
           </button>
         )}
         {/* only where the name column has room (tablets, wide screens); Today and Analytics show it at every width */}
-        <HabitBadge name={habit.name} icon={habit.icon} color={habit.color} size="sm" className="mr-2 hidden sm:flex lg:max-xl:hidden" />
+        <HabitBadge name={habit.name} icon={habit.icon} color={habit.color} breaking={habit.kind === "break"} size="sm" className="mr-2 hidden sm:flex lg:max-xl:hidden" />
         <div className="min-w-0 flex-1">
           <p className="text-base font-medium sm:truncate">{habit.name}</p>
           <p className="text-sm text-muted-foreground sm:truncate">
-            {habit.time ?? "Any time"}
+            {habit.kind === "break" ? `Clean since ${formatShortDate(habit.cleanSince ?? "")}` : habit.time ?? "Any time"}
             {habit.goal && ` · Goal ${habit.goal.target}${habit.goal.unit ? ` ${habit.goal.unit}` : ""}`}
             {/* below laptop width there is no separate "how often" column, so it goes under the name */}
             {habit.schedule.type !== "daily" && <span className="lg:hidden"> · {schedule}</span>}
@@ -73,8 +74,8 @@ export function HabitManageRow({ habit, dragHandle, dragging, style, ref }: Habi
           </p>
         </div>
       </div>
-      <p className="hidden truncate text-sm text-muted-foreground lg:block" title={schedule}>{schedule}</p>
-      <StreakDots history={habit.history} className="hidden xl:flex" />
+      <p className="hidden truncate text-sm text-muted-foreground lg:block" title={schedule}>{habit.kind === "break" ? "To break" : schedule}</p>
+      <StreakDots history={habit.history} slips={habit.kind === "break"} className="hidden xl:flex" />
       <p className="hidden text-right text-sm font-semibold text-success sm:block">{streakLabel(habit)}</p>
       <div className="flex shrink-0 justify-end">
         <HabitCalendarDialog

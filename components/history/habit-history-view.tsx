@@ -19,7 +19,7 @@ import { useHabits } from "@/lib/habits-context";
 import { describeSchedule } from "@/lib/schedule";
 import { useApi } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
-import { LEGEND, STATUS_CLASS, STATUS_LABEL } from "./day-status";
+import { BREAK_LEGEND, BREAK_STATUS_LABEL, LEGEND, STATUS_CLASS, STATUS_LABEL } from "./day-status";
 import { MonthCalendar } from "./month-calendar";
 import { YearGrid } from "./year-grid";
 
@@ -28,7 +28,7 @@ type View = (typeof VIEWS)[number];
 
 const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? "" : "s"}`;
 const rateText = (t: Tally) => (t.rate === null ? "–" : `${t.rate}%`);
-const describeTally = (t: Tally) => (t.expected ? `${t.done} of ${plural(t.expected, "day")} done` : "Nothing expected yet");
+const describeTally = (t: Tally, breaking = false) => (t.expected ? `${t.done} of ${plural(t.expected, "day")} ${breaking ? "clean" : "done"}` : "Nothing expected yet");
 const runRange = (r: StreakRun) => (r.from === r.to ? formatDay(r.from) : `${formatDay(r.from)} – ${formatDay(r.to)}`);
 
 /** One habit's history: streaks, all-time and yearly rates, and a month or whole-year calendar coloured by what happened each day. */
@@ -59,6 +59,8 @@ export function HabitHistoryView({ id }: { id: string }) {
   const { allTime } = data;
   const best = allTime.bestStreak;
   const goal = habit.goal;
+  const breaking = habit.kind === "break";
+  const labels = breaking ? BREAK_STATUS_LABEL : STATUS_LABEL;
   const ready = data.year === year; // a new year is on its way; keep showing the last one until it lands
   const minMonth = `${data.firstYear}-01`;
   const maxMonth = data.today.slice(0, 7);
@@ -75,12 +77,16 @@ export function HabitHistoryView({ id }: { id: string }) {
         <BackLink />
         <header className="mt-3 flex flex-wrap items-center justify-between gap-4">
           <div className="flex min-w-0 items-center gap-3">
-            <HabitBadge name={habit.name} icon={habit.icon} color={habit.color} />
+            <HabitBadge name={habit.name} icon={habit.icon} color={habit.color} breaking={breaking} />
             <div className="min-w-0">
               <h1 className="break-words text-3xl font-semibold md:text-[40px] md:leading-tight">{habit.name}</h1>
               <p className="text-sm text-muted-foreground">
-                {describeSchedule(habit.schedule)}
-                {goal && ` · Goal ${goal.target}${goal.unit ? ` ${goal.unit}` : ""}`} · Since {formatDay(data.startDate)}
+                {breaking ? `Habit to break · Clean since ${formatDay(data.startDate)}` : (
+                  <>
+                    {describeSchedule(habit.schedule)}
+                    {goal && ` · Goal ${goal.target}${goal.unit ? ` ${goal.unit}` : ""}`} · Since {formatDay(data.startDate)}
+                  </>
+                )}
               </p>
             </div>
           </div>
@@ -97,13 +103,13 @@ export function HabitHistoryView({ id }: { id: string }) {
       </div>
 
       <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4 lg:gap-6">
-        <StatCard label="Current streak" value={plural(allTime.currentStreak, allTime.streakUnit)} caption={allTime.currentStreak > 0 ? "Keep it going" : "Start a new one today"} />
-        <StatCard tone="highlight" label="Best streak ever" value={best ? plural(best.length, best.unit) : "–"} caption={best ? runRange(best) : "No check-ins yet"} />
-        <StatCard label="All time" value={rateText(allTime)} caption={`${plural(allTime.checkIns, "check-in")} since ${formatDay(data.startDate)}`} />
-        <StatCard label={String(data.year)} value={rateText(data.yearTotal)} caption={describeTally(data.yearTotal)} />
+        <StatCard label={breaking ? "Clean run" : "Current streak"} value={plural(allTime.currentStreak, allTime.streakUnit)} caption={allTime.currentStreak > 0 ? "Keep it going" : breaking ? "A new run starts tomorrow" : "Start a new one today"} />
+        <StatCard tone="highlight" label={breaking ? "Best clean run" : "Best streak ever"} value={best ? plural(best.length, best.unit) : "–"} caption={best ? runRange(best) : breaking ? "No clean days yet" : "No check-ins yet"} />
+        <StatCard label="All time" value={rateText(allTime)} caption={`${plural(allTime.checkIns, breaking ? "clean day" : "check-in")} since ${formatDay(data.startDate)}`} />
+        <StatCard label={String(data.year)} value={rateText(data.yearTotal)} caption={describeTally(data.yearTotal, breaking)} />
       </div>
 
-      <SectionCard title="History" description="Skipped days and days off never count against you">
+      <SectionCard title="History" description={breaking ? "Every day is clean unless you logged a slip" : "Skipped days and days off never count against you"}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <SegmentedControl label="Show" value={view} options={VIEWS} onChange={setView} className="w-40" />
           <div className="flex items-center gap-1">
@@ -124,10 +130,10 @@ export function HabitHistoryView({ id }: { id: string }) {
             view === "Month" ? <MonthCalendarSkeleton /> : <YearGridSkeleton />
           ) : view === "Month" ? (
             <>
-              <MonthCalendar month={month} days={data.days} weekStartsOn={weekStartsOn} goal={goal} today={data.today} />
+              <MonthCalendar month={month} days={data.days} weekStartsOn={weekStartsOn} goal={goal} today={data.today} breaking={breaking} />
               {monthTally && (
                 <p className="mt-4 text-sm text-muted-foreground">
-                  <span className="font-semibold text-foreground">{rateText(monthTally)}</span> · {describeTally(monthTally)}
+                  <span className="font-semibold text-foreground">{rateText(monthTally)}</span> · {describeTally(monthTally, breaking)}
                   {amountText(monthTally.amount)}
                 </p>
               )}
@@ -136,7 +142,7 @@ export function HabitHistoryView({ id }: { id: string }) {
             <>
               <YearGrid months={data.months} days={data.days} weekStartsOn={weekStartsOn} onPickMonth={(m) => { setMonth(clamp(m)); setView("Month"); }} />
               <p className="mt-4 text-sm text-muted-foreground">
-                <span className="font-semibold text-foreground">{rateText(data.yearTotal)}</span> · {describeTally(data.yearTotal)}
+                <span className="font-semibold text-foreground">{rateText(data.yearTotal)}</span> · {describeTally(data.yearTotal, breaking)}
                 {amountText(data.yearTotal.amount)}
               </p>
             </>
@@ -144,10 +150,10 @@ export function HabitHistoryView({ id }: { id: string }) {
         </div>
 
         <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted-foreground" aria-label="Legend">
-          {LEGEND.map((s) => (
+          {(breaking ? BREAK_LEGEND : LEGEND).map((s) => (
             <li key={s} className="flex items-center gap-1.5">
               <span aria-hidden className={cn("h-3.5 w-3.5 rounded-[4px]", STATUS_CLASS[s])} />
-              {STATUS_LABEL[s][0]!.toUpperCase() + STATUS_LABEL[s].slice(1)}
+              {labels[s][0]!.toUpperCase() + labels[s].slice(1)}
             </li>
           ))}
         </ul>
