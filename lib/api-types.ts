@@ -81,6 +81,14 @@ export interface MeDto {
   reminderEnabled: boolean;
   /** 24-hour "HH:mm" */
   reminderTime: string;
+  /** Signing in with a password also needs an authenticator app code. */
+  twoStepEnabled?: boolean;
+}
+
+export interface TwoStepStatus {
+  enabled: boolean;
+  enabledAt: string | null;
+  backupCodesLeft: number;
 }
 
 export interface WeekResponse {
