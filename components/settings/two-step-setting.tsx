@@ -8,6 +8,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, Di
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
+import { formatInstantDay } from "@/lib/format";
 import type { TwoStepStatus } from "@/lib/api-types";
 import { useAuth } from "@/lib/auth-context";
 import { notify } from "@/lib/notify";
@@ -309,7 +310,7 @@ function ManageDialog({ open, onOpenChange, status, onChanged }: { open: boolean
     }
   };
 
-  const since = status.enabledAt ? new Date(status.enabledAt).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" }) : null;
+  const since = status.enabledAt ? formatInstantDay(status.enabledAt) : null;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

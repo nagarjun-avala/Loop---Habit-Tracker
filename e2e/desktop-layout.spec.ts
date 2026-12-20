@@ -69,7 +69,7 @@ for (const width of [1024, 1280, 1440, 1920]) {
       const top = async (name: string) => (await page.getByRole("heading", { name }).boundingBox())!.y;
       await expect(page.getByRole("heading", { name: "Profile" })).toBeVisible();
       expect(Math.abs((await top("Profile")) - (await top("Appearance")))).toBeLessThan(2);
-      expect(Math.abs((await top("Daily reminder")) - (await top("Account")))).toBeLessThan(2);
+      expect(Math.abs((await top("Language and region")) - (await top("Daily reminder")))).toBeLessThan(2);
     });
 
     test("Analytics: the week chart and the heatmap are the same height", async ({ signedIn: page }) => {

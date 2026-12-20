@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { TODAY_LABEL } from "@/lib/constants";
+import { formatTodayLabel } from "@/lib/format";
 
 /** Greeting and date label computed after mount, so SSR and first client render match. */
 export function useNow() {
@@ -12,7 +13,7 @@ export function useNow() {
       const d = new Date();
       const h = d.getHours();
       const greeting = h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
-      const dateLabel = d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+      const dateLabel = formatTodayLabel(d);
       setNow((n) => (n.greeting === greeting && n.dateLabel === dateLabel ? n : { greeting, dateLabel }));
     };
     update();

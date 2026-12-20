@@ -3,6 +3,7 @@
 import * as React from "react";
 import { api, ApiError, setUnauthorizedHandler } from "@/lib/api";
 import type { MeDto } from "@/lib/api-types";
+import { setFormatPrefs } from "@/lib/format";
 
 export type AuthStatus = "loading" | "authenticated" | "anonymous" | "error";
 
@@ -41,6 +42,14 @@ const AuthContext = React.createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = React.useState<MeDto | null>(null);
   const [status, setStatus] = React.useState<AuthStatus>("loading");
+  // Dates and times follow the account's region and clock from the first render of the app (lib/format.ts). Applied only when
+  // the account's values change, so a re-render with an older copy never undoes a change just made in Settings.
+  const appliedFormat = React.useRef("");
+  const formatKey = user ? `${user.locale}|${user.timeFormat ?? ""}` : "";
+  if (user && appliedFormat.current !== formatKey) {
+    appliedFormat.current = formatKey;
+    setFormatPrefs(user.locale, user.timeFormat ?? null);
+  }
 
   const signedOut = React.useCallback(() => {
     setUser(null);
@@ -85,7 +94,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const register = React.useCallback(async (input: { email: string; password: string; name?: string }) => {
     const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    await api.post("/auth/register", { ...input, timezone });
+    // the browser's language picks the region for dates and times (changeable in Settings)
+    await api.post("/auth/register", { ...input, timezone, locale: navigator.language });
     setUser(await confirmSession());
     setStatus("authenticated");
   }, []);

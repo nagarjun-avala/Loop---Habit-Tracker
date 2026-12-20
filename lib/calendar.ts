@@ -24,30 +24,5 @@ export function weekdayLabels(weekStartsOn: number): string[] {
   return Array.from({ length: 7 }, (_, i) => names[(weekStartsOn + i) % 7]!);
 }
 
-export const formatMonth = (month: string) =>
-  new Date(`${month}-01T00:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
-
-/** "Saturday, 14 November" */
-export const formatLongDate = (date: string) =>
-  new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
-
-/** "Sat 14 Nov" */
-export const formatShortDate = (date: string) =>
-  new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).replace(",", "");
-
-/** "16 – 22 Nov" or, across months, "28 Nov – 4 Dec" */
-export function formatRange(from: string, to: string): string {
-  const f = new Date(`${from}T00:00:00Z`);
-  const t = new Date(`${to}T00:00:00Z`);
-  const month = (d: Date) => d.toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" });
-  return f.getUTCMonth() === t.getUTCMonth()
-    ? `${f.getUTCDate()} – ${t.getUTCDate()} ${month(t)}`
-    : `${f.getUTCDate()} ${month(f)} – ${t.getUTCDate()} ${month(t)}`;
-}
-
-/** "14 Nov 2026" */
-export const formatDay = (date: string) =>
-  new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-
-/** "Nov" */
-export const formatMonthShort = (month: string) => new Date(`${month}-01T00:00:00Z`).toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" });
+// Dates follow the account's region (lib/format.ts).
+export { formatDay, formatLongDate, formatMonth, formatMonthShort, formatRange, formatShortDate } from "./format";

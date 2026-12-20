@@ -1,5 +1,6 @@
 "use client";
 
+import { formatHour, formatWeekdayShort } from "@/lib/format";
 import * as React from "react";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -54,7 +55,7 @@ function barsFor(stats: SleepStats): Bar[] {
     const fromEnd = n - 1 - i;
     if (!weekly && i === n - 1) b.tick = "Today";
     else if (fromEnd % every === 0 && (weekly || fromEnd >= 3 || n <= 7)) {
-      b.tick = weekly ? formatShortDate(b.key).replace(/^\w+ /, "") : n <= 7 ? new Date(`${b.key}T00:00:00`).toLocaleDateString("en", { weekday: "short" }) : formatShortDate(b.key);
+      b.tick = weekly ? formatShortDate(b.key).replace(/^\w+ /, "") : n <= 7 ? formatWeekdayShort(b.key) : formatShortDate(b.key);
     }
   });
   return bars;
@@ -120,7 +121,7 @@ function Stat({ label, value, caption, highlight }: { label: string; value: stri
 function BedWake({ stats }: { stats: SleepStats }) {
   const from = -3 * 60, span = 12 * 60; // 9 PM the evening before to 9 AM
   const pct = (m: number) => Math.min(100, Math.max(0, ((m - from) / span) * 100));
-  const labels: [string, number][] = [["9 PM", 0], ["12 AM", 25], ["3 AM", 50], ["6 AM", 75], ["9 AM", 100]];
+  const labels: [string, number][] = [[formatHour(21), 0], [formatHour(0), 25], [formatHour(3), 50], [formatHour(6), 75], [formatHour(9), 100]];
   const weekendLater = (() => {
     const we = stats.nights.filter((n) => [0, 6].includes(new Date(`${n.date}T00:00:00`).getDay())).map((n) => n.from);
     const wk = stats.nights.filter((n) => ![0, 6].includes(new Date(`${n.date}T00:00:00`).getDay())).map((n) => n.from);

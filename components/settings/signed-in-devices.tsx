@@ -1,5 +1,6 @@
 "use client";
 
+import { formatInstantDay } from "@/lib/format";
 import * as React from "react";
 import { Laptop, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -10,7 +11,7 @@ import { notify } from "@/lib/notify";
 import { describeUserAgent } from "@/lib/user-agent";
 
 const MOBILE = /iPhone|iPad|Android|Mobile/;
-const when = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+const when = (iso: string) => formatInstantDay(iso);
 
 /** Every browser signed in to this account, with a way to sign the others out. */
 export function SignedInDevices() {

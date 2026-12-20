@@ -1,5 +1,6 @@
 "use client";
 
+import { formatHourTick, formatWeekdayShort } from "@/lib/format";
 import * as React from "react";
 import { Droplet } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -72,7 +73,7 @@ function barsFor(stats: WaterStats): Bar[] {
     const fromEnd = n - 1 - i;
     if (!weekly && i === n - 1) b.tick = "Today";
     else if (fromEnd % every === 0 && (weekly || fromEnd >= 3 || n <= 7)) {
-      b.tick = weekly ? formatShortDate(b.key).replace(/^\w+ /, "") : n <= 7 ? new Date(`${b.key}T00:00:00`).toLocaleDateString("en", { weekday: "short" }) : formatShortDate(b.key);
+      b.tick = weekly ? formatShortDate(b.key).replace(/^\w+ /, "") : n <= 7 ? formatWeekdayShort(b.key) : formatShortDate(b.key);
     }
   });
   return bars;
@@ -247,7 +248,7 @@ export function WaterAnalytics() {
             <MiniBars
               title="When you drink"
               caption={timeCaption(stats.byTwoHours)}
-              labels={stats.byTwoHours.map((_, i) => (i % 2 === 0 ? to12h(`${String(i * 2).padStart(2, "0")}:00`).replace(":00 ", "").toLowerCase().replace("m", "") : ""))}
+              labels={stats.byTwoHours.map((_, i) => (i % 2 === 0 ? formatHourTick(i * 2) : ""))}
               names={stats.byTwoHours.map((_, i) => `${to12h(`${String(i * 2).padStart(2, "0")}:00`)} to ${to12h(`${String((i * 2 + 2) % 24).padStart(2, "0")}:00`)}`)}
               values={stats.byTwoHours}
             />

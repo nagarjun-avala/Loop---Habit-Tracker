@@ -128,6 +128,15 @@ export function HabitsProvider({ children }: { children: React.ReactNode }) {
     if (settingsStatus === "ready") void refresh();
   }, [settingsStatus, refresh]);
 
+  // habit times are shown the account's way ("7:30 AM" or "19:30"): re-read them quietly when that setting changes
+  const clockKey = `${settings.locale}|${settings.timeFormat ?? ""}`;
+  const shownClock = React.useRef(clockKey);
+  React.useEffect(() => {
+    if (shownClock.current === clockKey) return;
+    shownClock.current = clockKey;
+    if (status === "ready") void syncToday();
+  }, [clockKey, status, syncToday]);
+
   // A tab left open past midnight would otherwise keep showing yesterday. Re-read the list when the day changes,
   // checking every minute and whenever the tab comes back into view.
   React.useEffect(() => {
