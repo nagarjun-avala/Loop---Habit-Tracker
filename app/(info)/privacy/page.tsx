@@ -1,0 +1,85 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ContactLine, InfoPage } from "@/components/info/info-page";
+import { SITE } from "@/lib/site-info";
+
+export const metadata: Metadata = { title: "Loop – Privacy policy" };
+
+export default function PrivacyPage() {
+  return (
+    <InfoPage title="Privacy policy" intro="What Loop keeps about you, why, and what you can do about it." updated>
+      <p>
+        Loop is run by {SITE.operator ?? "its maker"} (“we”). We collect only what Loop needs to work, we don’t show ads, and we never sell
+        your data.
+      </p>
+
+      <h2>What we keep</h2>
+      <ul>
+        <li><strong>Account:</strong> your email address, name (if you give one), a scrambled form of your password (never the password itself), time zone, region and settings.</li>
+        <li><strong>What you add:</strong> habits, check-ins, notes, skips and breaks, slips, tasks, water and sleep entries.</li>
+        <li><strong>Body details for the water target:</strong> weight, height, birth year, sex and climate (and, for the fuller calculator, things like usual temperature and altitude), only if you turn water tracking on. They are used only to suggest a target and are shown nowhere else.</li>
+        <li><strong>Sign-in:</strong> the browsers you are signed in on (the browser’s own description of itself and when it was last used), and, if you turn on two-step sign-in, an encrypted key for your authenticator app.</li>
+        <li><strong>Loop Plus:</strong> your plan, its renewal date and Razorpay’s ids for your subscription. Razorpay handles the payment itself: we never receive your card number, UPI PIN or bank details.</li>
+        <li><strong>Server logs:</strong> requests to our server (time, address requested, IP address, errors), kept for a short time by our hosting provider to keep Loop secure and fix problems.</li>
+      </ul>
+
+      <h2>Why we use it</h2>
+      <ul>
+        <li>To run Loop for you: show your habits, work out streaks and analytics, and send the reminder emails you ask for.</li>
+        <li>To keep accounts safe: sign-in, two-step codes, limits on repeated attempts.</li>
+        <li>To take payments for Loop Plus and send account emails (verification, password resets and Plus notices).</li>
+      </ul>
+      <p>We use your data on the basis of your consent when you sign up, and you can withdraw it by deleting your account.</p>
+
+      <h2>Cookies</h2>
+      <p>
+        Loop sets one cookie to keep you signed in, and a short-lived one during two-step sign-in. Your theme choice is saved in your
+        browser. There are no advertising or tracking cookies.
+      </p>
+
+      <h2>Who else handles it</h2>
+      <p>We use a few services to run Loop. Each gets only what it needs:</p>
+      <ul>
+        <li><strong>Vercel</strong> hosts the website and <strong>Render</strong> hosts our server.</li>
+        <li><strong>MongoDB</strong> database hosting stores your account and what you add.</li>
+        <li><strong>Resend</strong> sends our emails (your email address and the message).</li>
+        <li><strong>Razorpay</strong> takes Loop Plus payments (your name, email and payment details you give them).</li>
+      </ul>
+      <p>
+        Some of these services store data outside India. We share data with authorities only when the law requires it.
+      </p>
+
+      <h2>How long we keep it</h2>
+      <p>
+        Your data stays until you delete it or your account. When you delete your account, everything in it is removed straight away.
+        Payment records are kept by Razorpay, and by us where tax law requires, for as long as that law requires.
+      </p>
+
+      <h2>Your choices</h2>
+      <ul>
+        <li><strong>See and download:</strong> Settings → Your data → Export gives you everything as CSV or JSON.</li>
+        <li><strong>Correct:</strong> change your details in Settings at any time.</li>
+        <li><strong>Delete:</strong> Settings → Account → Delete account removes your account and all its data.</li>
+        <li><strong>Emails:</strong> turn reminders off in Settings or with the link in any reminder email.</li>
+      </ul>
+
+      <h2>Security</h2>
+      <p>
+        Connections are encrypted (HTTPS), passwords are stored with a slow one-way hash, and two-step sign-in is available. No system is
+        perfectly secure; if we learn of a breach that affects you, we will tell you and the authorities as the law requires.
+      </p>
+
+      <h2>Children</h2>
+      <p>Loop is meant for people 18 and older, or younger people using it with a parent or guardian’s permission.</p>
+
+      <h2>Changes</h2>
+      <p>If we change this policy in a way that matters, we will email you before it applies.</p>
+
+      <h2>Contact and grievances</h2>
+      <p>
+        For anything about your data, or to raise a grievance, write to <ContactLine />. We acknowledge within 2 working days and resolve
+        within 30 days. See also our <Link href="/terms">terms</Link>.
+      </p>
+    </InfoPage>
+  );
+}

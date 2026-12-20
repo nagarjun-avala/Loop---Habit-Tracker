@@ -18,6 +18,7 @@ import { DataExport } from "./data-export";
 import { ImportDialog } from "./import-dialog";
 import { DeleteAccountDialog } from "./delete-account-dialog";
 import { InstallApp } from "./install-app";
+import { InfoLinks } from "@/components/info/info-links";
 import { LanguageRegionSetting } from "./language-region-setting";
 import { PlanSetting } from "./plan-setting";
 import { SignedInDevices } from "./signed-in-devices";
@@ -133,6 +134,7 @@ export function SettingsView() {
 
         <InstallApp />
       </div>
+      <InfoLinks className="mt-10" />
     </>
   );
 }

@@ -105,3 +105,14 @@
   .loop-turn { animation: none; }
   .appear-late { animation-duration: 1ms; }
 }
+
+/* Text on the public information pages (about, pricing, policies) */
+@layer components {
+  .info-body { @apply text-[15.5px] leading-relaxed; }
+  .info-body h2 { @apply mt-10 font-display text-2xl font-semibold first:mt-0; }
+  .info-body h3 { @apply mt-6 text-base font-semibold; }
+  .info-body p { @apply mt-3; }
+  .info-body ul { @apply mt-3 list-disc space-y-1.5 pl-6; }
+  .info-body a { @apply font-medium text-primary underline underline-offset-2 dark:text-success; }
+  .info-body strong { @apply font-semibold; }
+}
