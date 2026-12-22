@@ -266,5 +266,21 @@ export function PageSkeleton({ pathname }: { pathname: string }) {
   if (pathname === "/analytics") return <AnalyticsSkeleton />;
   if (pathname === "/settings") return <SettingsSkeleton />;
   if (pathname === "/tasks") return <TasksSkeleton />;
+  if (pathname === "/money") return <MoneySkeleton />;
   return <TodaySkeleton />;
+}
+
+/** The Money page: month title with arrows, four figures, the category and daily cards, budgets and coming up. */
+export function MoneySkeleton() {
+  return (
+    <>
+      <LoadingAnnouncement what="your money" />
+      <HeaderSkeleton titleWidth="w-64 md:w-[340px]" />
+      <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[108px] rounded-3xl" />)}</div>
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="flex flex-col gap-6"><Skeleton className="h-80 rounded-3xl" /><Skeleton className="h-56 rounded-3xl" /></div>
+        <div className="flex flex-col gap-6"><Skeleton className="h-64 rounded-3xl" /><Skeleton className="h-48 rounded-3xl" /></div>
+      </div>
+    </>
+  );
 }

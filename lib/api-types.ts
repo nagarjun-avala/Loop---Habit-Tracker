@@ -196,7 +196,7 @@ export interface ImportPreview {
   source: "loop-json" | "loop-csv" | "loop-habit-tracker" | "csv";
   habits: { key: number; name: string; kind: "build" | "break"; checkIns: number; skips: number; slips: number; notes: number; from: string | null; to: string | null; match: { id: string; name: string } | null }[];
   existing: { id: string; name: string; kind: "build" | "break" }[];
-  extras: { pauses: number; tasks: number; waterEntries: number; sleepEntries: number };
+  extras: { pauses: number; tasks: number; waterEntries: number; sleepEntries: number; moneyEntries?: number };
   dropped: { future: number; tooOld: number; unreadable: number };
 }
 
@@ -213,6 +213,7 @@ export interface ImportSummary {
   tasks: number;
   waterEntries: number;
   sleepEntries: number;
+  moneyEntries?: number;
   alreadyThere: number;
   dropped: { future: number; tooOld: number; unreadable: number };
 }

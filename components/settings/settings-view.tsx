@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { SectionCard } from "@/components/ui/section-card";
+import { MoneySetting } from "./money-setting";
 import { Switch } from "@/components/ui/switch";
 import { PageHeader } from "@/components/layout/page-header";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -57,6 +58,10 @@ export function SettingsView() {
 
         <SectionCard title="Sleep goal" description="What the Sleep card on Today and the Sleep analytics measure each day against." className="lg:col-span-2">
           <SleepGoalSetting />
+        </SectionCard>
+
+        <SectionCard id="money" title="Money" description="The currency for expenses and income, and the categories you pick from." className="scroll-mt-24 lg:col-span-2">
+          <MoneySetting />
         </SectionCard>
 
         <SectionCard title="Language and region" description="How dates, times and numbers look across Loop and in reminder emails.">

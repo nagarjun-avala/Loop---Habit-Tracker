@@ -20,6 +20,7 @@ import { HabitAnalytics, spanLabel } from "./habit-analytics";
 import { HabitRateRow } from "./habit-rate-row";
 import { Heatmap } from "./heatmap";
 import { SleepAnalytics } from "./sleep-analytics";
+import { MoneyAnalytics } from "./money-analytics";
 import { WaterAnalytics } from "./water-analytics";
 import { WeeklyBars } from "./weekly-bars";
 
@@ -79,6 +80,8 @@ function AnalyticsContent({ habits }: { habits: Habit[] }) {
       <WaterAnalytics />
 
       <SleepAnalytics />
+
+      <MoneyAnalytics />
 
       <SectionCard title="By habit" description={`Completion over the last ${rates ? spanLabel(range) : "7 days"}, longest streaks first`}>
         <ul>
