@@ -302,7 +302,7 @@ function readImport(raw) {
     for (const c of data.checkIns ?? []) { const h = byId.get(c.habitId), d = ok(c.date); if (h && d) h.done.add(d); }
     for (const c of data.skips ?? []) { const h = byId.get(c.habitId), d = ok(c.date); if (h && d) h.skips.add(d); }
     for (const c of data.slips ?? []) { const h = byId.get(c.habitId), d = ok(c.date); if (h && d) h.slips.add(d); }
-    return { source: "loop-json", habits, dropped, extras: { pauses: (data.pauses ?? []).length, tasks: (data.tasks ?? []).length, waterEntries: (data.water?.entries ?? []).length, sleepEntries: (data.sleep?.entries ?? []).length } };
+    return { source: "loop-json", habits, dropped, extras: { pauses: (data.pauses ?? []).length, tasks: (data.tasks ?? []).length, waterEntries: (data.water?.entries ?? []).length, sleepEntries: (data.sleep?.entries ?? []).length, moneyEntries: (data.money?.entries ?? []).length } };
   }
   const [head, ...lines] = text.split(/\r?\n/).filter((l) => l.trim());
   const cols = (head ?? "").toLowerCase().split(",").map((c) => c.trim());
@@ -685,6 +685,187 @@ async function taskRoute(m, path, q, body, user) {
 }
 
 // ---------- routes ----------
+// ---------- money (mirrors loop-server src/services/money.ts, simplified: no habit link, no movers) ----------
+const MONEY_BUILTINS = [
+  ["Expense", "food", "Food and dining", "utensils", "orange", ["Restaurants", "Coffee and snacks", "Food delivery"]],
+  ["Expense", "groceries", "Groceries", "shopping-basket", "green", ["Vegetables and fruit", "Online grocery"]],
+  ["Expense", "transport", "Transport", "bus", "blue", ["Metro and bus", "Cab and auto"]],
+  ["Expense", "housing", "Rent and housing", "home", "indigo", ["Rent", "Maintenance"]],
+  ["Expense", "shopping", "Shopping", "shopping-bag", "pink", ["Clothes", "Electronics"]],
+  ["Expense", "other", "Other", "circle-dot", "slate", []],
+  ["Income", "salary", "Salary", "briefcase", "green", ["Base pay", "Bonus"]],
+  ["Income", "freelance", "Freelance", "laptop", "teal", []],
+  ["Income", "other-in", "Other income", "circle-dot", "slate", []],
+].map(([kind, key, name, icon, color, subs]) => ({ kind, key, name, icon, color, subs: subs.map((s) => ({ key: `${key}.${s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`, name: s })) }));
+const moneyOf = (u) => (u.money ??= { currency: null, own: [], hidden: new Set(), entries: [], repeats: [], budgets: new Map() });
+const currencyOfUser = (u) => moneyOf(u).currency ?? "INR";
+function moneyTree(u) {
+  const mo = moneyOf(u);
+  const tree = MONEY_BUILTINS.map((c) => ({ key: c.key, kind: c.kind, name: c.name, icon: c.icon, color: c.color, builtin: true, hidden: mo.hidden.has(c.key), subcategories: c.subs.map((s) => ({ key: s.key, name: s.name, builtin: true, hidden: mo.hidden.has(s.key) })) }));
+  for (const c of mo.own.filter((x) => !x.parent)) tree.push({ key: c.id, kind: c.kind, name: c.name, icon: c.icon ?? "circle-dot", color: c.color ?? "slate", builtin: false, hidden: c.hidden, subcategories: [] });
+  for (const s of mo.own.filter((x) => x.parent)) tree.find((c) => c.key === s.parent)?.subcategories.push({ key: s.id, name: s.name, builtin: false, hidden: s.hidden });
+  return tree;
+}
+const repeatLabelOf = (r) => describeRule(r.repeat.rule);
+const endsLabelOf = (r) => (r.repeat.ends.type === "after" ? `${Math.max(0, r.repeat.ends.count - r.count)} of ${r.repeat.ends.count} left` : r.repeat.ends.type === "on" ? `Until ${r.repeat.ends.date}` : null);
+const repeatDto = (r) => ({ id: r.id, kind: r.kind, amount: r.amount, category: r.category, subcategory: r.subcategory, paidWith: r.paidWith, note: r.note, repeat: r.repeat, repeatLabel: repeatLabelOf(r), endsLabel: endsLabelOf(r), nextDate: r.nextDate, count: r.count });
+const repeatEnded = (r, d) => (r.repeat.ends.type === "after" && r.count >= r.repeat.ends.count) || (r.repeat.ends.type === "on" && d > r.repeat.ends.date);
+function repeatNext(r, after) {
+  const rule = r.repeat.rule;
+  for (let i = 0, d = rule.start; i < 5000; i++, d = addUnits(rule.start, i * rule.every, rule.unit)) if (d > after) return d;
+  return null;
+}
+function moneyCatchUp(u) {
+  const mo = moneyOf(u);
+  for (const r of mo.repeats) {
+    while (r.nextDate && r.nextDate <= TODAY && !repeatEnded(r, r.nextDate)) {
+      mo.entries.push({ id: `me${S.nextId++}`, kind: r.kind, amount: r.amount, category: r.category, subcategory: r.subcategory, date: r.nextDate, paidWith: r.paidWith, note: r.note, repeatId: r.id, createdAt: new Date().toISOString() });
+      r.count++;
+      r.nextDate = repeatNext(r, r.nextDate);
+    }
+    if (r.nextDate && repeatEnded(r, r.nextDate)) r.nextDate = null;
+  }
+}
+const moneyMetaOf = (u) => ({ currency: currencyOfUser(u), customCurrency: moneyOf(u).currency, currencies: ["INR", "USD", "GBP", "CAD", "AUD", "EUR", "NZD", "SGD", "ZAR"], pro: proOf(u), categories: moneyTree(u), budgets: [...moneyOf(u).budgets].map(([category, amount]) => ({ category, amount })), repeats: moneyOf(u).repeats.map(repeatDto), limits: { maxEntriesPerDay: 200, maxOwnCategories: 30, maxOwnSubcategories: 20, maxRepeats: 50 } });
+const sumOf = (xs) => xs.reduce((s, e) => s + e.amount, 0);
+const rateOf = (inc, sp) => (inc > 0 ? Math.round(((inc - sp) / inc) * 100) : null);
+function totalsBy(xs) {
+  const total = sumOf(xs) || 1;
+  const map = new Map();
+  for (const e of xs) { const c = map.get(e.category) ?? { key: e.category, amount: 0, subs: new Map() }; c.amount += e.amount; c.subs.set(e.subcategory, (c.subs.get(e.subcategory) ?? 0) + e.amount); map.set(e.category, c); }
+  return [...map.values()].sort((a, b) => b.amount - a.amount).map((c) => ({ key: c.key, amount: c.amount, percent: Math.round((c.amount / total) * 100), subcategories: [...c.subs.keys()].every((k) => k === null) ? [] : [...c.subs].map(([key, amount]) => ({ key, amount })).sort((a, b) => b.amount - a.amount) }));
+}
+function moneyMonth(u, month) {
+  moneyCatchUp(u);
+  const mo = moneyOf(u);
+  const [y, mm] = parts(`${month}-01`);
+  const last = `${month}-${String(dim(y, mm)).padStart(2, "0")}`;
+  const inMonth = mo.entries.filter((e) => e.date.startsWith(month) && e.date <= TODAY).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
+  const exp = inMonth.filter((e) => e.kind === "Expense"), inc = inMonth.filter((e) => e.kind === "Income");
+  const prevMonth = addUnits(`${month}-01`, -1, "month").slice(0, 7);
+  const prev = mo.entries.filter((e) => e.date.startsWith(prevMonth));
+  const spent = sumOf(exp), income = sumOf(inc);
+  const days = [];
+  for (let d = `${month}-01`; d <= last; d = addDays(d, 1)) days.push({ date: d, spent: sumOf(exp.filter((e) => e.date === d)), earned: sumOf(inc.filter((e) => e.date === d)) });
+  const budgets = [...mo.budgets].map(([category, amount]) => { const s = category === "all" ? spent : sumOf(exp.filter((e) => e.category === category)); const percent = Math.round((s / amount) * 100); return { category, amount, spent: s, percent, level: percent >= 100 ? "over" : percent >= 80 ? "warn" : "ok" }; });
+  const overall = mo.budgets.get("all");
+  const inProgress = month === TODAY.slice(0, 7);
+  const daysLeft = inProgress ? daysBetween(TODAY, last) + 1 : 0;
+  const comingUp = mo.repeats.filter((r) => r.nextDate && r.nextDate <= addDays(TODAY, 30)).map((r) => ({ repeatId: r.id, date: r.nextDate, kind: r.kind, amount: r.amount, category: r.category, subcategory: r.subcategory, note: r.note, repeatLabel: repeatLabelOf(r), endsLabel: endsLabelOf(r) })).sort((a, b) => a.date.localeCompare(b.date));
+  const first = mo.entries.map((e) => e.date).sort()[0];
+  const prevSpent = sumOf(prev.filter((e) => e.kind === "Expense")), prevIncome = sumOf(prev.filter((e) => e.kind === "Income"));
+  return {
+    today: TODAY, currency: currencyOfUser(u), month, income, spent, left: income - spent, savingsRate: rateOf(income, spent),
+    previous: { income: prevIncome, spent: prevSpent, spentSoFar: prevSpent, savingsRate: rateOf(prevIncome, prevSpent), hasData: prev.length > 0 },
+    averagePerDay: Math.round(spent / (inProgress ? Number(TODAY.slice(8)) : days.length)),
+    expenseCategories: totalsBy(exp), incomeCategories: totalsBy(inc), days, budgets,
+    pace: overall && inProgress && overall > spent ? { left: overall - spent, daysLeft, perDay: Math.floor((overall - spent) / daysLeft) } : null,
+    firstMonth: first ? first.slice(0, 7) : null, entries: inMonth, comingUp,
+  };
+}
+function moneyToday(u) {
+  moneyCatchUp(u);
+  const mo = moneyOf(u);
+  const spentMonth = sumOf(mo.entries.filter((e) => e.kind === "Expense" && e.date.startsWith(TODAY.slice(0, 7)) && e.date <= TODAY));
+  const overall = mo.budgets.get("all");
+  return { today: TODAY, currency: currencyOfUser(u), started: mo.entries.length > 0, spentToday: sumOf(mo.entries.filter((e) => e.kind === "Expense" && e.date === TODAY)), earnedToday: sumOf(mo.entries.filter((e) => e.kind === "Income" && e.date === TODAY)), spentMonth, budget: overall ? { amount: overall, left: overall - spentMonth, percent: Math.round((spentMonth / overall) * 100) } : null };
+}
+function moneyStatsOf(u, range) {
+  if (range > 90 && !proOf(u)) throw new HttpError(402, "PRO_REQUIRED", "A year of money needs Loop Plus.");
+  moneyCatchUp(u);
+  const mo = moneyOf(u);
+  const from = addDays(TODAY, -(range - 1));
+  const cur = mo.entries.filter((e) => e.date >= from && e.date <= TODAY);
+  const exp = cur.filter((e) => e.kind === "Expense"), inc = cur.filter((e) => e.kind === "Income");
+  const spent = sumOf(exp), income = sumOf(inc);
+  const step = range <= 30 ? 1 : range <= 90 ? 7 : 30;
+  const buckets = [];
+  for (let end = TODAY; end >= from; end = addDays(end, -step)) { const s = addDays(end, -(step - 1)) < from ? from : addDays(end, -(step - 1)); buckets.unshift({ from: s, to: end, spent: sumOf(exp.filter((e) => e.date >= s && e.date <= end)), earned: sumOf(inc.filter((e) => e.date >= s && e.date <= end)) }); }
+  const byWeekday = [0, 1, 2, 3, 4, 5, 6].map((w) => { const n = buckets.length && step === 1 ? buckets.filter((b) => weekday(b.from) === w).length : Math.max(1, Math.round(range / 7)); return n ? Math.round(sumOf(exp.filter((e) => weekday(e.date) === w)) / n) : null; });
+  return {
+    pro: proOf(u), currency: currencyOfUser(u), started: mo.entries.length > 0, categories: moneyTree(u), rangeDays: range, from, to: TODAY,
+    income, spent, saved: income - spent, savingsRate: rateOf(income, spent), previous: null, entryCount: cur.length, averagePerDay: Math.round(spent / range),
+    bucket: step === 1 ? "day" : step === 7 ? "week" : "month", buckets, topCategories: totalsBy(exp).slice(0, 5).map((c) => ({ ...c, previous: null })), movers: [], byWeekday,
+    largest: [...exp].sort((a, b) => b.amount - a.amount).slice(0, 5).map((e) => ({ date: e.date, amount: e.amount, category: e.category, subcategory: e.subcategory, note: e.note })), habits: null,
+  };
+}
+function checkMoneyCategory(u, kind, category, subcategory) {
+  const c = moneyTree(u).find((x) => x.key === category);
+  if (!c || c.kind !== kind) throw bad("Pick a category for this kind of entry");
+  if (subcategory && !c.subcategories.some((s) => s.key === subcategory)) throw bad("That subcategory isn’t under this category");
+}
+function moneyEntryFrom(u, b, old = {}) {
+  const e = { ...old, ...b };
+  if (!Number.isInteger(e.amount) || e.amount < 1 || e.amount > 1e9) throw bad("Enter an amount");
+  if (e.date > TODAY) throw bad("Entries can’t be in the future");
+  checkMoneyCategory(u, e.kind, e.category, e.subcategory ?? null);
+  return { id: old.id ?? `me${S.nextId++}`, kind: e.kind, amount: e.amount, category: e.category, subcategory: e.subcategory ?? null, date: e.date ?? TODAY, paidWith: e.kind === "Income" ? null : (e.paidWith ?? null), note: e.note?.trim() || null, repeatId: old.repeatId ?? null, createdAt: old.createdAt ?? new Date().toISOString() };
+}
+function moneyRoute(m, path, q, body, u) {
+  const mo = moneyOf(u);
+  let r;
+  if (path === "/api/v1/money/meta" && m === "GET") { moneyCatchUp(u); return [200, moneyMetaOf(u)]; }
+  if (path === "/api/v1/money/month" && m === "GET") return [200, moneyMonth(u, q.get("month") ?? TODAY.slice(0, 7))];
+  if (path === "/api/v1/money/today" && m === "GET") return [200, moneyToday(u)];
+  if (path === "/api/v1/money/currency" && m === "PUT") { mo.currency = body.currency ?? null; return [200, moneyMetaOf(u)]; }
+  if (path === "/api/v1/money/budgets" && m === "PUT") { if (body.amount == null) mo.budgets.delete(body.category); else mo.budgets.set(body.category, body.amount); return [200, moneyMetaOf(u)]; }
+  if (path === "/api/v1/money/entries" && m === "POST") { const e = moneyEntryFrom(u, body); mo.entries.push(e); return [201, e]; }
+  if ((r = /^\/api\/v1\/money\/entries\/([^/]+)$/.exec(path))) {
+    const e = mo.entries.find((x) => x.id === r[1]);
+    if (!e) throw new HttpError(404, "NOT_FOUND", "Entry not found");
+    if (m === "PATCH") { Object.assign(e, moneyEntryFrom(u, body, e)); return [200, e]; }
+    if (m === "DELETE") { mo.entries = mo.entries.filter((x) => x !== e); return [200, e]; }
+  }
+  if (path === "/api/v1/money/repeats" && m === "POST") {
+    checkMoneyCategory(u, body.kind, body.category, body.subcategory ?? null);
+    const rep = { id: `mr${S.nextId++}`, kind: body.kind, amount: body.amount, category: body.category, subcategory: body.subcategory ?? null, paidWith: body.kind === "Income" ? null : (body.paidWith ?? null), note: body.note?.trim() || null, repeat: { rule: body.repeat.rule, ends: body.repeat.ends ?? { type: "never" } }, nextDate: body.repeat.rule.start, count: 0 };
+    mo.repeats.push(rep); moneyCatchUp(u); return [201, repeatDto(rep)];
+  }
+  if ((r = /^\/api\/v1\/money\/repeats\/([^/]+)$/.exec(path))) {
+    const rep = mo.repeats.find((x) => x.id === r[1]);
+    if (!rep) throw new HttpError(404, "NOT_FOUND", "Repeating entry not found");
+    if (m === "DELETE") { mo.repeats = mo.repeats.filter((x) => x !== rep); return [200, { ok: true }]; }
+    if (m === "PATCH") { for (const k of ["amount", "category", "subcategory", "paidWith", "note"]) if (k in body) rep[k] = body[k]; if (body.repeat) { rep.repeat = { rule: body.repeat.rule, ends: body.repeat.ends ?? { type: "never" } }; rep.nextDate = repeatNext(rep, addDays(TODAY, -1)); } return [200, repeatDto(rep)]; }
+  }
+  if (path === "/api/v1/money/categories" && m === "POST") {
+    const parent = body.parent ? moneyTree(u).find((c) => c.key === body.parent) : null;
+    if (body.parent && !parent) throw bad("Pick a category");
+    const c = { id: `6b${String(S.nextId++).padStart(22, "0")}`, kind: parent?.kind ?? body.kind, parent: body.parent ?? null, name: body.name.trim(), icon: body.icon ?? null, color: body.color ?? null, hidden: false };
+    mo.own.push(c); return [201, moneyMetaOf(u)];
+  }
+  if ((r = /^\/api\/v1\/money\/categories\/([^/]+)$/.exec(path))) {
+    const key = decodeURIComponent(r[1]);
+    const own = mo.own.find((x) => x.id === key);
+    if (m === "PATCH") {
+      if (own) { for (const k of ["name", "icon", "color", "hidden"]) if (k in body) own[k] = body[k]; }
+      else if ("name" in body) throw bad("Built-in categories can only be hidden");
+      else if (body.hidden) mo.hidden.add(key); else mo.hidden.delete(key);
+      return [200, moneyMetaOf(u)];
+    }
+    if (m === "DELETE" && own) {
+      const to = own.parent ?? (own.kind === "Income" ? "other-in" : "other");
+      for (const e of mo.entries) { if (e.subcategory === key) e.subcategory = null; if (e.category === key) { e.category = to; e.subcategory = null; } }
+      mo.own = mo.own.filter((x) => x !== own && x.parent !== key); mo.budgets.delete(key);
+      return [200, moneyMetaOf(u)];
+    }
+  }
+  if (path === "/api/v1/analytics/money" && m === "GET") return [200, moneyStatsOf(u, Number(q.get("range") ?? 30))];
+  return null;
+}
+function seedMoney(u) {
+  const mo = moneyOf(u);
+  const add = (date, kind, amount, category, subcategory, note, paidWith = "UPI") => mo.entries.push({ id: `me${S.nextId++}`, kind, amount, category, subcategory, date, paidWith: kind === "Income" ? null : paidWith, note, repeatId: null, createdAt: `${date}T10:00:00.000Z` });
+  const month = TODAY.slice(0, 7);
+  add(`${month}-01`, "Income", 8_000_000, "salary", "salary.base-pay", "Salary");
+  add(`${month}-01`, "Expense", 1_800_000, "housing", "housing.rent", "Rent", "Bank");
+  add(addDays(TODAY, -3), "Expense", 64_000, "food", "food.restaurants", "Dinner out");
+  add(addDays(TODAY, -2), "Expense", 120_000, "groceries", "groceries.online-grocery", "BigBasket order");
+  add(addDays(TODAY, -1), "Expense", 25_000, "transport", "transport.cab-and-auto", "Auto", "Cash");
+  add(TODAY, "Expense", 18_000, "food", "food.coffee-and-snacks", "Coffee");
+  mo.budgets.set("all", 4_000_000);
+  mo.budgets.set("food", 300_000);
+}
+
 async function route(req, res, url, user) {
   const { pathname: path, searchParams: q } = url;
   const m = req.method;
@@ -997,6 +1178,10 @@ async function route(req, res, url, user) {
     u.water.entries = u.water.entries.filter((x) => x !== e);
     return [200, waterDay(u, e.date)];
   }
+
+  // --- money ---
+  if (path === "/__test/money-seed") { seedMoney(S.users.get("demo@loop.local")); return [200, { ok: true }]; }
+  if (path.startsWith("/api/v1/money") || path === "/api/v1/analytics/money") { const out = moneyRoute(m, path, q, body, need()); if (out) return out; }
 
   // --- sleep ---
   if (path === "/__test/tasks-seed") { seedTasks(S.users.get("demo@loop.local")); return [200, { ok: true }]; }

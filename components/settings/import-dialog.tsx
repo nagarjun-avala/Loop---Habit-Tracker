@@ -206,11 +206,11 @@ export function ImportDialog() {
             )}
             {preview && (
               <p className="mt-3 text-sm text-muted-foreground" aria-live="polite">
-                {included.length === 0 && !extras?.tasks && !extras?.waterEntries && !extras?.sleepEntries
+                {included.length === 0 && !extras?.tasks && !extras?.waterEntries && !extras?.sleepEntries && !extras?.moneyEntries
                   ? "Nothing to import. Tick at least one habit."
                   : `${plural(included.length, "habit")} with ${plural(days, "day")} will be imported.`}
-                {extras && extras.tasks + extras.waterEntries + extras.sleepEntries + extras.pauses > 0 &&
-                  ` Also ${[extras.tasks && plural(extras.tasks, "task"), extras.waterEntries && plural(extras.waterEntries, "drink"), extras.sleepEntries && plural(extras.sleepEntries, "sleep"), extras.pauses && plural(extras.pauses, "break")].filter(Boolean).join(", ")}.`}
+                {extras && extras.tasks + extras.waterEntries + extras.sleepEntries + (extras.moneyEntries ?? 0) + extras.pauses > 0 &&
+                  ` Also ${[extras.tasks && plural(extras.tasks, "task"), extras.waterEntries && plural(extras.waterEntries, "drink"), extras.sleepEntries && plural(extras.sleepEntries, "sleep"), extras.moneyEntries && plural(extras.moneyEntries, "money entry", "money entries"), extras.pauses && plural(extras.pauses, "break")].filter(Boolean).join(", ")}.`}
                 {dropped > 0 && ` ${plural(dropped, "row")} left out (future days, days before 2000 or unreadable dates).`}
               </p>
             )}
@@ -229,7 +229,7 @@ export function ImportDialog() {
               <DialogClose asChild>
                 <Button variant="outline" disabled={busy === "importing"}>Cancel</Button>
               </DialogClose>
-              <Button disabled={!preview || busy !== null || (included.length === 0 && !(extras && extras.tasks + extras.waterEntries + extras.sleepEntries + extras.pauses))} onClick={() => void run()}>
+              <Button disabled={!preview || busy !== null || (included.length === 0 && !(extras && extras.tasks + extras.waterEntries + extras.sleepEntries + (extras.moneyEntries ?? 0) + extras.pauses))} onClick={() => void run()}>
                 {busy === "importing" ? "Importing…" : included.length ? `Import ${plural(included.length, "habit")}` : "Import"}
               </Button>
             </>
@@ -252,6 +252,7 @@ function SummaryView({ summary: s }: { summary: ImportSummary }) {
     ["Tasks", s.tasks],
     ["Drinks", s.waterEntries],
     ["Sleeps", s.sleepEntries],
+    ["Money entries", s.moneyEntries ?? 0],
     ["Breaks", s.pauses],
   ];
   const shown = rows.filter(([, n]) => n > 0);

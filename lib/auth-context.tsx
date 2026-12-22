@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { resetMoneyMeta } from "./money";
 import { api, ApiError, setUnauthorizedHandler } from "@/lib/api";
 import type { MeDto } from "@/lib/api-types";
 import { setFormatPrefs } from "@/lib/format";
@@ -52,6 +53,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   const signedOut = React.useCallback(() => {
+    resetMoneyMeta(); // the next account must not see this one's categories
     setUser(null);
     setStatus("anonymous");
   }, []);
