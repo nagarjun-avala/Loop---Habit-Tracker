@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import { CategoryBadge } from "@/components/money/category-badge";
 import { MoneyIcon } from "@/components/money/money-card";
@@ -12,6 +13,7 @@ import { formatDayMonth, formatMonthShort, formatRange, formatShortDate, formatW
 import { useHabits } from "@/lib/habits-context";
 import { categoryIndex, categoryLabel, formatMoney, percentChange, useMoneyMeta, type MoneyStats } from "@/lib/money";
 import { cn } from "@/lib/utils";
+import { GoalBadge } from "@/components/savings/parts";
 import { PlusNote } from "./plus-note";
 
 const RANGES = [
@@ -244,6 +246,37 @@ function HabitsAndMoney({ stats, onPlus }: { stats: MoneyStats; onPlus: () => vo
   );
 }
 
+/** What went into savings goals in the range, by goal. Left out when nothing did. */
+function SetAside({ stats }: { stats: MoneyStats }) {
+  const { total, byGoal } = stats.goals ?? { total: 0, byGoal: [] };
+  if (!byGoal.length) return null;
+  const max = Math.max(1, ...byGoal.map((g) => Math.abs(g.amount)));
+  const money = (n: number) => formatMoney(n, stats.currency, { whole: true });
+  return (
+    <section aria-label="Set aside for goals" className="mt-6 grid grid-cols-1 gap-x-8 gap-y-3 rounded-2xl border p-4 sm:grid-cols-[180px_minmax(0,1fr)]">
+      <div>
+        <p className="text-sm font-semibold">{total < 0 ? "Taken out of goals" : "Set aside for goals"}</p>
+        <p className="font-display text-2xl font-bold">{money(Math.abs(total))}</p>
+        <p className="text-[13px] text-muted-foreground">{stats.income > 0 && total > 0 ? `${Math.round((total / stats.income) * 100)}% of income` : "Added minus taken out"}</p>
+      </div>
+      <ul className="flex flex-col gap-1">
+        {byGoal.slice(0, 5).map((g) => (
+          <li key={g.id}>
+            <Link href={`/money/goals/${g.id}`} className="grid grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-3 rounded-lg py-1 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:grid-cols-[28px_140px_minmax(0,1fr)_88px]">
+              <GoalBadge icon={g.icon} color={g.color} size="sm" />
+              <span className="truncate text-[15px]">{g.name}</span>
+              <span className="hidden h-2.5 rounded-md bg-muted sm:block" aria-hidden>
+                <span className={cn("block h-full rounded-md", g.amount < 0 ? "bg-amber-500" : "bg-primary dark:bg-success")} style={{ width: `${(Math.abs(g.amount) / max) * 100}%` }} />
+              </span>
+              <span className="text-right text-[15px] font-semibold tabular-nums">{money(g.amount)}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** The Money card on the Analytics page. Hidden until something has been logged. */
 export function MoneyAnalytics() {
   const { version: habitsVersion } = useHabits();
@@ -326,6 +359,8 @@ export function MoneyAnalytics() {
               <Movers stats={stats} index={index} />
             </div>
           </div>
+
+          <SetAside stats={stats} />
 
           <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-3">
             <Weekdays stats={stats} />

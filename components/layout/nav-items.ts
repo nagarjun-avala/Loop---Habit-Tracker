@@ -7,7 +7,7 @@ export interface NavItem {
 }
 
 /** The weekly review has no tab of its own: it belongs to Analytics. */
-export const isActive = (href: string, pathname: string) => pathname === href || (href === "/analytics" && pathname === "/review");
+export const isActive = (href: string, pathname: string) => pathname === href || (href === "/analytics" && pathname === "/review") || (href === "/money" && pathname.startsWith("/money/"));
 
 export const navItems: NavItem[] = [
   { label: "Today", href: "/", icon: CircleCheck },

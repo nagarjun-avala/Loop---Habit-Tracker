@@ -54,6 +54,34 @@ for (const width of [320, 360, 390]) {
       expect(spills).toEqual([]);
     });
 
+    test("savings goals fit the screen: the list, a goal and its dialogs", async ({ signedIn: page, request }) => {
+      await request.post("http://localhost:4000/__test/money-seed");
+      await request.post("http://localhost:4000/__test/goals-seed");
+      const fits = async () => {
+        expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
+        const spills = await page.locator("main li, main section, [role=dialog]").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
+        expect(spills).toEqual([]);
+      };
+      await page.goto("/money/goals");
+      await expect(page.getByRole("list", { name: "Goals" }).getByRole("listitem")).toHaveCount(4);
+      await fits();
+      const cramped = await page.getByTestId("goal-figures").locator("p").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
+      expect(cramped).toEqual([]);
+      await page.getByRole("button", { name: "Add to New laptop" }).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await fits();
+      await page.keyboard.press("Escape");
+      await page.getByRole("link", { name: "New laptop" }).click();
+      await expect(page.getByRole("img", { name: /Saved over time/ })).toBeVisible();
+      await fits();
+      await page.getByRole("button", { name: "Edit", exact: true }).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await fits();
+      await page.goto("/money");
+      await expect(page.getByText("₹42,730 free")).toBeVisible();
+      await fits();
+    });
+
     test("Today: the seven days fit side by side and their text fits inside them", async ({ signedIn: page }) => {
       await openToday(page);
       const days = page.locator('ol[aria-label="Week"] button');

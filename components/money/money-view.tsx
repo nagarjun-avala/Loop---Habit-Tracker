@@ -14,6 +14,8 @@ import {
   type BudgetStatus, type CategoryTotal, type MoneyEntry, type MoneyMeta, type MonthView,
 } from "@/lib/money";
 import { cn } from "@/lib/utils";
+import { GoalsCard } from "@/components/savings/goals-card";
+import { MoneyTabs } from "@/components/savings/parts";
 import { BudgetsDialog } from "./budgets-dialog";
 import { CategoryBadge } from "./category-badge";
 import { EntryDialog, type EntryDialogTarget } from "./entry-dialog";
@@ -91,7 +93,8 @@ export function MoneyView() {
             )}
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
+          <MoneyTabs active="month" className="w-full sm:w-auto" />
           <Button variant="outline" onClick={() => setDialog({ mode: "new", kind: "Income" })}>+ Income</Button>
           <Button onClick={() => setDialog({ mode: "new", kind: "Expense" })}>+ Expense</Button>
         </div>
@@ -137,6 +140,20 @@ function Change({ pct, good, suffix }: { pct: number | null; good: "up" | "down"
   );
 }
 
+/** Under "Left": what goals took this month, and what that leaves free. */
+function LeftAfterGoals({ view }: { view: MonthView }) {
+  const { setAside, released, free } = view.goals ?? { setAside: 0, released: 0, free: view.left };
+  const money = (n: number) => formatMoney(n, view.currency, { whole: true });
+  if (!setAside && !released) return <>Income minus spent</>;
+  return (
+    <>
+      {setAside > 0 && `${money(setAside)} to goals, `}
+      {setAside < 0 && `${money(-setAside)} from goals, `}
+      <span className="font-semibold text-foreground">{money(free)} free</span>
+    </>
+  );
+}
+
 function MonthBody({ view, meta, onOpen, onBudgets }: { view: MonthView; meta: MoneyMeta; onOpen: (t: EntryDialogTarget) => void; onBudgets: () => void }) {
   const index = React.useMemo(() => categoryIndex(meta.categories), [meta.categories]);
   const prevName = formatMonth(shiftMonth(view.month, -1)).split(" ")[0];
@@ -149,7 +166,7 @@ function MonthBody({ view, meta, onOpen, onBudgets }: { view: MonthView; meta: M
       <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
         <Kpi label="Income" tone="income" value={formatMoney(view.income, cur, { whole: true })} change={<Change pct={view.previous.hasData ? percentChange(view.income, view.previous.income) : null} good="up" suffix={`vs ${prevName}`} />} />
         <Kpi label="Spent" value={formatMoney(view.spent, cur, { whole: true })} change={<Change pct={view.previous.hasData ? percentChange(view.spent, view.previous.spentSoFar) : null} good="down" suffix={inProgress ? `vs this point in ${prevName}` : `vs ${prevName}`} />} />
-        <Kpi label="Left" value={formatMoney(view.left, cur, { whole: true })} change="Income minus spent" />
+        <Kpi label="Left" value={formatMoney(view.left, cur, { whole: true })} change={<LeftAfterGoals view={view} />} />
         <Kpi
           label="Savings rate"
           value={view.savingsRate === null ? "–" : `${view.savingsRate}%`}
@@ -186,6 +203,7 @@ function MonthBody({ view, meta, onOpen, onBudgets }: { view: MonthView; meta: M
         </div>
         <aside className="contents flex-col gap-6 lg:flex">
           <div className="order-2 min-w-0 empty:hidden"><BudgetsCard view={view} meta={meta} index={index} onEdit={onBudgets} /></div>
+          <div className="order-3 min-w-0 empty:hidden"><GoalsCard /></div>
           <div className="order-4 min-w-0 empty:hidden"><ComingUpCard view={view} meta={meta} index={index} onOpen={onOpen} /></div>
         </aside>
       </div>

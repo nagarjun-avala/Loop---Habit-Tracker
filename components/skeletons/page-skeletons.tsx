@@ -267,6 +267,8 @@ export function PageSkeleton({ pathname }: { pathname: string }) {
   if (pathname === "/settings") return <SettingsSkeleton />;
   if (pathname === "/tasks") return <TasksSkeleton />;
   if (pathname === "/money") return <MoneySkeleton />;
+  if (pathname === "/money/goals") return <GoalsSkeleton />;
+  if (pathname.startsWith("/money/goals/")) return <GoalSkeleton />;
   if (pathname === "/review") return <ReviewSkeleton />;
   return <TodaySkeleton />;
 }
@@ -281,6 +283,51 @@ export function MoneySkeleton() {
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="flex flex-col gap-6"><Skeleton className="h-80 rounded-3xl" /><Skeleton className="h-56 rounded-3xl" /></div>
         <div className="flex flex-col gap-6"><Skeleton className="h-64 rounded-3xl" /><Skeleton className="h-48 rounded-3xl" /></div>
+      </div>
+    </>
+  );
+}
+
+/** Money → Goals: title and tabs, three figures, the goals, and the side cards. */
+export function GoalsSkeleton() {
+  return (
+    <>
+      <HeaderSkeleton titleWidth="w-32" />
+      <GoalsSkeletonBody />
+    </>
+  );
+}
+
+export function GoalsSkeletonBody() {
+  return (
+    <>
+      <LoadingAnnouncement what="your goals" />
+      <div className="grid grid-cols-2 gap-3 max-sm:[&>*:first-child]:col-span-2 sm:grid-cols-3 md:gap-4">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-[108px] rounded-3xl" />)}</div>
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="flex flex-col gap-4">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-48 rounded-3xl" />)}</div>
+        <Skeleton className="h-56 rounded-3xl" />
+      </div>
+    </>
+  );
+}
+
+/** One goal: its badge and name, the chart card with the history under it, and the side cards. */
+export function GoalSkeleton() {
+  return (
+    <>
+      <HeaderSkeleton titleWidth="w-56" />
+      <GoalSkeletonBody />
+    </>
+  );
+}
+
+export function GoalSkeletonBody() {
+  return (
+    <>
+      <LoadingAnnouncement what="this goal" />
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="flex flex-col gap-6"><Skeleton className="h-96 rounded-3xl" /><Skeleton className="h-72 rounded-3xl" /></div>
+        <div className="flex flex-col gap-6"><Skeleton className="h-60 rounded-3xl" /><Skeleton className="h-32 rounded-3xl" /></div>
       </div>
     </>
   );
