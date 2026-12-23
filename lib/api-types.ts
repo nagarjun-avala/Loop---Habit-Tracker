@@ -225,3 +225,54 @@ export interface ImportSummary {
   alreadyThere: number;
   dropped: { future: number; tooOld: number; unreadable: number };
 }
+
+/** A friend's day on a shared habit. "off" covers skips, breaks and unscheduled days alike; "none" is before sharing began. */
+export type SharedDayStatus = "done" | "missed" | "open" | "off" | "none";
+
+export interface SharedFriendDto {
+  name: string;
+  /** On the day asked about. */
+  status: SharedDayStatus;
+  /** "N a week" habits only. */
+  week?: { done: number; target: number };
+}
+
+export interface SharedStreakDto {
+  unit: "day" | "week";
+  current: number;
+  best: number;
+  /** Days (or weeks) you both did it, out of the ones that counted. */
+  together: number;
+  counted: number;
+}
+
+/** One of your habits that you share with a friend. */
+export interface ShareDto {
+  id: string;
+  habitId: string;
+  habitName: string;
+  /** The first shared day, "YYYY-MM-DD". */
+  since: string;
+  friend: SharedFriendDto;
+  streak: SharedStreakDto;
+}
+
+export interface ShareDetailDto extends ShareDto {
+  /** The last 15 days since sharing began, oldest first. */
+  days: { date: string; me: SharedDayStatus; friend: SharedDayStatus }[];
+}
+
+/** An invite link nobody has used yet. The link itself is only given when it is made. */
+export interface ShareInviteDto {
+  id: string;
+  habitId: string;
+  habitName: string;
+  expiresAt: string;
+}
+
+/** What an invite link is for, shown before signing in. */
+export interface InvitePreviewDto {
+  from: string;
+  habit: { name: string; icon: string | null; color: string | null; schedule: Schedule; goal: Goal | null };
+  expiresAt: string;
+}

@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
+import { afterSignIn } from "@/lib/pending-invite";
 
 interface TokenLinkStatusProps {
   /** API path that consumes the token, e.g. "/auth/verify-email" */
@@ -30,6 +31,8 @@ export function TokenLinkStatus({ endpoint, verifyingText, successTitle, success
   const [state, setState] = React.useState<State>(token ? "working" : "error");
   const [message, setMessage] = React.useState("This link is invalid or has expired.");
   const started = React.useRef(false);
+  // someone who was joining a friend's habit goes back to that invite (only this browser knows, so it's read when it's shown)
+  const next = state === "success" ? afterSignIn() : "/";
 
   React.useEffect(() => {
     // The link works once, so make sure React's dev-mode double effect can't use it up twice.
@@ -65,7 +68,7 @@ export function TokenLinkStatus({ endpoint, verifyingText, successTitle, success
           icon={MailCheck}
           title={successTitle}
           description={successDescription}
-          action={<Button asChild><Link href="/">Continue to Loop</Link></Button>}
+          action={<Button asChild><Link href={next}>{next === "/" ? "Continue to Loop" : "Back to your invite"}</Link></Button>}
         />
       ) : (
         <EmptyState

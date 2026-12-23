@@ -1,7 +1,9 @@
 import { NotebookPen, SkipForward, Undo2 } from "lucide-react";
 import { describeSchedule, isRestDay, streakLabel } from "@/lib/schedule";
+import type { ShareDto } from "@/lib/api-types";
 import type { Habit } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { FriendChip } from "@/components/shared/friend-chip";
 import { AmountStepper } from "./amount-stepper";
 import { HabitBadge } from "./habit-badge";
 import { HabitCheck } from "./habit-check";
@@ -17,6 +19,9 @@ interface HabitRowProps {
   onSkip?: (id: string) => void;
   /** Save the note on the day shown (empty text removes it). */
   onNote?: (id: string, text: string) => Promise<void>;
+  /** Shared with a friend: how they did on the day shown. */
+  share?: ShareDto;
+  past?: boolean;
 }
 
 /** Second line under the name: time, plus how often it's expected (when that isn't simply every day). */
@@ -34,11 +39,11 @@ function detail(h: Habit) {
 const ICON_BUTTON =
   "flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-export function HabitRow({ habit, onToggle, onAmount, onSkip, onNote }: HabitRowProps) {
+export function HabitRow({ habit, onToggle, onAmount, onSkip, onNote, share, past = false }: HabitRowProps) {
   // A rest day is shown in the quieter text colour. (Fading the whole row with opacity made the text fail contrast.)
   const rest = isRestDay(habit) || habit.skipped;
   return (
-    <li className="flex items-center gap-3 border-b border-muted py-2.5 last:border-0 md:gap-4">
+    <li className={cn("flex items-center gap-x-3 border-b border-muted py-2.5 last:border-0 md:gap-x-4", share && "flex-wrap gap-y-1")}>
       <HabitCheck
         checked={habit.done}
         label={`Mark ${habit.name} ${habit.done ? "incomplete" : "done"}`}
@@ -90,6 +95,12 @@ export function HabitRow({ habit, onToggle, onAmount, onSkip, onNote }: HabitRow
           />
         )}
       </div>
+      {/* on its own line under the row, in line with the name: the name column is too narrow for it on most screens */}
+      {share && (
+        <div className="-mt-0.5 flex min-w-0 basis-full pl-14 md:pl-28 lg:max-xl:pl-[60px]">
+          <FriendChip share={share} past={past} />
+        </div>
+      )}
     </li>
   );
 }

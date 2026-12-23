@@ -108,6 +108,7 @@ The tests don't replace tests of the real server and database: those live in `lo
 - **Page frame:** the sidebar is flush with the left edge and full height (from 768px; below that a bottom tab bar); the page itself is centred and capped at 1200px (`components/layout/app-shell.tsx`).
 - **Phones:** the week strip gets the full width (its arrows sit in a row above), a habit's streak goes under its name, and stat cards are a 2x2 grid.
 - **Habits page:** one full-width card per time of day, laid out as a table (`habit-columns.ts`). Columns appear as there is room: streak from 640px, "how often" from 1024px, "last 7 days" from 1280px.
+- **Shared habits:** `components/shared/` and `lib/shared-context.tsx`. A habit is shared from Habits (640px and up), its history page or Settings; `/join?token=` is where the invite link leads, signed in or not. `lib/pending-invite.ts` brings someone back to the invite after signing in, signing up or verifying their email.
 - **Settings:** two cards across from 1024px.
 
 ## Where things live

@@ -24,6 +24,7 @@ import { InfoLinks } from "@/components/info/info-links";
 import { LanguageRegionSetting } from "./language-region-setting";
 import { PlanSetting } from "./plan-setting";
 import { ReviewSetting } from "./review-setting";
+import { SharedHabitsSetting } from "@/components/shared/shared-habits-setting";
 import { SignedInDevices } from "./signed-in-devices";
 import { SignInSecurity } from "./two-step-setting";
 import { SleepGoalSetting } from "./sleep-goal-setting";
@@ -95,6 +96,10 @@ export function SettingsView() {
 
         <SectionCard id="weekly-review" title="Weekly review" description="A look back at each finished week, on the first day of the next one." className="scroll-mt-24">
           <ReviewSetting />
+        </SectionCard>
+
+        <SectionCard id="shared-habits" title="Shared habits" description="Everyone who can see something in your Loop. A friend sees only whether you did that one habit, from the day they joined." className="scroll-mt-24 lg:col-span-2">
+          <SharedHabitsSetting />
         </SectionCard>
 
         <SectionCard title="Account" description={user ? `${user.email} · ${user.emailVerified ? "Verified" : "Not verified"}` : undefined}>
