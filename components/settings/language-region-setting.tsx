@@ -21,19 +21,19 @@ const todayIso = () => {
 };
 
 // Changing the language draws the whole app again, which would leave you at the top of Settings; this brings you back here.
-let comeBack = false;
+// A time limit rather than a yes or no, so it survives the field being mounted twice and is forgotten if you go elsewhere.
+let comeBackUntil = 0;
 
 function useComeBack(ref: React.RefObject<HTMLSelectElement | null>) {
   React.useEffect(() => {
-    if (!comeBack) return;
-    comeBack = false;
-    let tries = 0;
+    if (Date.now() > comeBackUntil) return;
     const timer = setInterval(() => {
       const el = ref.current;
       if (el?.offsetParent && !el.disabled) {
         el.scrollIntoView({ block: "center" });
         el.focus({ preventScroll: true });
-      } else if (++tries < 100) return;
+        comeBackUntil = 0;
+      } else if (Date.now() <= comeBackUntil) return;
       clearInterval(timer);
     }, 50);
     return () => clearInterval(timer);
@@ -51,10 +51,10 @@ function LanguageField() {
     setChoosing(next);
     try {
       await flush(); // the page is about to be drawn again: save what was just typed first
-      comeBack = true;
+      comeBackUntil = Date.now() + 10_000;
       await change(next);
     } catch {
-      comeBack = false;
+      comeBackUntil = 0;
       setChoosing(null);
       notify(tr("Couldn’t change the language. Check your connection."));
     }
