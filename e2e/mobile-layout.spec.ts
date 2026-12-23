@@ -80,6 +80,8 @@ for (const width of [320, 360, 390]) {
       await page.goto("/money");
       await expect(page.getByText("₹42,730 free")).toBeVisible();
       await fits();
+      const next = (await page.getByRole("button", { name: "Next month" }).boundingBox())!;
+      expect(next.x + next.width, "the month arrows stay inside the page margin").toBeLessThanOrEqual(width - 19);
     });
 
     test("Today: the seven days fit side by side and their text fits inside them", async ({ signedIn: page }) => {

@@ -78,13 +78,13 @@ export function MoneyView() {
   return (
     <>
       <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
+        <div className="max-sm:w-full">
           <p className="text-sm text-muted-foreground">{view ? formatLongDate(view.today) : " "}</p>
-          <div className="mt-1 flex items-center gap-3">
+          <div className="mt-1 flex items-center gap-3 max-sm:flex-wrap">
             <Button variant="outline" size="icon" className="h-10 w-10" aria-label="Previous month" disabled={!current || !earliest || current <= earliest} onClick={() => current && setMonth(shiftMonth(current, -1))}>
               <ChevronLeft className="h-4 w-4" aria-hidden />
             </Button>
-            <h1 className="min-w-[10ch] text-3xl font-semibold md:text-[40px] md:leading-tight">{current ? formatMonth(current) : "Money"}</h1>
+            <h1 className="min-w-0 flex-[1_1_160px] text-2xl font-semibold min-[380px]:text-3xl sm:min-w-[10ch] sm:flex-none md:text-[40px] md:leading-tight">{current ? formatMonth(current) : "Money"}</h1>
             <Button variant="outline" size="icon" className="h-10 w-10" aria-label="Next month" disabled={!current || !thisMonth || current >= thisMonth} onClick={() => current && setMonth(shiftMonth(current, 1))}>
               <ChevronRight className="h-4 w-4" aria-hidden />
             </Button>
@@ -121,9 +121,9 @@ export function MoneyView() {
 
 function Kpi({ label, value, change, tone }: { label: string; value: string; change: React.ReactNode; tone?: "income" }) {
   return (
-    <Card className="flex flex-col gap-1 px-5 py-4">
+    <Card className="flex flex-col gap-1 px-4 sm:px-5 py-4">
       <p className="text-sm text-muted-foreground">{label}</p>
-      <p className={cn("font-display text-[28px] font-bold leading-tight", tone === "income" && "text-success")}>{value}</p>
+      <p className={cn("font-display font-bold leading-tight [overflow-wrap:anywhere] sm:text-[28px]", value.length > 8 ? "text-base min-[380px]:text-[22px]" : "text-[22px] min-[380px]:text-[28px]", tone === "income" && "text-success")}>{value}</p>
       <p className="text-[13px] text-muted-foreground">{change}</p>
     </Card>
   );
