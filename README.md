@@ -17,9 +17,10 @@ Add the front end's origin to the server's `CORS_ORIGIN` (default `http://localh
 
 ## Pages
 - `/login`, `/register`, `/forgot-password`: for signed-out visitors. Everything else redirects to login until you are signed in.
-- `/reset-password`, `/verify-email`, `/confirm-email-change` and `/unsubscribe` (each with `?token=…`): where the links in emails land (work signed in or out).
+- `/reset-password`, `/verify-email`, `/confirm-email-change` and `/unsubscribe` (each with `?token=…`; the weekly email's stop link adds `list=weekly`): where the links in emails land (work signed in or out).
 - `/` Today: check off habits (saved instantly, rolled back if the server says no), add habits. Tap any earlier day in the week strip (arrows move between weeks) to see and fix that day. The "This week" card compares with the same days last week.
 - `/analytics` Analytics: week bars, 12-week heatmap, overview stats, per-habit rates (all from the server).
+- `/review` Weekly review: one week of habits, sleep, water, mood, tasks and money against the week before, with what went well, what to keep an eye on, and one focus for the week. Opened from Today ("Your week", on the first three days of a new week until opened or closed), Analytics and Settings; it has no tab of its own. `?week=` is any day in the week. The figures and highlights come from the server; `lib/review.ts` words them.
 - `/habits` Habits: edit or delete habits, and open a habit's month calendar to fix any day since it was created. A habit can have its own reminder times ("Remind me" in its form, up to 5); it is then emailed at those times instead of being in the daily reminder.
 - `/settings` Settings: name, theme, daily reminder (email, at your chosen time), plus Account (change email, change password, log out, delete account). Your days and reminders follow the account's time zone. If this device is in a different one, a banner offers to switch (or keep), so a second device or a VPN never changes it silently.
 

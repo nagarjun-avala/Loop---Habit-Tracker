@@ -281,7 +281,7 @@ function billingRoute(m, path, body, u) {
   return null;
 }
 
-const userDto = (u) => ({ id: u.id, email: u.email, emailVerified: u.emailVerified, pendingEmail: u.pendingEmail, name: u.name, timezone: u.timezone, locale: u.locale, weekStartsOn: u.weekStartsOn, reminderEnabled: u.reminderEnabled, reminderTime: u.reminderTime, timeFormat: u.timeFormat ?? null, moodEnabled: u.moodEnabled !== false, twoStepEnabled: !!u.twoStep });
+const userDto = (u) => ({ id: u.id, email: u.email, emailVerified: u.emailVerified, pendingEmail: u.pendingEmail, name: u.name, timezone: u.timezone, locale: u.locale, weekStartsOn: u.weekStartsOn, reminderEnabled: u.reminderEnabled, reminderTime: u.reminderTime, timeFormat: u.timeFormat ?? null, moodEnabled: u.moodEnabled !== false, reviewOnToday: u.reviewOnToday !== false, reviewEmail: !!u.reviewEmail, twoStepEnabled: !!u.twoStep });
 
 // the parsed JSON body; the raw text rides along (not enumerable) for file uploads like import
 function readBody(req) { return new Promise((resolve) => { let b = ""; req.on("data", (c) => (b += c)); req.on("end", () => { let o = {}; try { o = b ? JSON.parse(b) : {}; } catch { o = {}; } if (!o || typeof o !== "object") o = {}; Object.defineProperty(o, "__raw", { value: b }); resolve(o); }); }); }
@@ -936,6 +936,70 @@ function seedMoney(u) {
   mo.budgets.set("food", 300_000);
 }
 
+// ---------- weekly review ----------
+// The figures are fixed (the sums are tested in loop-server, tests/review.test.ts); the focus, "seen" and open tasks are live.
+const THIS_WEEK = startOfWeek(TODAY), LAST_WEEK = addDays(THIS_WEEK, -7);
+const reviewOf = (u) => (u.review ??= { seeded: false, focus: new Map(), seen: new Set() });
+const EMPTY_REVIEW = { habits: null, sleep: null, water: null, mood: null, tasks: null, money: null, good: [], watch: [] };
+/** Test control: last week and this week so far have figures, and two of last week's tasks are still open. */
+function seedReview(u, { focus } = {}) {
+  const r = reviewOf(u); r.seeded = true;
+  if (focus) r.focus.set(LAST_WEEK, focus);
+  for (const [title, n] of [["Book dentist", 4], ["Renew bike insurance", 6]]) tasksOf(u).push({ id: `t${S.nextId++}`, title, date: addDays(LAST_WEEK, n), time: null, repeat: null, doneCount: 0, doneAt: null, createdAt: "2026-11-01T00:00:00.000Z" });
+}
+function reviewFigures(u, week) {
+  const day = (n) => addDays(week, n);
+  const rows = (list) => list.map(([id, name, marks]) => { const days = [...marks].map((c) => (c === "x" ? "done" : c === "." ? "missed" : null)); return { id, name, icon: null, color: null, days, done: days.filter((d) => d === "done").length, counted: days.filter(Boolean).length }; });
+  const openTasks = tasksOf(u).filter((t) => !t.doneAt && t.date && t.date >= week && t.date <= day(6) && t.date < TODAY).sort((a, b) => a.date.localeCompare(b.date)).map(({ id, title, date }) => ({ id, title, date }));
+  if (week === THIS_WEEK) {
+    const list = rows([["h1", "Wake up at 6:30", "xxxxxxx"], ["h3", "20-minute workout", "x x   x"], ["h4", "Meditate for 10 minutes", "xxxx.xx"]]);
+    return { ...EMPTY_REVIEW, habits: { percent: 92, delta: 13, done: list.reduce((n, x) => n + x.done, 0), counted: list.reduce((n, x) => n + x.counted, 0), perfectDays: [0, 1, 2, 3, 5, 6].map(day), rows: list } };
+  }
+  const list = rows([["h1", "Wake up at 6:30", "xxxxx.x"], ["h4", "Meditate for 10 minutes", "xx..x.."], ["h5", "Read 20 pages", "xxxxxxx"], ["h3", "20-minute workout", "x x x  "], ["h7", "Write a journal entry", "xxxxx.x"], ["h6", "Two-hour deep work block", "xx.xx  "], ["h8", "No screens after 10 PM", ".xxxxxx"]]);
+  const sleep = [430, 450, 400, 440, 485, 510, 495], water = [2600, 2500, 2100, 2700, 2500, 1800, 2200], spent = [62_000, 48_000, 91_000, 54_000, 115_000, 264_000, 108_000];
+  const openCount = openTasks.length, doneNow = 2 - openCount;
+  return {
+    habits: { percent: 80, delta: 6, done: list.reduce((n, x) => n + x.done, 0), counted: list.reduce((n, x) => n + x.counted, 0), perfectDays: [day(1), day(4)], rows: list },
+    sleep: { goalMinutes: 480, averageMinutes: 459, delta: 25, loggedDays: 7, goalMet: 3, days: sleep },
+    water: { averageMl: 2340, delta: -120, countedDays: 7, goalMet: 4, days: water.map((totalMl) => ({ totalMl, targetMl: 2500 })) },
+    mood: u.moodEnabled === false ? null : { average: 3.8, delta: 0.3, loggedDays: 6, days: [4, 3.5, null, 3, 4, 5, 3.5] },
+    tasks: { done: 14, delta: 3, onTime: 10, late: 2, undated: 2, open: openTasks.slice(0, 5), openCount },
+    money: { currency: currencyOfUser(u), spent: 742_000, income: 500_000, previousSpent: 865_000, days: spent, top: [{ key: "groceries", amount: 231_000 }, { key: "food", amount: 196_000 }, { key: "shopping", amount: 187_000 }, { key: "transport", amount: 76_000 }], otherAmount: 52_000 },
+    good: [{ area: "habits", id: "h5", name: "Read 20 pages", done: 7, counted: 7, beforeDone: 4, beforeCounted: 7 }, { area: "sleep", averageMinutes: 459, change: 25, goalMinutes: 480 }, { area: "money", spent: 742_000, change: -123_000, percent: -14 }],
+    watch: [{ area: "habits", id: "h4", name: "Meditate for 10 minutes", done: 3, counted: 7, beforeDone: 6, beforeCounted: 7 }, { area: "water", countedDays: 7, missed: [day(2), day(5), day(6)] }, ...(doneNow < 2 ? [{ area: "tasks", done: 14, open: openTasks.slice(0, 2).map(({ title, date }) => ({ title, date })), openCount }] : [])],
+  };
+}
+function reviewRoute(m, path, q, body, u) {
+  const saved = reviewOf(u);
+  if (path === "/api/v1/review" && m === "GET") {
+    const week = startOfWeek(q.get("week") ?? LAST_WEEK);
+    if (week > THIS_WEEK) throw bad("That week hasn’t started yet");
+    const hasData = saved.seeded && week >= LAST_WEEK, editable = week >= LAST_WEEK, forWeek = editable ? THIS_WEEK : week;
+    return [200, {
+      week, to: addDays(week, 6), current: week === THIS_WEEK, days: [0, 1, 2, 3, 4, 5, 6].map((n) => addDays(week, n)), ...(hasData ? reviewFigures(u, week) : EMPTY_REVIEW), hasData,
+      previousWeek: week > addDays(LAST_WEEK, -14) ? addDays(week, -7) : null, nextWeek: week < THIS_WEEK ? addDays(week, 7) : null,
+      focus: { week: forWeek, editable, text: saved.focus.get(forWeek) ?? null, before: editable ? (saved.focus.get(LAST_WEEK) ?? null) : null },
+    }];
+  }
+  if (path === "/api/v1/review/today" && m === "GET") {
+    // the real API only sends the card on a week's first three days; here a seeded week is always one of them
+    const f = saved.seeded && u.reviewOnToday !== false && !saved.seen.has(LAST_WEEK) ? reviewFigures(u, LAST_WEEK) : null, text = saved.focus.get(THIS_WEEK);
+    return [200, {
+      card: f && { week: LAST_WEEK, to: addDays(LAST_WEEK, 6), habits: { percent: f.habits.percent, delta: f.habits.delta }, sleep: { averageMinutes: f.sleep.averageMinutes, delta: f.sleep.delta }, tasks: { done: f.tasks.done, delta: f.tasks.delta } },
+      focus: text ? { week: THIS_WEEK, text } : null,
+    }];
+  }
+  const r = /^\/api\/v1\/review\/(\d{4}-\d{2}-\d{2})$/.exec(path);
+  if (r && m === "PUT") {
+    if (body.focus !== undefined && r[1] !== THIS_WEEK) throw bad("A new week has started. Refresh to set its focus.");
+    if (body.seen && r[1] >= THIS_WEEK) throw bad("That week isn’t over yet");
+    if (body.focus) saved.focus.set(r[1], body.focus.trim()); else if (body.focus === "") saved.focus.delete(r[1]);
+    if (body.seen) saved.seen.add(r[1]);
+    return [204];
+  }
+  return null;
+}
+
 async function route(req, res, url, user) {
   const { pathname: path, searchParams: q } = url;
   const m = req.method;
@@ -996,9 +1060,9 @@ async function route(req, res, url, user) {
   if (m === "POST" && path === "/api/v1/auth/logout") { S.sessions.delete(cookieOf(req) ?? ""); res.setHeader("Set-Cookie", "loop_session=; Path=/; Max-Age=0"); return [204];
   }
   if (m === "POST" && path === "/api/v1/auth/forgot-password") return [204];
-  for (const p of ["reset-password", "verify-email", "confirm-email-change", "unsubscribe-reminders"]) {
+  for (const p of ["reset-password", "verify-email", "confirm-email-change", "unsubscribe-reminders", "unsubscribe-weekly"]) {
     if (m === "POST" && path === `/api/v1/auth/${p}`) {
-      if (body.token !== GOOD_TOKEN) throw new HttpError(400, "INVALID_TOKEN", p === "unsubscribe-reminders" ? "This unsubscribe link is invalid." : "This link is invalid or has expired.");
+      if (body.token !== GOOD_TOKEN) throw new HttpError(400, "INVALID_TOKEN", p.startsWith("unsubscribe") ? "This unsubscribe link is invalid." : "This link is invalid or has expired.");
       if (p === "reset-password" && (body.password ?? "").length < 8) throw bad("Use at least 8 characters");
       return [204];
     }
@@ -1059,7 +1123,7 @@ async function route(req, res, url, user) {
   if (path === "/api/v1/me") {
     const u = need();
     if (m === "GET") return [200, userDto(u)];
-    if (m === "PATCH") { for (const k of ["name", "timezone", "reminderEnabled", "reminderTime", "locale", "timeFormat", "weekStartsOn", "moodEnabled"]) if (k in body) u[k] = body[k]; return [200, userDto(u)]; }
+    if (m === "PATCH") { for (const k of ["name", "timezone", "reminderEnabled", "reminderTime", "locale", "timeFormat", "weekStartsOn", "moodEnabled", "reviewOnToday", "reviewEmail"]) if (k in body) u[k] = body[k]; return [200, userDto(u)]; }
     if (m === "DELETE") { if (body.password !== u.password) throw new HttpError(403, "WRONG_PASSWORD", "Password is incorrect"); S.users.delete(u.email); res.setHeader("Set-Cookie", "loop_session=; Path=/; Max-Age=0"); return [204]; }
   }
   if (path.startsWith("/api/v1/me/two-step")) {
@@ -1254,6 +1318,8 @@ async function route(req, res, url, user) {
   if (path.startsWith("/api/v1/money") || path === "/api/v1/analytics/money") { const out = moneyRoute(m, path, q, body, need()); if (out) return out; }
 
   // --- sleep ---
+  if (path === "/__test/review-seed") { seedReview(S.users.get("demo@loop.local"), body); return [200, { ok: true }]; }
+  if (path.startsWith("/api/v1/review")) { const out = reviewRoute(m, path, q, body, need()); if (out) return out; }
   if (path === "/__test/tasks-seed") { seedTasks(S.users.get("demo@loop.local")); return [200, { ok: true }]; }
   if (path.startsWith("/api/v1/tasks")) { const out = await taskRoute(m, path, q, body, need()); if (out) return out; }
   if (path === "/__test/break-seed") { const u = S.users.get("demo@loop.local"); seedBreak(u); return [200, { ok: true }]; }

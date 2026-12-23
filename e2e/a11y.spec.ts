@@ -56,6 +56,25 @@ for (const scheme of ["light", "dark"] as const) {
       expect(await scan(page)).toEqual([]);
     });
 
+    test("the weekly review and its cards on Today have no serious accessibility problems", async ({ signedIn: page, request }) => {
+      await request.post("http://localhost:4000/__test/review-seed", { data: { focus: "Read before bed" } });
+      await page.goto("/");
+      await expect(page.getByRole("region", { name: "Your week" })).toBeVisible();
+      await fullyShown(page);
+      expect(await scan(page)).toEqual([]);
+      await page.goto("/review");
+      await expect(page.getByRole("list", { name: "Where it went" })).toBeVisible();
+      await page.getByLabel("One focus for this week").fill("Meditate");
+      await page.getByRole("button", { name: "Save" }).click();
+      await expect(page.getByText("Saved.")).toBeVisible();
+      await fullyShown(page);
+      expect(await scan(page)).toEqual([]);
+      await page.goto("/");
+      await expect(page.getByRole("region", { name: "This week’s focus" })).toBeVisible();
+      await fullyShown(page);
+      expect(await scan(page)).toEqual([]);
+    });
+
     test("the mood card, its dialog and Analytics with moods have no serious accessibility problems", async ({ signedIn: page, request }) => {
       for (const seed of ["habits-seed", "sleep-seed", "mood-seed"]) await request.post(`http://localhost:4000/__test/${seed}`);
       await page.goto("/analytics");

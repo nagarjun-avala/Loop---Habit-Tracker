@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { Logo } from "./logo";
-import { navItems } from "./nav-items";
+import { isActive, navItems } from "./nav-items";
 import { UserMenu } from "./user-menu";
 
 export function Sidebar() {
@@ -15,7 +15,7 @@ export function Sidebar() {
       <div className="mb-7"><Logo /></div>
       <nav aria-label="Main" className="flex flex-col gap-1.5">
         {navItems.map(({ label, href, icon: Icon }) => {
-          const active = pathname === href;
+          const active = isActive(href, pathname);
           return (
             <Link
               key={href}

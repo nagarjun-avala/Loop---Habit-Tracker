@@ -18,10 +18,14 @@ export interface Settings {
   timeFormat: TimeFormat | null;
   /** Mood shows on Today and Analytics. */
   moodEnabled: boolean;
+  /** "Your week" shows on Today at the start of a new week. */
+  reviewOnToday: boolean;
+  /** The weekly review by email. */
+  reviewEmail: boolean;
 }
 
 export type LoadStatus = "loading" | "ready" | "error";
-type Editable = Partial<Pick<Settings, "name" | "reminderEnabled" | "reminderTime" | "locale" | "timeFormat" | "moodEnabled">>;
+type Editable = Partial<Pick<Settings, "name" | "reminderEnabled" | "reminderTime" | "locale" | "timeFormat" | "moodEnabled" | "reviewOnToday" | "reviewEmail">>;
 
 interface SettingsContextValue {
   settings: Settings;
@@ -36,7 +40,7 @@ interface SettingsContextValue {
   adoptDeviceTimezone: () => Promise<void>;
 }
 
-const DEFAULTS: Settings = { name: "", timezone: "Asia/Kolkata", reminderEnabled: true, reminderTime: "20:00", locale: "en-IN", timeFormat: null, moodEnabled: true };
+const DEFAULTS: Settings = { name: "", timezone: "Asia/Kolkata", reminderEnabled: true, reminderTime: "20:00", locale: "en-IN", timeFormat: null, moodEnabled: true, reviewOnToday: true, reviewEmail: false };
 const SettingsContext = React.createContext<SettingsContextValue | null>(null);
 
 const fromMe = (me: MeDto): Settings => ({
@@ -47,6 +51,8 @@ const fromMe = (me: MeDto): Settings => ({
   locale: regionOf(me.locale),
   timeFormat: me.timeFormat ?? null,
   moodEnabled: me.moodEnabled !== false,
+  reviewOnToday: me.reviewOnToday !== false,
+  reviewEmail: me.reviewEmail === true,
 });
 
 export function SettingsProvider({ children }: { children: React.ReactNode }) {

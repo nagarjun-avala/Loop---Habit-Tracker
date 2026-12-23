@@ -23,6 +23,7 @@ import { InstallApp } from "./install-app";
 import { InfoLinks } from "@/components/info/info-links";
 import { LanguageRegionSetting } from "./language-region-setting";
 import { PlanSetting } from "./plan-setting";
+import { ReviewSetting } from "./review-setting";
 import { SignedInDevices } from "./signed-in-devices";
 import { SignInSecurity } from "./two-step-setting";
 import { SleepGoalSetting } from "./sleep-goal-setting";
@@ -90,6 +91,10 @@ export function SettingsView() {
               onChange={(e) => e.target.value && update({ reminderTime: e.target.value })}
             />
           </Field>
+        </SectionCard>
+
+        <SectionCard id="weekly-review" title="Weekly review" description="A look back at each finished week, on the first day of the next one." className="scroll-mt-24">
+          <ReviewSetting />
         </SectionCard>
 
         <SectionCard title="Account" description={user ? `${user.email} · ${user.emailVerified ? "Verified" : "Not verified"}` : undefined}>

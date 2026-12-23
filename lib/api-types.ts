@@ -87,6 +87,10 @@ export interface MeDto {
   twoStepEnabled?: boolean;
   /** Mood shows on Today and Analytics. Missing (an older API) means on. */
   moodEnabled?: boolean;
+  /** "Your week" shows on Today at the start of a new week. Missing means on. */
+  reviewOnToday?: boolean;
+  /** The weekly review email. */
+  reviewEmail?: boolean;
 }
 
 export interface TwoStepStatus {

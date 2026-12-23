@@ -90,17 +90,24 @@ export const formatMonth = (month: string) => fmt(month, { month: "long", year: 
 export const formatMonthShort = (month: string) => fmt(month, { month: "short" });
 /** "Sun" */
 export const formatWeekdayShort = (date: string) => fmt(date, { weekday: "short" });
+/** "Sunday" */
+export const formatWeekdayLong = (date: string) => fmt(date, { weekday: "long" });
+/** "S", for narrow columns */
+export const formatWeekdayNarrow = (date: string) => fmt(date, { weekday: "narrow" });
 
-/** "16 – 22 Dec", "28 Nov – 4 Dec"; month first in the US: "Dec 16 – 22". */
-export function formatRange(from: string, to: string): string {
+function range(from: string, to: string, month: "short" | "long"): string {
   const f = utc(from), t = utc(to);
-  const mon = (d: Date) => d.toLocaleDateString(prefs.region, { month: "short", timeZone: "UTC" });
+  const mon = (d: Date) => d.toLocaleDateString(prefs.region, { month, timeZone: "UTC" });
   const sameMonth = f.getUTCMonth() === t.getUTCMonth();
   if (monthFirst(prefs.region)) {
     return sameMonth ? `${mon(f)} ${f.getUTCDate()} – ${t.getUTCDate()}` : `${mon(f)} ${f.getUTCDate()} – ${mon(t)} ${t.getUTCDate()}`;
   }
   return sameMonth ? `${f.getUTCDate()} – ${t.getUTCDate()} ${mon(t)}` : `${f.getUTCDate()} ${mon(f)} – ${t.getUTCDate()} ${mon(t)}`;
 }
+/** "16 – 22 Dec", "28 Nov – 4 Dec"; month first in the US: "Dec 16 – 22". */
+export const formatRange = (from: string, to: string) => range(from, to, "short");
+/** "16 – 22 December", for headings. */
+export const formatRangeLong = (from: string, to: string) => range(from, to, "long");
 
 /** A real instant's date ("20 Dec 2026"), in this browser's zone: for devices, deleted habits and similar. */
 export const formatInstantDay = (iso: string) => new Date(iso).toLocaleDateString(prefs.region, { day: "numeric", month: "short", year: "numeric" });

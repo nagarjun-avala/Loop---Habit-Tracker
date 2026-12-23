@@ -41,6 +41,19 @@ for (const width of [320, 360, 390]) {
       }
     }
 
+    test("the weekly review and its cards on Today fit the screen", async ({ signedIn: page, request }) => {
+      await request.post("http://localhost:4000/__test/review-seed");
+      await openToday(page);
+      await expect(page.getByRole("region", { name: "Your week" })).toBeVisible();
+      expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
+      await page.goto("/review");
+      await expect(page.getByRole("list", { name: "Where it went" })).toBeVisible();
+      expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
+      // nothing in a card is cut off or spills out of it
+      const spills = await page.locator("main li, main td, main th[scope=row]").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
+      expect(spills).toEqual([]);
+    });
+
     test("Today: the seven days fit side by side and their text fits inside them", async ({ signedIn: page }) => {
       await openToday(page);
       const days = page.locator('ol[aria-label="Week"] button');

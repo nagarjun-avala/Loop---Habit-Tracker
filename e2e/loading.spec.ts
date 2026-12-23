@@ -26,6 +26,7 @@ test.describe("while data loads", () => {
     ["Habits", "/habits", "your habits"],
     ["Analytics", "/analytics", "analytics"],
     ["Settings", "/settings", "settings"],
+    ["Weekly review", "/review", "your week"],
   ] as const) {
     test(`${name} shows its own placeholder, then the page`, async ({ signedIn: page }) => {
       const release = await hold(page, /\/api\/v1\/habits$/);
