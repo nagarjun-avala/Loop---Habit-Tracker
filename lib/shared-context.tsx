@@ -6,6 +6,7 @@ import type { ShareDto, ShareInviteDto } from "@/lib/api-types";
 import { useHabits } from "@/lib/habits-context";
 import { notify } from "@/lib/notify";
 import { useApi } from "@/lib/use-api";
+import { tr } from "@/lib/i18n";
 
 interface SharedList {
   shares: ShareDto[];
@@ -64,8 +65,8 @@ export function SharedProvider({ children }: { children: React.ReactNode }) {
     },
     [reload]
   );
-  const stopSharing = React.useCallback((id: string) => end(`/shared/${id}`, "Couldn’t stop sharing. Try again."), [end]);
-  const cancelInvite = React.useCallback((id: string) => end(`/shared/invites/${id}`, "Couldn’t cancel that invite. Try again."), [end]);
+  const stopSharing = React.useCallback((id: string) => end(`/shared/${id}`, tr("Couldn’t stop sharing. Try again.")), [end]);
+  const cancelInvite = React.useCallback((id: string) => end(`/shared/invites/${id}`, tr("Couldn’t cancel that invite. Try again.")), [end]);
 
   const value = React.useMemo(
     () => ({ ...(data ?? NONE), status: data ? ("ready" as const) : error ? ("error" as const) : ("loading" as const), key, reload, stopSharing, cancelInvite }),

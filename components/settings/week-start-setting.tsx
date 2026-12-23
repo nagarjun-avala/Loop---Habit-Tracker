@@ -6,8 +6,8 @@ import { useAuth } from "@/lib/auth-context";
 import { useHabits } from "@/lib/habits-context";
 import { api } from "@/lib/api";
 import { notify } from "@/lib/notify";
-
-const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
+import { tr } from "@/lib/i18n";
+import { weekdayName } from "@/lib/format";
 
 /**
  * The first day of the week. It decides where "N a week" habits start counting again, how the weekday picker, calendar and
@@ -28,12 +28,12 @@ export function WeekStartSetting() {
       setValue(null);
     } catch {
       setValue(before);
-      notify("Couldn’t save your settings. Check your connection.");
+      notify(tr("Couldn’t save your settings. Check your connection."));
     }
   };
 
   return (
-    <Field label="Week starts on" htmlFor="week-start" className="mt-4 max-w-xs">
+    <Field label={tr("Week starts on")} htmlFor="week-start" className="mt-4 max-w-xs">
       <select
         id="week-start"
         value={shown}
@@ -41,9 +41,9 @@ export function WeekStartSetting() {
         onChange={(e) => void change(Number(e.target.value))}
         className="h-11 w-full rounded-xl border border-input bg-card px-3 text-[15px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
       >
-        {DAYS.map((d, i) => (
-          <option key={d} value={i}>
-            {d}
+        {[0, 1, 2, 3, 4, 5, 6].map((d) => (
+          <option key={d} value={d}>
+            {weekdayName(d)}
           </option>
         ))}
       </select>

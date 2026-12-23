@@ -5,6 +5,7 @@ import { formatDay, formatDayMonth, formatMonthShort, formatRegion } from "@/lib
 import { formatMoney } from "@/lib/money";
 import { daysBetween, nextOn } from "@/lib/repeat";
 import type { GoalView } from "@/lib/savings";
+import { tr } from "@/lib/i18n";
 
 const H = 240, LEFT = 52, RIGHT = 14, TOP = 24, BOTTOM = 26;
 const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
@@ -76,7 +77,10 @@ export function GoalChart({ view }: { view: GoalView }) {
   }
   if (!ticks.length) ticks.push({ date: from, label: formatDayMonth(from) });
   const goalDay = !goal.finished && goal.date && goal.date <= last ? goal.date : null;
-  const label = `Saved over time: ${formatMoney(now, currency)} of ${formatMoney(goal.target, currency)}${goal.status.finishOn ? `, on course for ${formatDay(goal.status.finishOn)}` : ""}`;
+  const label = [
+    tr("Saved over time: {saved} of {target}", { saved: formatMoney(now, currency), target: formatMoney(goal.target, currency) }),
+    goal.status.finishOn && tr("on course for {date}", { date: formatDay(goal.status.finishOn) }),
+  ].filter(Boolean).join(", ");
 
   return (
     <div ref={box} className="mt-3">
@@ -88,11 +92,11 @@ export function GoalChart({ view }: { view: GoalView }) {
           </g>
         ))}
         <line x1={LEFT} x2={W - RIGHT} y1={y(goal.target)} y2={y(goal.target)} strokeDasharray="5 4" strokeWidth={1.5} className="stroke-primary dark:stroke-success" />
-        <text x={LEFT + 4} y={y(goal.target) - 7} fontSize="11.5" fontWeight="600" className="fill-primary dark:fill-success">Target {formatMoney(goal.target, currency)}</text>
+        <text x={LEFT + 4} y={y(goal.target) - 7} fontSize="11.5" fontWeight="600" className="fill-primary dark:fill-success">{tr("Target {goal}", { goal: formatMoney(goal.target, currency) })}</text>
         {goalDay && (
           <>
             <line x1={x(goalDay)} x2={x(goalDay)} y1={y(goal.target)} y2={y(0)} strokeDasharray="2 3" className="stroke-muted-foreground" />
-            <text x={x(goalDay) - 6} y={y(0) - 8} textAnchor={x(goalDay) < LEFT + 128 ? "start" : "end"} dx={x(goalDay) < LEFT + 128 ? 12 : 0} fontSize="11.5" className="fill-muted-foreground">Your date, {formatDayMonth(goalDay)}</text>
+            <text x={x(goalDay) - 6} y={y(0) - 8} textAnchor={x(goalDay) < LEFT + 128 ? "start" : "end"} dx={x(goalDay) < LEFT + 128 ? 12 : 0} fontSize="11.5" className="fill-muted-foreground">{tr("Your date, {date}", { date: formatDayMonth(goalDay) })}</text>
           </>
         )}
         <path d={area} className="fill-primary dark:fill-success" opacity={0.13} />

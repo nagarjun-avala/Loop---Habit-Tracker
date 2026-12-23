@@ -1,4 +1,5 @@
 import { BarChart3, CircleCheck, ListChecks, ListTodo, SlidersHorizontal, Wallet, type LucideIcon } from "lucide-react";
+import { msg } from "@/lib/i18n";
 
 export interface NavItem {
   label: string;
@@ -10,10 +11,10 @@ export interface NavItem {
 export const isActive = (href: string, pathname: string) => pathname === href || (href === "/analytics" && pathname === "/review") || (href === "/money" && pathname.startsWith("/money/"));
 
 export const navItems: NavItem[] = [
-  { label: "Today", href: "/", icon: CircleCheck },
-  { label: "Tasks", href: "/tasks", icon: ListTodo },
-  { label: "Money", href: "/money", icon: Wallet },
-  { label: "Analytics", href: "/analytics", icon: BarChart3 },
-  { label: "Habits", href: "/habits", icon: ListChecks },
-  { label: "Settings", href: "/settings", icon: SlidersHorizontal },
+  { label: msg("Today"), href: "/", icon: CircleCheck },
+  { label: msg("Tasks"), href: "/tasks", icon: ListTodo },
+  { label: msg("Money"), href: "/money", icon: Wallet },
+  { label: msg("Analytics"), href: "/analytics", icon: BarChart3 },
+  { label: msg("Habits"), href: "/habits", icon: ListChecks },
+  { label: msg("Settings"), href: "/settings", icon: SlidersHorizontal },
 ];

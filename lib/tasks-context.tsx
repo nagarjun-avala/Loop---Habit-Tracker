@@ -7,6 +7,7 @@ import { notify } from "@/lib/notify";
 import type { TaskRepeat } from "@/lib/repeat";
 import type { LoadStatus } from "@/lib/settings-context";
 import type { Task } from "@/lib/types";
+import { tr } from "@/lib/i18n";
 
 /** A repeat as it is sent: the rule's start may be left out (the task's date). */
 export type TaskRepeatInput = Omit<TaskRepeat, "rule"> & { rule: Omit<TaskRepeat["rule"], "start"> & { start?: string } };
@@ -82,7 +83,7 @@ export function TasksProvider({ children }: { children: React.ReactNode }) {
     try {
       await api.del(`/tasks/${id}`);
     } catch (err) {
-      notify(err instanceof Error ? err.message : "Couldn’t delete that task. Try again.");
+      notify(err instanceof Error ? err.message : tr("Couldn’t delete that task. Try again."));
     }
     await reload();
   }, [reload]);
@@ -104,7 +105,7 @@ export function TasksProvider({ children }: { children: React.ReactNode }) {
       if (undo) await api.del(`/tasks/${task.id}/done`);
       else await api.post(`/tasks/${task.id}/done`, {});
     } catch (err) {
-      notify(err instanceof Error ? err.message : "Couldn’t save that. Try again.");
+      notify(err instanceof Error ? err.message : tr("Couldn’t save that. Try again."));
     } finally {
       busy.current.delete(task.id);
       await reload();

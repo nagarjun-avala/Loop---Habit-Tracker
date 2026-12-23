@@ -4,7 +4,7 @@
 //  - pages always come from the network; if that fails, the saved offline page is shown
 //  - the API (/api/...) is never touched, so data is always live and nothing personal is stored on the device
 // Bump VERSION to drop old saved files when these rules change.
-const VERSION = "v1";
+const VERSION = "v2";
 const STATIC = `loop-static-${VERSION}`;
 const PAGES = `loop-pages-${VERSION}`;
 const OFFLINE_URL = "/offline.html";

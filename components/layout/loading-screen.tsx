@@ -2,7 +2,9 @@
  * The full-screen wait while Loop checks who you are: the app's ring mark turning once a beat.
  * It fades in after a moment, so a quick load goes straight to the app without a flash.
  */
-export function LoadingScreen({ label = "Getting your day ready…" }: { label?: string }) {
+import { tr } from "@/lib/i18n";
+
+export function LoadingScreen({ label = tr("Getting your day ready…") }: { label?: string }) {
   return (
     <div role="status" aria-live="polite" className="flex min-h-screen flex-col items-center justify-center px-5">
       <div className="appear-late flex flex-col items-center gap-4">

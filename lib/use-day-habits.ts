@@ -7,6 +7,7 @@ import { habitFromDto, skippedOptimistically, slippedOptimistically, toggledOpti
 import { useHabits } from "@/lib/habits-context";
 import { notify } from "@/lib/notify";
 import type { Habit } from "@/lib/types";
+import { tr } from "@/lib/i18n";
 
 /**
  * The habits as they stood on `date`, and a way to check them off for that day.
@@ -57,7 +58,7 @@ export function useDayHabits(date: string) {
         void syncToday();
       } catch (e) {
         patch(() => before);
-        notify(e instanceof Error ? e.message : "Couldn’t update that day. Try again.");
+        notify(e instanceof Error ? e.message : tr("Couldn’t update that day. Try again."));
       } finally {
         inFlight.current.delete(id);
       }
@@ -83,7 +84,7 @@ export function useDayHabits(date: string) {
         void syncToday();
       } catch (e) {
         if (amountSeq.current.get(id) === seq) patch(() => before);
-        notify(e instanceof Error ? e.message : "Couldn’t update that day. Try again.");
+        notify(e instanceof Error ? e.message : tr("Couldn’t update that day. Try again."));
       }
     },
     [date, isToday, setTodayAmount, syncToday]
@@ -106,7 +107,7 @@ export function useDayHabits(date: string) {
         void syncToday();
       } catch (e) {
         patch(() => before);
-        notify(e instanceof Error ? e.message : "Couldn’t update that day. Try again.");
+        notify(e instanceof Error ? e.message : tr("Couldn’t update that day. Try again."));
       } finally {
         inFlight.current.delete(id);
       }
@@ -133,7 +134,7 @@ export function useDayHabits(date: string) {
         void syncToday();
       } catch (e) {
         patch(() => before);
-        notify(e instanceof Error ? e.message : "Couldn’t update that day. Try again.");
+        notify(e instanceof Error ? e.message : tr("Couldn’t update that day. Try again."));
         throw e;
       } finally {
         inFlight.current.delete(id);

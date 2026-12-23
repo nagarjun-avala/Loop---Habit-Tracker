@@ -7,8 +7,8 @@ const config: Config = {
   theme: {
     extend: {
       fontFamily: {
-        sans: ["var(--font-inter)", "sans-serif"],
-        display: ["var(--font-grotesk)", "sans-serif"],
+        sans: ["var(--font-inter)", "var(--font-indic)", "sans-serif"],
+        display: ["var(--font-grotesk)", "var(--font-indic)", "sans-serif"],
       },
       colors: {
         background: "var(--background)",

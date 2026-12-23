@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { Logo } from "./logo";
 import { isActive, navItems } from "./nav-items";
 import { UserMenu } from "./user-menu";
+import { tr } from "@/lib/i18n";
 
 export function Sidebar() {
   const pathname = usePathname();
@@ -13,7 +14,7 @@ export function Sidebar() {
   return (
     <aside className="sticky top-0 hidden h-screen w-[232px] shrink-0 flex-col gap-1.5 border-r border-sidebar-border bg-sidebar px-5 py-7 md:flex">
       <div className="mb-7"><Logo /></div>
-      <nav aria-label="Main" className="flex flex-col gap-1.5">
+      <nav aria-label={tr("Main")} className="flex flex-col gap-1.5">
         {navItems.map(({ label, href, icon: Icon }) => {
           const active = isActive(href, pathname);
           return (
@@ -27,7 +28,7 @@ export function Sidebar() {
               )}
             >
               <Icon className="h-5 w-5" aria-hidden />
-              {label}
+              {tr(label)}
             </Link>
           );
         })}

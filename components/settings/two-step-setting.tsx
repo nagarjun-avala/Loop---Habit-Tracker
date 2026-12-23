@@ -13,13 +13,14 @@ import type { TwoStepStatus } from "@/lib/api-types";
 import { useAuth } from "@/lib/auth-context";
 import { notify } from "@/lib/notify";
 import { ChangePasswordDialog } from "./change-password-dialog";
+import { tr } from "@/lib/i18n";
 
-const errorText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong. Try again.");
+const errorText = (e: unknown) => (e instanceof Error ? e.message : tr("Something went wrong. Try again."));
 /** "JBSWY3DPEHPK3PXP" → "JBSW Y3DP EHPK 3PXP", easier to type into an app by hand. */
 const groupKey = (key: string) => key.replace(/(.{4})/g, "$1 ").trim();
 
 function downloadCodes(codes: string[]) {
-  const text = `Loop backup codes\n\nEach code signs you in once if you can't use your authenticator app.\n\n${codes.join("\n")}\n`;
+  const text = [tr("Loop backup codes"), tr("Each code signs you in once if you can't use your authenticator app."), codes.join("\n")].join("\n\n") + "\n";
   const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
   const a = document.createElement("a");
   a.href = url;
@@ -69,34 +70,34 @@ export function SignInSecurity() {
     <div className="divide-y">
       <Row
         icon={<ShieldCheck className="h-5 w-5" />}
-        title="Two-step verification"
+        title={tr("Two-step verification")}
         badge={
           status && (
             <span className={on ? "rounded-md bg-accent px-2 py-0.5 text-xs font-semibold text-accent-foreground" : "rounded-md bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground"}>
-              {on ? "On" : "Off"}
+              {on ? tr("On##status") : tr("Off")}
             </span>
           )
         }
         detail={
           !status
-            ? "Checking…"
+            ? tr("Checking…")
             : on
-              ? `Authenticator app · ${status.backupCodesLeft} of 10 backup codes left`
-              : "Ask for a code from an authenticator app when you sign in with your password."
+              ? tr("Authenticator app · {backupCodesLeft} of 10 backup codes left", { backupCodesLeft: status.backupCodesLeft })
+              : tr("Ask for a code from an authenticator app when you sign in with your password.")
         }
         action={
           status && (
             <Button variant="outline" className="min-h-9 px-4 text-sm" onClick={() => (on ? setManageOpen(true) : setSetupOpen(true))}>
-              {on ? "Manage" : "Turn on"}
+              {on ? tr("Manage") : tr("Turn on")}
             </Button>
           )
         }
       />
       <Row
         icon={<KeyRound className="h-5 w-5" />}
-        title="Password"
-        detail="Changing it signs out your other devices."
-        action={<ChangePasswordDialog trigger={<Button variant="outline" className="min-h-9 px-4 text-sm">Change</Button>} />}
+        title={tr("Password")}
+        detail={tr("Changing it signs out your other devices.")}
+        action={<ChangePasswordDialog trigger={<Button variant="outline" className="min-h-9 px-4 text-sm">{tr("Change")}</Button>} />}
       />
       <SetupDialog open={setupOpen} onOpenChange={setSetupOpen} onDone={changed} />
       {status && <ManageDialog open={manageOpen} onOpenChange={setManageOpen} status={status} onChanged={changed} />}
@@ -108,7 +109,7 @@ function BackupCodes({ codes }: { codes: string[] }) {
   const [copied, setCopied] = React.useState(false);
   return (
     <div>
-      <ul aria-label="Backup codes" className="grid grid-cols-2 gap-x-6 gap-y-2 rounded-2xl bg-muted px-5 py-4 font-mono text-[15px] tracking-wide">
+      <ul aria-label={tr("Backup codes")} className="grid grid-cols-2 gap-x-6 gap-y-2 rounded-2xl bg-muted px-5 py-4 font-mono text-[15px] tracking-wide">
         {codes.map((c) => <li key={c}>{c}</li>)}
       </ul>
       <div className="mt-3 flex gap-3">
@@ -118,9 +119,9 @@ function BackupCodes({ codes }: { codes: string[] }) {
           className="min-h-9 px-4 text-sm"
           onClick={() => void navigator.clipboard?.writeText(codes.join("\n")).then(() => setCopied(true), () => undefined)}
         >
-          {copied ? "Copied" : "Copy"}
+          {copied ? tr("Copied") : tr("Copy")}
         </Button>
-        <Button type="button" variant="outline" className="min-h-9 px-4 text-sm" onClick={() => downloadCodes(codes)}>Download</Button>
+        <Button type="button" variant="outline" className="min-h-9 px-4 text-sm" onClick={() => downloadCodes(codes)}>{tr("Download")}</Button>
       </div>
     </div>
   );
@@ -154,7 +155,7 @@ function SetupDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenChan
 
   const start = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!password) return setError("Enter your password.");
+    if (!password) return setError(tr("Enter your password."));
     setBusy(true);
     setError(undefined);
     try {
@@ -171,7 +172,7 @@ function SetupDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenChan
   const confirm = async (e: React.FormEvent) => {
     e.preventDefault();
     const clean = code.replace(/\s/g, "");
-    if (!/^\d{6}$/.test(clean)) return setError("Enter the 6-digit code from the app.");
+    if (!/^\d{6}$/.test(clean)) return setError(tr("Enter the 6-digit code from the app."));
     setBusy(true);
     setError(undefined);
     try {
@@ -190,18 +191,18 @@ function SetupDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenChan
         {step.at === "password" && (
           <form onSubmit={start} noValidate>
             <DialogHeader>
-              <DialogTitle>Turn on two-step verification</DialogTitle>
+              <DialogTitle>{tr("Turn on two-step verification")}</DialogTitle>
               <DialogDescription>
-                Signing in with your password will also need a 6-digit code from an authenticator app on your phone, such as Google Authenticator, Microsoft Authenticator, Authy or 1Password. Enter your password to start.
+                {tr("Signing in with your password will also need a 6-digit code from an authenticator app on your phone, such as Google Authenticator, Microsoft Authenticator, Authy or 1Password. Enter your password to start.")}
               </DialogDescription>
             </DialogHeader>
-            <Field label="Password" htmlFor="two-step-password">
+            <Field label={tr("Password")} htmlFor="two-step-password">
               <Input id="two-step-password" type="password" autoComplete="current-password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} />
             </Field>
             {error && <p role="alert" className="mt-4 text-sm text-red-600 dark:text-red-400">{error}</p>}
             <DialogFooter>
-              <DialogClose asChild><Button type="button" variant="outline">Cancel</Button></DialogClose>
-              <Button type="submit" disabled={busy}>{busy ? "One moment…" : "Continue"}</Button>
+              <DialogClose asChild><Button type="button" variant="outline">{tr("Cancel")}</Button></DialogClose>
+              <Button type="submit" disabled={busy}>{busy ? tr("One moment…") : tr("Continue")}</Button>
             </DialogFooter>
           </form>
         )}
@@ -209,20 +210,20 @@ function SetupDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenChan
         {step.at === "scan" && (
           <form onSubmit={confirm} noValidate>
             <DialogHeader>
-              <DialogTitle>Turn on two-step verification</DialogTitle>
-              <DialogDescription>Step 1 of 2 · Scan this with your authenticator app, then type the code it shows.</DialogDescription>
+              <DialogTitle>{tr("Turn on two-step verification")}</DialogTitle>
+              <DialogDescription>{tr("Step 1 of 2 · Scan this with your authenticator app, then type the code it shows.")}</DialogDescription>
             </DialogHeader>
             <div className="flex flex-wrap items-center gap-5">
               {/* eslint-disable-next-line @next/next/no-img-element -- a data URL made in the browser */}
-              <img src={step.qr} alt="QR code to scan with your authenticator app" width={168} height={168} className="rounded-2xl border bg-white p-2" />
+              <img src={step.qr} alt={tr("QR code to scan with your authenticator app")} width={168} height={168} className="rounded-2xl border bg-white p-2" />
               <div className="min-w-[12rem] flex-1">
-                <p className="text-sm font-semibold">Can’t scan? Type this key:</p>
+                <p className="text-sm font-semibold">{tr("Can’t scan? Type this key:")}</p>
                 <p data-testid="two-step-key" className="mt-2 inline-block select-all rounded-xl bg-muted px-3 py-2 font-mono text-sm tracking-wider">{groupKey(step.secret)}</p>
-                {user && <p className="mt-2 break-all text-sm text-muted-foreground">Account: {user.email}</p>}
-                <a href={step.url} className="mt-1 inline-block text-sm font-semibold text-success underline-offset-4 hover:underline sm:hidden">Open in an app on this phone</a>
+                {user && <p className="mt-2 break-all text-sm text-muted-foreground">{tr("Account: {email}", { email: user.email })}</p>}
+                <a href={step.url} className="mt-1 inline-block text-sm font-semibold text-success underline-offset-4 hover:underline sm:hidden">{tr("Open in an app on this phone")}</a>
               </div>
             </div>
-            <Field label="Code from the app" htmlFor="two-step-code" className="mt-5">
+            <Field label={tr("Code from the app")} htmlFor="two-step-code" className="mt-5">
               <Input
                 id="two-step-code"
                 inputMode="numeric"
@@ -236,8 +237,8 @@ function SetupDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenChan
             </Field>
             {error && <p role="alert" className="mt-4 text-sm text-red-600 dark:text-red-400">{error}</p>}
             <DialogFooter>
-              <DialogClose asChild><Button type="button" variant="outline">Cancel</Button></DialogClose>
-              <Button type="submit" disabled={busy}>{busy ? "Checking…" : "Next"}</Button>
+              <DialogClose asChild><Button type="button" variant="outline">{tr("Cancel")}</Button></DialogClose>
+              <Button type="submit" disabled={busy}>{busy ? tr("Checking…") : tr("Next")}</Button>
             </DialogFooter>
           </form>
         )}
@@ -245,9 +246,9 @@ function SetupDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenChan
         {step.at === "codes" && (
           <div>
             <DialogHeader>
-              <DialogTitle>Save your backup codes</DialogTitle>
+              <DialogTitle>{tr("Save your backup codes")}</DialogTitle>
               <DialogDescription>
-                Step 2 of 2 · Two-step verification is on. If you lose your phone, each code signs you in once. They are shown only now. Your other devices were signed out.
+                {tr("Step 2 of 2 · Two-step verification is on. If you lose your phone, each code signs you in once. They are shown only now. Your other devices were signed out.")}
               </DialogDescription>
             </DialogHeader>
             <BackupCodes codes={step.codes} />
@@ -256,10 +257,10 @@ function SetupDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenChan
                 type="button"
                 onClick={() => {
                   close(false);
-                  notify("Two-step verification is on.");
+                  notify(tr("Two-step verification is on."));
                 }}
               >
-                I’ve saved them
+                {tr("I’ve saved them")}
               </Button>
             </DialogFooter>
           </div>
@@ -289,7 +290,7 @@ function ManageDialog({ open, onOpenChange, status, onChanged }: { open: boolean
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (step.at !== "password") return;
-    if (!password) return setError("Enter your password.");
+    if (!password) return setError(tr("Enter your password."));
     setBusy(true);
     setError(undefined);
     try {
@@ -297,7 +298,7 @@ function ManageDialog({ open, onOpenChange, status, onChanged }: { open: boolean
         await api.post("/me/two-step/disable", { password });
         onOpenChange(false);
         onChanged();
-        notify("Two-step verification is off. Your other devices were signed out.");
+        notify(tr("Two-step verification is off. Your other devices were signed out."));
       } else {
         const r = await api.post<{ backupCodes: string[] }>("/me/two-step/backup-codes", { password });
         setStep({ at: "codes", codes: r.backupCodes });
@@ -318,21 +319,21 @@ function ManageDialog({ open, onOpenChange, status, onChanged }: { open: boolean
         {step.at === "menu" && (
           <div>
             <DialogHeader>
-              <DialogTitle>Two-step verification</DialogTitle>
+              <DialogTitle>{tr("Two-step verification")}</DialogTitle>
               <DialogDescription>
-                On{since ? ` since ${since}` : ""}. You have {status.backupCodesLeft} of 10 backup codes left.
+                {since ? tr("On since {date}. You have {n} of 10 backup codes left.", { date: since, n: status.backupCodesLeft }) : tr("On. You have {n} of 10 backup codes left.", { n: status.backupCodesLeft })}
               </DialogDescription>
             </DialogHeader>
             <div className="flex flex-col gap-3">
               <Button variant="outline" className="justify-start" onClick={() => setStep({ at: "password", action: "codes" })}>
-                <LockKeyhole className="h-4 w-4" aria-hidden /> Get new backup codes
+                <LockKeyhole className="h-4 w-4" aria-hidden /> {tr("Get new backup codes")}
               </Button>
               <Button
                 variant="outline"
                 className="justify-start border-red-300 text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950"
                 onClick={() => setStep({ at: "password", action: "off" })}
               >
-                Turn off two-step verification
+                {tr("Turn off two-step verification")}
               </Button>
             </div>
           </div>
@@ -341,21 +342,21 @@ function ManageDialog({ open, onOpenChange, status, onChanged }: { open: boolean
         {step.at === "password" && (
           <form onSubmit={submit} noValidate>
             <DialogHeader>
-              <DialogTitle>{step.action === "off" ? "Turn off two-step verification?" : "Get new backup codes"}</DialogTitle>
+              <DialogTitle>{step.action === "off" ? tr("Turn off two-step verification?") : tr("Get new backup codes")}</DialogTitle>
               <DialogDescription>
                 {step.action === "off"
-                  ? "Signing in will need only your password. Your other devices will be signed out and we’ll email you."
-                  : "Your old backup codes will stop working."}
+                  ? tr("Signing in will need only your password. Your other devices will be signed out and we’ll email you.")
+                  : tr("Your old backup codes will stop working.")}
               </DialogDescription>
             </DialogHeader>
-            <Field label="Password" htmlFor="manage-two-step-password">
+            <Field label={tr("Password")} htmlFor="manage-two-step-password">
               <Input id="manage-two-step-password" type="password" autoComplete="current-password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} />
             </Field>
             {error && <p role="alert" className="mt-4 text-sm text-red-600 dark:text-red-400">{error}</p>}
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setStep({ at: "menu" })}>Back</Button>
+              <Button type="button" variant="outline" onClick={() => setStep({ at: "menu" })}>{tr("Back")}</Button>
               <Button type="submit" variant={step.action === "off" ? "destructive" : "default"} disabled={busy}>
-                {busy ? "One moment…" : step.action === "off" ? "Turn off" : "Get new codes"}
+                {busy ? tr("One moment…") : step.action === "off" ? tr("Turn off") : tr("Get new codes")}
               </Button>
             </DialogFooter>
           </form>
@@ -364,12 +365,12 @@ function ManageDialog({ open, onOpenChange, status, onChanged }: { open: boolean
         {step.at === "codes" && (
           <div>
             <DialogHeader>
-              <DialogTitle>Your new backup codes</DialogTitle>
-              <DialogDescription>Each code signs you in once. The old ones no longer work. They are shown only now.</DialogDescription>
+              <DialogTitle>{tr("Your new backup codes")}</DialogTitle>
+              <DialogDescription>{tr("Each code signs you in once. The old ones no longer work. They are shown only now.")}</DialogDescription>
             </DialogHeader>
             <BackupCodes codes={step.codes} />
             <DialogFooter>
-              <Button type="button" onClick={() => onOpenChange(false)}>I’ve saved them</Button>
+              <Button type="button" onClick={() => onOpenChange(false)}>{tr("I’ve saved them")}</Button>
             </DialogFooter>
           </div>
         )}

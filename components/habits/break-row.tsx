@@ -7,6 +7,7 @@ import { HabitBadge } from "./habit-badge";
 import { NoteDialog } from "./note-dialog";
 import { SlipDialog } from "./slip-dialog";
 import { StreakDots } from "./streak-dots";
+import { tr } from "@/lib/i18n";
 
 interface BreakRowProps {
   habit: Habit;
@@ -22,7 +23,7 @@ const ICON_BUTTON =
 
 /** A habit to break on Today: clean unless you say you slipped. */
 export function BreakRow({ habit, onSlip, onNote, today }: BreakRowProps) {
-  const status = habit.slipped ? (today ? "Slipped today" : "Slipped") : today ? "Clean today" : "Clean";
+  const status = habit.slipped ? (today ? tr("Slipped today") : tr("Slipped")) : today ? tr("Clean today") : tr("Clean");
   return (
     <li className="flex items-center gap-3 border-b border-muted py-2.5 last:border-0 md:gap-4">
       <HabitBadge
@@ -44,17 +45,17 @@ export function BreakRow({ habit, onSlip, onNote, today }: BreakRowProps) {
       <StreakDots history={habit.history} slips className="hidden sm:flex" />
       <p className={cn("hidden w-[110px] shrink-0 text-right text-sm font-semibold sm:block", habit.streak > 0 ? "text-success" : "text-muted-foreground")}>{streakLabel(habit)}</p>
       {habit.slipped ? (
-        <Button variant="outline" className="min-h-9 shrink-0 px-3 text-sm" onClick={() => void onSlip(habit.id, false).catch(() => {})} aria-label={`Undo slip on ${habit.name}`}>
-          Undo
+        <Button variant="outline" className="min-h-9 shrink-0 px-3 text-sm" onClick={() => void onSlip(habit.id, false).catch(() => {})} aria-label={tr("Undo slip on {name}", { name: habit.name })}>
+          {tr("Undo")}
         </Button>
       ) : (
         <SlipDialog
           habit={habit}
-          dayLabel={today ? undefined : "that day"}
+          past={!today}
           onSlip={(note) => onSlip(habit.id, true, note)}
           trigger={
-            <Button variant="outline" className="min-h-9 shrink-0 px-3 text-sm text-red-700 dark:text-[#F08A70]" aria-label={`I slipped on ${habit.name}`}>
-              I slipped
+            <Button variant="outline" className="min-h-9 shrink-0 px-3 text-sm text-red-700 dark:text-[#F08A70]" aria-label={tr("I slipped on {name}", { name: habit.name })}>
+              {tr("I slipped")}
             </Button>
           }
         />
@@ -67,8 +68,8 @@ export function BreakRow({ habit, onSlip, onNote, today }: BreakRowProps) {
           trigger={
             <button
               type="button"
-              aria-label={habit.note ? `Edit note for ${habit.name}` : `Add a note to ${habit.name}`}
-              title={habit.note ? "Edit note" : "Add a note"}
+              aria-label={habit.note ? tr("Edit note for {name}", { name: habit.name }) : tr("Add a note to {name}", { name: habit.name })}
+              title={habit.note ? tr("Edit note") : tr("Add a note")}
               className={cn(ICON_BUTTON, habit.note && "text-primary")}
             >
               <NotebookPen className="h-4 w-4" aria-hidden />

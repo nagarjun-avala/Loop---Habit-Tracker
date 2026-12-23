@@ -1,4 +1,5 @@
 import { hm } from "@/lib/sleep";
+import { tr } from "@/lib/i18n";
 
 interface SleepRingProps {
   totalMinutes: number;
@@ -14,7 +15,7 @@ export function SleepRing({ totalMinutes, goalMinutes, size = 120 }: SleepRingPr
   const big = hm(totalMinutes);
 
   return (
-    <svg width={size} height={size} viewBox="0 0 140 140" role="img" aria-label={`${big} of ${hm(goalMinutes)} sleep`} className="shrink-0">
+    <svg width={size} height={size} viewBox="0 0 140 140" role="img" aria-label={tr("{length} of {goal} sleep", { length: big, goal: hm(goalMinutes) })} className="shrink-0">
       <circle cx="70" cy="70" r={r} fill="none" strokeWidth="14" className="stroke-track" />
       {ratio > 0 && (
         <circle
@@ -23,8 +24,8 @@ export function SleepRing({ totalMinutes, goalMinutes, size = 120 }: SleepRingPr
           className="stroke-indigo-500 transition-[stroke-dasharray] duration-500 dark:stroke-indigo-400"
         />
       )}
-      <text x="70" y="72" textAnchor="middle" fontSize={big.length > 5 ? 25 : 30} fontWeight="700" className="fill-foreground font-display">{big}</text>
-      <text x="70" y="94" textAnchor="middle" fontSize="15" className="fill-muted-foreground">of {hm(goalMinutes)}</text>
+      <text x="70" y="72" textAnchor="middle" fontSize={big.length > 8 ? 18 : big.length > 5 ? 25 : 30} fontWeight="700" className="fill-foreground font-display">{big}</text>
+      <text x="70" y="94" textAnchor="middle" fontSize="15" className="fill-muted-foreground">{tr("of {goal}", { goal: hm(goalMinutes) })}</text>
     </svg>
   );
 }

@@ -11,6 +11,7 @@ import { useHabits } from "@/lib/habits-context";
 import { useShared } from "@/lib/shared-context";
 import { ShareDialog } from "./share-dialog";
 import { QUIET_RED, StopSharingButton } from "./stop-sharing-button";
+import { tr } from "@/lib/i18n";
 
 const ROW = "flex items-center gap-3 border-b border-muted py-3 last:border-0";
 
@@ -29,8 +30,8 @@ export function SharedHabitsSetting() {
   if (status === "error") {
     return (
       <div className="flex flex-wrap items-center gap-3">
-        <p role="alert" className="text-sm text-red-600 dark:text-red-400">Couldn’t load your shared habits.</p>
-        <Button variant="outline" className="min-h-9 px-4 text-sm" onClick={reload}>Try again</Button>
+        <p role="alert" className="text-sm text-red-600 dark:text-red-400">{tr("Couldn’t load your shared habits.")}</p>
+        <Button variant="outline" className="min-h-9 px-4 text-sm" onClick={reload}>{tr("Try again")}</Button>
       </div>
     );
   }
@@ -44,15 +45,15 @@ export function SharedHabitsSetting() {
   return (
     <>
       {shares.length + invites.length === 0 ? (
-        <p className="text-sm text-muted-foreground">You aren’t sharing anything. Share a habit to keep a streak with a friend.</p>
+        <p className="text-sm text-muted-foreground">{tr("You aren’t sharing anything. Share a habit to keep a streak with a friend.")}</p>
       ) : (
-        <ul aria-label="Shared habits">
+        <ul aria-label={tr("Shared habits")}>
           {shares.map((s) => (
             <li key={s.id} className={ROW}>
               {badge(s.habitId, s.habitName)}
               <div className="min-w-0 flex-1">
                 <Link href={`/habits/${s.habitId}#shared`} className="break-words rounded-sm text-base font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{s.habitName}</Link>
-                <p className="break-words text-sm text-muted-foreground">With {s.friend.name} since {formatDay(s.since)}</p>
+                <p className="break-words text-sm text-muted-foreground">{tr("With {name} since {since}", { name: s.friend.name, since: formatDay(s.since) })}</p>
               </div>
               <StopSharingButton share={s} />
             </li>
@@ -62,14 +63,14 @@ export function SharedHabitsSetting() {
               {badge(i.habitId, i.habitName)}
               <div className="min-w-0 flex-1">
                 <p className="break-words text-base font-medium">{i.habitName}</p>
-                <p className="text-sm text-muted-foreground"><Link2 className="mr-1 inline h-3.5 w-3.5 align-[-2px]" aria-hidden />Link not used yet · works until {formatInstantDay(i.expiresAt)}</p>
+                <p className="text-sm text-muted-foreground"><Link2 className="mr-1 inline h-3.5 w-3.5 align-[-2px]" aria-hidden />{tr("Link not used yet · works until {date}", { date: formatInstantDay(i.expiresAt) })}</p>
               </div>
-              <Button variant="outline" className={`shrink-0 ${QUIET_RED}`} aria-label={`Cancel the invite to ${i.habitName}`} onClick={() => void cancelInvite(i.id)}>Cancel invite</Button>
+              <Button variant="outline" className={`shrink-0 ${QUIET_RED}`} aria-label={tr("Cancel the invite to {habit}", { habit: i.habitName })} onClick={() => void cancelInvite(i.id)}>{tr("Cancel invite")}</Button>
             </li>
           ))}
         </ul>
       )}
-      <ShareDialog habits={free} trigger={<Button variant="outline" className="mt-4"><UserPlus className="h-4 w-4" aria-hidden /> Share a habit</Button>} />
+      <ShareDialog habits={free} trigger={<Button variant="outline" className="mt-4"><UserPlus className="h-4 w-4" aria-hidden /> {tr("Share a habit")}</Button>} />
     </>
   );
 }

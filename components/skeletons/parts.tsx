@@ -1,6 +1,9 @@
+"use client";
+
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { tr } from "@/lib/i18n";
 
 // Name widths for placeholder rows, so a list of them looks like real, uneven text rather than a barcode.
 const NAME_WIDTHS = ["w-[46%]", "w-[34%]", "w-[58%]", "w-[40%]", "w-[52%]", "w-[30%]"];
@@ -12,7 +15,7 @@ export const detailWidth = (i: number) => DETAIL_WIDTHS[i % DETAIL_WIDTHS.length
 export function LoadingAnnouncement({ what }: { what: string }) {
   return (
     <span role="status" className="sr-only">
-      Loading {what}…
+      {tr("Loading {what}…", { what })}
     </span>
   );
 }

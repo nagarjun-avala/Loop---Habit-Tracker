@@ -1,6 +1,7 @@
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { tr } from "@/lib/i18n";
 
 interface StatCardProps {
   label: string;
@@ -19,7 +20,7 @@ export function StatCard({ label, value, caption, tone = "default", loading }: S
       <p className={cn(hi ? "text-sm font-semibold md:text-[15px]" : "text-sm text-muted-foreground")}>{label}</p>
       {loading ? (
         <div aria-busy="true">
-          <span className="sr-only">Loading</span>
+          <span className="sr-only">{tr("Loading")}</span>
           <Skeleton className={cn("my-2 h-8 w-20 md:my-2.5 md:h-11 md:w-28", hi && "bg-accent-border")} />
           <Skeleton className={cn("h-3.5 w-32 max-w-full", hi && "bg-accent-border")} />
         </div>

@@ -1,4 +1,5 @@
 import { formatClock, formatClockShort } from "./format";
+import { tr } from "@/lib/i18n";
 // Sleep tracking: API shapes and display helpers. The rules are checked on the server (loop-server src/lib/sleep.ts); the app
 // repeats the simple ones so the form can say what's wrong before saving.
 
@@ -73,7 +74,7 @@ export interface SleepStats {
 export function hm(min: number): string {
   const h = Math.floor(min / 60);
   const m = Math.round(min % 60);
-  return h && m ? `${h}h ${m}m` : h ? `${h}h` : `${m}m`;
+  return h && m ? tr("{h}h {m}m", { h, m }) : h ? tr("{h}h", { h }) : tr("{m}m", { m });
 }
 
 /** The same, spelled for sentences: "7 h 30 m". */

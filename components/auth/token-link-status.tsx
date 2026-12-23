@@ -4,12 +4,14 @@ import * as React from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { LinkIcon, Loader2, MailCheck } from "lucide-react";
+import { useLanguage } from "@/components/language-provider";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { afterSignIn } from "@/lib/pending-invite";
+import { tr } from "@/lib/i18n";
 
 interface TokenLinkStatusProps {
   /** API path that consumes the token, e.g. "/auth/verify-email" */
@@ -29,14 +31,16 @@ export function TokenLinkStatus({ endpoint, verifyingText, successTitle, success
   const token = useSearchParams().get("token");
   const { refreshUser, status } = useAuth();
   const [state, setState] = React.useState<State>(token ? "working" : "error");
-  const [message, setMessage] = React.useState("This link is invalid or has expired.");
+  const [message, setMessage] = React.useState<string>();
+  const { ready } = useLanguage();
   const started = React.useRef(false);
   // someone who was joining a friend's habit goes back to that invite (only this browser knows, so it's read when it's shown)
   const next = state === "success" ? afterSignIn() : "/";
 
   React.useEffect(() => {
-    // The link works once, so make sure React's dev-mode double effect can't use it up twice.
-    if (!token || started.current) return;
+    // The link works once, so make sure React's dev-mode double effect can't use it up twice, and wait for the language: the page
+    // is drawn again when that comes in.
+    if (!ready || !token || started.current) return;
     started.current = true;
     api
       .post(endpoint, { token })
@@ -45,7 +49,7 @@ export function TokenLinkStatus({ endpoint, verifyingText, successTitle, success
         setMessage(err.message);
         setState("error");
       });
-  }, [token, endpoint]);
+  }, [ready, token, endpoint]);
 
   // if you're signed in here, pick up the change (verified flag, new email)
   React.useEffect(() => {
@@ -68,14 +72,14 @@ export function TokenLinkStatus({ endpoint, verifyingText, successTitle, success
           icon={MailCheck}
           title={successTitle}
           description={successDescription}
-          action={<Button asChild><Link href={next}>{next === "/" ? "Continue to Loop" : "Back to your invite"}</Link></Button>}
+          action={<Button asChild><Link href={next}>{next === "/" ? tr("Continue to Loop") : tr("Back to your invite")}</Link></Button>}
         />
       ) : (
         <EmptyState
           icon={LinkIcon}
           title={errorTitle}
-          description={errorHint ? `${message} ${errorHint}` : message}
-          action={<Button asChild><Link href="/">Go to Loop</Link></Button>}
+          description={[message ?? tr("This link is invalid or has expired."), errorHint].filter(Boolean).join(" ")}
+          action={<Button asChild><Link href="/">{tr("Go to Loop")}</Link></Button>}
         />
       )}
     </div>

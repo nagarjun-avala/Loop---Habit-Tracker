@@ -281,7 +281,7 @@ function billingRoute(m, path, body, u) {
   return null;
 }
 
-const userDto = (u) => ({ id: u.id, email: u.email, emailVerified: u.emailVerified, pendingEmail: u.pendingEmail, name: u.name, timezone: u.timezone, locale: u.locale, weekStartsOn: u.weekStartsOn, reminderEnabled: u.reminderEnabled, reminderTime: u.reminderTime, timeFormat: u.timeFormat ?? null, moodEnabled: u.moodEnabled !== false, reviewOnToday: u.reviewOnToday !== false, reviewEmail: !!u.reviewEmail, twoStepEnabled: !!u.twoStep });
+const userDto = (u) => ({ id: u.id, email: u.email, emailVerified: u.emailVerified, pendingEmail: u.pendingEmail, name: u.name, timezone: u.timezone, locale: u.locale, language: u.language ?? null, weekStartsOn: u.weekStartsOn, reminderEnabled: u.reminderEnabled, reminderTime: u.reminderTime, timeFormat: u.timeFormat ?? null, moodEnabled: u.moodEnabled !== false, reviewOnToday: u.reviewOnToday !== false, reviewEmail: !!u.reviewEmail, twoStepEnabled: !!u.twoStep });
 
 // the parsed JSON body; the raw text rides along (not enumerable) for file uploads like import
 function readBody(req) { return new Promise((resolve) => { let b = ""; req.on("data", (c) => (b += c)); req.on("end", () => { let o = {}; try { o = b ? JSON.parse(b) : {}; } catch { o = {}; } if (!o || typeof o !== "object") o = {}; Object.defineProperty(o, "__raw", { value: b }); resolve(o); }); }); }
@@ -1244,7 +1244,7 @@ async function route(req, res, url, user) {
     if ((body.password ?? "").length < 8) throw bad("Use at least 8 characters");
     const email = body.email.trim().toLowerCase();
     if (S.users.has(email)) throw new HttpError(409, "EMAIL_TAKEN", "An account with that email already exists");
-    const u = { habits: [], id: `u${S.users.size + 1}`, email, password: body.password, name: body.name || null, emailVerified: false, pendingEmail: null, timezone: body.timezone ?? "Asia/Kolkata", locale: "en", weekStartsOn: WEEK_STARTS_ON, reminderEnabled: true, reminderTime: "20:00" };
+    const u = { habits: [], id: `u${S.users.size + 1}`, email, password: body.password, name: body.name || null, emailVerified: false, pendingEmail: null, timezone: body.timezone ?? "Asia/Kolkata", locale: "en", language: body.language ?? null, weekStartsOn: WEEK_STARTS_ON, reminderEnabled: true, reminderTime: "20:00" };
     S.users.set(email, u); newSession(res, email, req.headers["user-agent"] ?? null);
     return [201, userDto(u)];
   }
@@ -1348,7 +1348,7 @@ async function route(req, res, url, user) {
   if (path === "/api/v1/me") {
     const u = need();
     if (m === "GET") return [200, userDto(u)];
-    if (m === "PATCH") { for (const k of ["name", "timezone", "reminderEnabled", "reminderTime", "locale", "timeFormat", "weekStartsOn", "moodEnabled", "reviewOnToday", "reviewEmail"]) if (k in body) u[k] = body[k]; return [200, userDto(u)]; }
+    if (m === "PATCH") { for (const k of ["name", "timezone", "reminderEnabled", "reminderTime", "locale", "timeFormat", "weekStartsOn", "moodEnabled", "reviewOnToday", "reviewEmail", "language"]) if (k in body) u[k] = body[k]; return [200, userDto(u)]; }
     if (m === "DELETE") { if (body.password !== u.password) throw new HttpError(403, "WRONG_PASSWORD", "Password is incorrect"); S.users.delete(u.email); res.setHeader("Set-Cookie", "loop_session=; Path=/; Max-Age=0"); return [204]; }
   }
   if (path.startsWith("/api/v1/me/two-step")) {

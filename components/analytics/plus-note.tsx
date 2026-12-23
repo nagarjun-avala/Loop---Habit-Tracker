@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { tr } from "@/lib/i18n";
 
 /** Shown when a Free account picks something that comes with Loop Plus. Nothing changes until they choose a plan. */
 export function PlusNote({ children, onClose, floating }: { children: React.ReactNode; onClose: () => void; floating?: boolean }) {
@@ -10,10 +11,10 @@ export function PlusNote({ children, onClose, floating }: { children: React.Reac
       <p className="leading-relaxed">{children}</p>
       <div className="mt-3 flex gap-2">
         <Button asChild className="min-h-9 px-4 text-sm">
-          <Link href="/settings#plan">See plans</Link>
+          <Link href="/settings#plan">{tr("See plans")}</Link>
         </Button>
         <Button variant="outline" className="min-h-9 px-4 text-sm" onClick={onClose}>
-          Not now
+          {tr("Not now")}
         </Button>
       </div>
     </div>

@@ -5,6 +5,7 @@ import { resetMoneyMeta } from "./money";
 import { api, ApiError, setUnauthorizedHandler } from "@/lib/api";
 import type { MeDto } from "@/lib/api-types";
 import { setFormatPrefs } from "@/lib/format";
+import { currentLanguage, msg, tr } from "@/lib/i18n";
 
 export type AuthStatus = "loading" | "authenticated" | "anonymous" | "error";
 
@@ -23,17 +24,14 @@ interface AuthContextValue {
   refreshUser: () => Promise<void>;
 }
 
-const NO_COOKIE =
-  "You signed in, but this browser blocked the sign-in cookie, so you can’t stay signed in. " +
-  "This happens when the app and its server are on different websites (iPhones and some Android browsers block that). " +
-  "If you run this app, see “Hosting the app and the API on different servers” in the README.";
+const NO_COOKIE = msg("You signed in, but this browser blocked the sign-in cookie, so you can’t stay signed in. This happens when the app and its server are on different websites (iPhones and some Android browsers block that). If you run this app, see “Hosting the app and the API on different servers” in the README.");
 
 /** Signing in only counts if the very next request is recognised, which proves the cookie was stored and sent. */
 async function confirmSession(): Promise<MeDto> {
   try {
     return await api.get<MeDto>("/me");
   } catch (e) {
-    if (e instanceof ApiError && e.status === 401) throw new Error(NO_COOKIE);
+    if (e instanceof ApiError && e.status === 401) throw new Error(tr(NO_COOKIE));
     throw e;
   }
 }
@@ -97,7 +95,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const register = React.useCallback(async (input: { email: string; password: string; name?: string }) => {
     const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     // the browser's language picks the region for dates and times (changeable in Settings)
-    await api.post("/auth/register", { ...input, timezone, locale: navigator.language });
+    await api.post("/auth/register", { ...input, timezone, locale: navigator.language, language: currentLanguage() });
     setUser(await confirmSession());
     setStatus("authenticated");
   }, []);

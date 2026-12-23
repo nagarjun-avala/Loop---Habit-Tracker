@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Loop – Cancellation and refunds" }
 
 export default function RefundsPage() {
   return (
-    <InfoPage title="Cancellation and refunds" intro="For Loop Plus, the optional paid plan. Using Loop for free never costs anything." updated>
+    <InfoPage title="Cancellation and refunds" intro="For Loop Plus, the optional paid plan. Using Loop for free never costs anything." updated englishOnly>
       <h2>Free trial</h2>
       <p>Every account gets {TRIAL_DAYS} days of Plus once, with no card needed. When the trial ends nothing is charged and your account moves to Free.</p>
 

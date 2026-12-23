@@ -3,10 +3,14 @@
 import * as React from "react";
 import { Field } from "@/components/ui/field";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import { useLanguage } from "@/components/language-provider";
 import { formatClock, formatLongDate, formatNumber, REGIONS, regionUses24h, type RegionTag } from "@/lib/format";
 import { useSettings } from "@/lib/settings-context";
+import { languageOf, LANGUAGES, msgs, tr, type Language } from "@/lib/i18n";
+import { trx } from "@/lib/i18n-rich";
+import { notify } from "@/lib/notify";
 
-const CLOCKS = ["Region default", "12-hour", "24-hour"] as const;
+const CLOCKS = msgs("Region default", "12-hour", "24-hour");
 type Clock = (typeof CLOCKS)[number];
 const selectClass =
   "h-11 w-full rounded-xl border border-input bg-card px-3 text-[15px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60";
@@ -16,7 +20,59 @@ const todayIso = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
-/** Region (how dates, times and numbers look), clock, and language (English only for now), with a live preview. */
+// Changing the language draws the whole app again, which would leave you at the top of Settings; this brings you back here.
+let comeBack = false;
+
+function useComeBack(ref: React.RefObject<HTMLSelectElement | null>) {
+  React.useEffect(() => {
+    if (!comeBack) return;
+    comeBack = false;
+    let tries = 0;
+    const timer = setInterval(() => {
+      const el = ref.current;
+      if (el?.offsetParent && !el.disabled) {
+        el.scrollIntoView({ block: "center" });
+        el.focus({ preventScroll: true });
+      } else if (++tries < 100) return;
+      clearInterval(timer);
+    }, 50);
+    return () => clearInterval(timer);
+  }, [ref]);
+}
+
+function LanguageField() {
+  const { language, change } = useLanguage();
+  const { status, flush } = useSettings();
+  const [choosing, setChoosing] = React.useState<Language | null>(null);
+  const ref = React.useRef<HTMLSelectElement>(null);
+  useComeBack(ref);
+
+  const choose = async (next: Language) => {
+    setChoosing(next);
+    try {
+      await flush(); // the page is about to be drawn again: save what was just typed first
+      comeBack = true;
+      await change(next);
+    } catch {
+      comeBack = false;
+      setChoosing(null);
+      notify(tr("Couldn’t change the language. Check your connection."));
+    }
+  };
+
+  return (
+    <Field label={tr("Language")} htmlFor="language">
+      <select ref={ref} id="language" value={choosing ?? language} disabled={status !== "ready" || choosing !== null} onChange={(e) => void choose(languageOf(e.target.value))} className={selectClass}>
+        {LANGUAGES.map((l) => (
+          <option key={l.code} value={l.code} lang={l.code}>{l.own}</option>
+        ))}
+      </select>
+      <p className="text-xs text-muted-foreground">{tr("For the app and the emails Loop sends you. What you type stays as you wrote it.")}</p>
+    </Field>
+  );
+}
+
+/** Language, region (how dates, times and numbers look) and clock, with a live preview. */
 export function LanguageRegionSetting() {
   const { settings, status, update } = useSettings();
   const clock: Clock = settings.timeFormat === "12h" ? "12-hour" : settings.timeFormat === "24h" ? "24-hour" : "Region default";
@@ -26,7 +82,8 @@ export function LanguageRegionSetting() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Field label="Region" htmlFor="region">
+      <LanguageField />
+      <Field label={tr("Region")} htmlFor="region">
         <select
           id="region"
           value={settings.locale}
@@ -35,28 +92,22 @@ export function LanguageRegionSetting() {
           className={selectClass}
         >
           {REGIONS.map((r) => (
-            <option key={r.tag} value={r.tag}>{r.name}</option>
+            <option key={r.tag} value={r.tag}>{tr(r.name)}</option>
           ))}
         </select>
       </Field>
       <div className="flex flex-col gap-1.5">
-        <span className="text-sm font-semibold">Clock</span>
+        <span className="text-sm font-semibold">{tr("Clock")}</span>
         <SegmentedControl
-          label="Clock"
+          label={tr("Clock")}
           value={clock}
           options={CLOCKS}
           onChange={(c) => update({ timeFormat: c === "12-hour" ? "12h" : c === "24-hour" ? "24h" : null })}
         />
-        {clock === "Region default" && <p className="text-xs text-muted-foreground">{regionClock} in {REGIONS.find((r) => r.tag === settings.locale)?.name}.</p>}
+        {clock === "Region default" && <p className="text-xs text-muted-foreground">{tr("{clock} in {region}.", { clock: tr(regionClock), region: tr(REGIONS.find((r) => r.tag === settings.locale)?.name ?? "") })}</p>}
       </div>
-      <Field label="Language" htmlFor="language">
-        <select id="language" value="en" disabled={status !== "ready"} onChange={() => undefined} className={selectClass}>
-          <option value="en">English</option>
-        </select>
-        <p className="text-xs text-muted-foreground">More languages are coming later.</p>
-      </Field>
       <p data-testid="format-preview" className="rounded-xl bg-muted px-4 py-3 text-sm text-muted-foreground">
-        Preview: <span className="font-semibold text-foreground">{formatLongDate(todayIso())} · {formatClock(time)} · {formatNumber(100000)}</span>
+        {trx("Preview: <b>{example}</b>", { b: (s) => <span className="font-semibold text-foreground">{s}</span> }, { example: `${formatLongDate(todayIso())} · ${formatClock(time)} · ${formatNumber(100000)}` })}
       </p>
     </div>
   );

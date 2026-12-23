@@ -5,10 +5,17 @@ import { Input } from "@/components/ui/input";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { formatShortDate } from "@/lib/calendar";
 import { dayName, orderedDays } from "@/lib/schedule";
-import { describeRepeat, MAX_EVERY, NTH_LABELS, upcoming, WEEKDAY_LONG, type MonthlyOn, type RepeatRule, type RepeatUnit } from "@/lib/repeat";
+import { describeRepeat, MAX_EVERY, NTH_LABELS, upcoming, type MonthlyOn, type RepeatRule, type RepeatUnit } from "@/lib/repeat";
 import { cn } from "@/lib/utils";
+import { msgs, tr } from "@/lib/i18n";
+import { weekdayName } from "@/lib/format";
 
-const UNIT_LABELS: Record<RepeatUnit, [string, string]> = { day: ["Day", "Days"], week: ["Week", "Weeks"], month: ["Month", "Months"], year: ["Year", "Years"] };
+const UNIT_LABELS: Record<RepeatUnit, [string, string]> = {
+  day: [...msgs("Day", "Days")],
+  week: [...msgs("Week", "Weeks")],
+  month: [...msgs("Month", "Months")],
+  year: [...msgs("Year", "Years")],
+};
 const UNITS: RepeatUnit[] = ["day", "week", "month", "year"];
 
 const dayOf = (date: string) => Number(date.slice(8, 10));
@@ -71,7 +78,7 @@ export function RepeatFields({ value, onChange, weekStartsOn, showStart, note, i
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">
-        <label htmlFor={`${idPrefix}-every`} className="text-sm font-semibold">Every</label>
+        <label htmlFor={`${idPrefix}-every`} className="text-sm font-semibold">{tr("Every")}</label>
         <div className="flex items-center gap-2">
           <Input
             id={`${idPrefix}-every`}
@@ -85,7 +92,7 @@ export function RepeatFields({ value, onChange, weekStartsOn, showStart, note, i
             onBlur={() => setEveryText(String(value.every))}
           />
           <SegmentedControl
-            label="Repeat unit"
+            label={tr("Repeat unit")}
             className="flex-1"
             value={unitLabel}
             options={unitLabels}
@@ -99,8 +106,8 @@ export function RepeatFields({ value, onChange, weekStartsOn, showStart, note, i
 
       {value.unit === "week" && (
         <div className="flex flex-col gap-1.5">
-          <p className="text-sm font-semibold">On</p>
-          <div role="group" aria-label="Days of the week" className="grid grid-cols-7 gap-1">
+          <p className="text-sm font-semibold">{tr("On")}</p>
+          <div role="group" aria-label={tr("Days of the week")} className="grid grid-cols-7 gap-1">
             {orderedDays(weekStartsOn).map((d) => {
               const days = value.weekdays ?? [weekdayOf(value.start)];
               const on = days.includes(d);
@@ -125,14 +132,14 @@ export function RepeatFields({ value, onChange, weekStartsOn, showStart, note, i
 
       {value.unit === "month" && (
         <fieldset className="flex flex-col gap-2">
-          <legend className="mb-1.5 text-sm font-semibold">On</legend>
+          <legend className="mb-1.5 text-sm font-semibold">{tr("On")}</legend>
           <label className="flex items-center gap-2.5 text-[15px]">
-            <input type="radio" name={`${idPrefix}-monthly`} aria-label="Days of the month" className="h-4 w-4 accent-[var(--primary)]" checked={monthly.kind === "days"}
+            <input type="radio" name={`${idPrefix}-monthly`} aria-label={tr("Days of the month")} className="h-4 w-4 accent-[var(--primary)]" checked={monthly.kind === "days"}
               onChange={() => onChange({ ...value, monthly: { kind: "days", days: [dayOf(value.start)] } })} />
-            Days of the month
+            {tr("Days of the month")}
           </label>
           {monthly.kind === "days" && (
-            <div role="group" aria-label="Days of the month" className="ml-6 grid grid-cols-7 gap-1">
+            <div role="group" aria-label={tr("Days of the month")} className="ml-6 grid grid-cols-7 gap-1">
               {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => {
                 const on = monthly.days.includes(d);
                 return (
@@ -140,7 +147,7 @@ export function RepeatFields({ value, onChange, weekStartsOn, showStart, note, i
                     key={d}
                     type="button"
                     aria-pressed={on}
-                    aria-label={`Day ${d}`}
+                    aria-label={tr("Day {d}", { d })}
                     className={cn("min-h-8 tabular-nums", chip(on))}
                     onClick={() => {
                       if (on && monthly.days.length === 1) return;
@@ -154,31 +161,31 @@ export function RepeatFields({ value, onChange, weekStartsOn, showStart, note, i
             </div>
           )}
           <label className="flex flex-wrap items-center gap-2.5 text-[15px]">
-            <input type="radio" name={`${idPrefix}-monthly`} aria-label="A weekday of the month" className="h-4 w-4 accent-[var(--primary)]" checked={monthly.kind === "weekday"}
+            <input type="radio" name={`${idPrefix}-monthly`} aria-label={tr("A weekday of the month")} className="h-4 w-4 accent-[var(--primary)]" checked={monthly.kind === "weekday"}
               onChange={() => onChange({ ...value, monthly: { kind: "weekday", nth: nthOf(value.start), weekday: weekdayOf(value.start) } })} />
-            The
-            <select aria-label="Which week" className={selectClass} disabled={monthly.kind !== "weekday"}
+            {tr("The")}
+            <select aria-label={tr("Which week")} className={selectClass} disabled={monthly.kind !== "weekday"}
               value={monthly.kind === "weekday" ? monthly.nth : nthOf(value.start)}
               onChange={(e) => monthly.kind === "weekday" && onChange({ ...value, monthly: { ...monthly, nth: Number(e.target.value) } })}>
-              {NTH_LABELS.map((n) => <option key={n.value} value={n.value}>{n.label}</option>)}
+              {NTH_LABELS.map((n) => <option key={n.value} value={n.value}>{tr(n.label)}</option>)}
             </select>
-            <select aria-label="Weekday" className={selectClass} disabled={monthly.kind !== "weekday"}
+            <select aria-label={tr("Weekday")} className={selectClass} disabled={monthly.kind !== "weekday"}
               value={monthly.kind === "weekday" ? monthly.weekday : weekdayOf(value.start)}
               onChange={(e) => monthly.kind === "weekday" && onChange({ ...value, monthly: { ...monthly, weekday: Number(e.target.value) } })}>
-              {orderedDays(weekStartsOn).map((d) => <option key={d} value={d}>{WEEKDAY_LONG[d]}</option>)}
+              {orderedDays(weekStartsOn).map((d) => <option key={d} value={d}>{weekdayName(d)}</option>)}
             </select>
           </label>
           <label className="flex items-center gap-2.5 text-[15px]">
-            <input type="radio" name={`${idPrefix}-monthly`} aria-label="The last day of the month" className="h-4 w-4 accent-[var(--primary)]" checked={monthly.kind === "last"}
+            <input type="radio" name={`${idPrefix}-monthly`} aria-label={tr("The last day of the month")} className="h-4 w-4 accent-[var(--primary)]" checked={monthly.kind === "last"}
               onChange={() => onChange({ ...value, monthly: { kind: "last" } })} />
-            The last day of the month
+            {tr("The last day of the month")}
           </label>
         </fieldset>
       )}
 
       {showStart && (
         <div className="flex flex-col gap-1.5">
-          <label htmlFor={`${idPrefix}-start`} className="text-sm font-semibold">{value.unit === "year" ? "Starting (and the day each year)" : "Starting"}</label>
+          <label htmlFor={`${idPrefix}-start`} className="text-sm font-semibold">{value.unit === "year" ? tr("Starting (and the day each year)") : tr("Starting")}</label>
           <Input id={`${idPrefix}-start`} type="date" value={value.start} onChange={(e) => setStart(e.target.value)} />
         </div>
       )}
@@ -186,7 +193,7 @@ export function RepeatFields({ value, onChange, weekStartsOn, showStart, note, i
       <p className="rounded-xl bg-accent px-3.5 py-3 text-sm text-accent-foreground" aria-live="polite" data-testid="repeat-summary">
         <span className="font-semibold text-foreground">{describeRepeat(value)}.</span>
         {note ? ` ${note}` : ""}
-        {next.length > 0 && ` Next: ${next.map(formatShortDate).join(", ")}.`}
+        {next.length > 0 && ` ${tr("Next: {dates}.", { dates: next.map(formatShortDate).join(", ") })}`}
       </p>
     </div>
   );

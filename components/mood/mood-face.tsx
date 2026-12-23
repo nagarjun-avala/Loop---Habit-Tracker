@@ -1,5 +1,6 @@
 import { cn } from "@/lib/utils";
 import { MOOD_LEVELS } from "@/lib/mood";
+import { tr } from "@/lib/i18n";
 
 const MOUTHS = [
   "M8 16.6c1.2-2.6 6.8-2.6 8 0",
@@ -58,7 +59,7 @@ export function MoodFaces({ label, value, onPick, disabled }: MoodFacesProps) {
             )}
           >
             <MoodFace level={i + 1} className="h-[30px] w-[30px]" />
-            {name}
+            {tr(name)}
           </button>
         );
       })}

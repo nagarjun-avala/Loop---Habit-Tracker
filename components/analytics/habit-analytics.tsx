@@ -1,6 +1,6 @@
 "use client";
 
-import { formatWeekdayShort } from "@/lib/format";
+import { formatDayMonth, formatWeekdayShort, weekdayName, weekdayNarrow } from "@/lib/format";
 import * as React from "react";
 import Link from "next/link";
 import { ArrowDown, ArrowUp, Droplet, TrendingUp } from "lucide-react";
@@ -13,21 +13,12 @@ import { formatShortDate } from "@/lib/calendar";
 import { cn } from "@/lib/utils";
 import { PlusTag } from "@/components/ui/plus-tag";
 import { PlusNote } from "./plus-note";
+import { countOf, msgs, tr, trn, trSpan } from "@/lib/i18n";
+import { RANGE_OPTIONS } from "./ranges";
 
-export const HABIT_RANGES = [
-  { days: 7, label: "7 days" },
-  { days: 30, label: "30 days" },
-  { days: 90, label: "90 days" },
-  { days: 365, label: "Year", advanced: true },
-] as const;
-const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
-const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const GROUPS = ["Morning", "Afternoon", "Evening", "Anytime"] as const;
+const GROUPS = msgs("Morning", "Afternoon", "Evening", "Anytime");
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
-const points = (n: number) => plural(Math.abs(n), "pt");
-/** "the 30 days before" / "the year before" */
-export const spanLabel = (days: number) => (days === 365 ? "year" : `${days} days`);
+const points = (n: number) => trn(Math.abs(n), "{n} pt", "{n} pts");
 const amountText = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
 /** The completion line, with the range average dashed across it. Weekly points beyond 30 days. */
@@ -54,6 +45,12 @@ function TrendChart({ stats }: { stats: HabitStats }) {
   const x = (i: number) => left + (pts.length === 1 ? iw / 2 : (i * iw) / (pts.length - 1));
   const y = (v: number) => top + ih * (1 - v / 100);
   const weekly = stats.trend.unit === "week";
+  const chartLabel =
+    stats.completion === null
+      ? weekly ? tr("Completion each week") : tr("Completion each day")
+      : weekly
+        ? tr("Completion each week, averaging {completion}%", { completion: stats.completion })
+        : tr("Completion each day, averaging {completion}%", { completion: stats.completion });
 
   // the line breaks over days with nothing to count
   const segments: { i: number; v: number }[][] = [];
@@ -77,7 +74,7 @@ function TrendChart({ stats }: { stats: HabitStats }) {
         viewBox={`0 0 ${W} ${H}`}
         className="w-full"
         role="img"
-        aria-label={`Completion each ${weekly ? "week" : "day"}${stats.completion !== null ? `, averaging ${stats.completion}%` : ""}`}
+        aria-label={chartLabel}
       >
         {[0, 50, 100].map((v) => (
           <g key={v}>
@@ -117,7 +114,7 @@ function TrendChart({ stats }: { stats: HabitStats }) {
               strokeWidth="2"
               className="fill-primary stroke-card dark:fill-success"
             >
-              <title>{`${weekly ? `Week of ${formatShortDate(p.date)}` : formatShortDate(p.date)}: ${p.percent}%`}</title>
+              <title>{`${weekly ? tr("Week of {date}", { date: formatShortDate(p.date) }) : formatShortDate(p.date)}: ${p.percent}%`}</title>
             </circle>
           ),
         )}
@@ -131,10 +128,10 @@ function TrendChart({ stats }: { stats: HabitStats }) {
             className="fill-muted-foreground"
           >
             {!weekly && i === last
-              ? "Today"
+              ? tr("Today")
               : pts.length <= 7
                 ? formatWeekdayShort(p.date)
-                : formatShortDate(p.date).replace(/^\w+ /, "")}
+                : formatDayMonth(p.date)}
           </text>
         ))}
       </svg>
@@ -196,7 +193,7 @@ function Movers({
   const Icon = up ? ArrowUp : ArrowDown;
   const tone = up ? "text-success" : "text-red-700 dark:text-red-400";
   return (
-    <Panel title={title} icon={<Icon className={cn("h-4 w-4", tone)} aria-hidden />} aside={`vs the ${spanLabel(range)} before`}>
+    <Panel title={title} icon={<Icon className={cn("h-4 w-4", tone)} aria-hidden />} aside={trSpan(range, "vs the year before", "vs the {days} days before")}>
       {list.length === 0 ? (
         <p className="mt-3 text-[13px] text-muted-foreground">{empty}</p>
       ) : (
@@ -211,8 +208,8 @@ function Movers({
                 {m.from}% → {m.to}%
               </span>
               <span
-                className={cn("w-16 whitespace-nowrap text-right font-semibold", tone)}
-                aria-label={`${up ? "up" : "down"} ${points(m.to - m.from)}, from ${m.from}% to ${m.to}%`}
+                className={cn("min-w-16 whitespace-nowrap text-right font-semibold", tone)}
+                aria-label={up ? tr("up {points}, from {from}% to {to}%", { points: points(m.to - m.from), from: m.from, to: m.to }) : tr("down {points}, from {from}% to {to}%", { points: points(m.to - m.from), from: m.from, to: m.to })}
               >
                 {up ? "+" : "−"}
                 {points(m.to - m.from)}
@@ -227,7 +224,7 @@ function Movers({
 
 function Bar({ label, value, tone = "habit" }: { label: string; value: number | null; tone?: "habit" | "water" }) {
   return (
-    <li className="grid grid-cols-[5.5rem_1fr_2.75rem] items-center gap-2.5 text-[13px]" aria-label={`${label}: ${value === null ? "no data" : `${value}%`}`}>
+    <li className="grid grid-cols-[5.5rem_1fr_2.75rem] items-center gap-2.5 text-[13px]" aria-label={`${label}: ${value === null ? tr("no data") : `${value}%`}`}>
       <span>{label}</span>
       <span className="h-2.5 overflow-hidden rounded-full bg-track">
         <span
@@ -248,19 +245,19 @@ function Weekdays({ stats, weekStartsOn }: { stats: HabitStats; weekStartsOn: nu
   const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
   const gap = we.length && wk.length ? Math.round(avg(we) - avg(wk)) : null;
   const caption = !best
-    ? "Shows once each weekday has come round twice."
+    ? tr("Shows once each weekday has come round twice.")
     : gap === null || Math.abs(gap) < 5
-      ? "About the same every day of the week."
-      : `Weekends run ${points(gap)} ${gap < 0 ? "lower" : "higher"} than weekdays.`;
+      ? tr("About the same every day of the week.")
+      : gap < 0 ? tr("Weekends run {points} lower than weekdays.", { points: points(gap) }) : tr("Weekends run {points} higher than weekdays.", { points: points(gap) });
   return (
-    <Panel title="By weekday" caption={caption}>
+    <Panel title={tr("By weekday")} caption={caption}>
       {best && (
         <>
-          <ol className="mt-3 flex h-28 items-end gap-1.5" aria-label="Completion by weekday">
+          <ol className="mt-3 flex h-28 items-end gap-1.5" aria-label={tr("Completion by weekday")}>
             {order.map((d) => {
               const v = stats.byWeekday[d] ?? null;
               return (
-                <li key={d} aria-label={`${WEEKDAY_NAMES[d]}: ${v === null ? "no data" : `${v}%`}`} className="flex h-full flex-1 items-end">
+                <li key={d} aria-label={`${weekdayName(d)}: ${v === null ? tr("no data") : `${v}%`}`} className="flex h-full flex-1 items-end">
                   <div
                     className={cn(
                       "w-full rounded-md",
@@ -279,7 +276,7 @@ function Weekdays({ stats, weekStartsOn }: { stats: HabitStats; weekStartsOn: nu
           <div aria-hidden className="mt-1.5 flex gap-1.5 text-[11px] text-muted-foreground">
             {order.map((d) => (
               <span key={d} className="flex-1 text-center">
-                {WEEKDAYS[d]}
+                {weekdayNarrow(d)}
               </span>
             ))}
           </div>
@@ -294,15 +291,15 @@ function TimeOfDay({ stats }: { stats: HabitStats }) {
   const ranked = [...shown].sort((a, b) => stats.byTimeOfDay[a]! - stats.byTimeOfDay[b]!);
   const caption =
     shown.length < 2
-      ? "Compares your Morning, Afternoon and Evening habits."
+      ? tr("Compares your Morning, Afternoon and Evening habits.")
       : stats.byTimeOfDay[ranked.at(-1)!]! - stats.byTimeOfDay[ranked[0]!]! < 5
-        ? "About the same at every time of day."
-        : `${ranked[0]} habits slip most.`;
+        ? tr("About the same at every time of day.")
+        : tr("{group} habits slip most.", { group: tr(ranked[0]!) });
   return (
-    <Panel title="Time of day" caption={caption}>
-      <ul className="mt-3 flex flex-col gap-2.5" aria-label="Completion by time of day">
+    <Panel title={tr("Time of day")} caption={caption}>
+      <ul className="mt-3 flex flex-col gap-2.5" aria-label={tr("Completion by time of day")}>
         {shown.map((g) => (
-          <Bar key={g} label={g} value={stats.byTimeOfDay[g]} />
+          <Bar key={g} label={tr(g)} value={stats.byTimeOfDay[g]} />
         ))}
       </ul>
     </Panel>
@@ -313,11 +310,11 @@ function WaterLink({ water }: { water: NonNullable<HabitStats["water"]> }) {
   const d = water.metPercent - water.missedPercent;
   const caption =
     Math.abs(d) < 5
-      ? "Your habits go about the same whether or not you hit your water goal."
-      : `On days you hit your water goal you finish ${points(d)} ${d > 0 ? "more" : "fewer"} habits.`;
+      ? tr("Your habits go about the same whether or not you hit your water goal.")
+      : d > 0 ? tr("On days you hit your water goal you finish {points} more habits.", { points: points(d) }) : tr("On days you hit your water goal you finish {points} fewer habits.", { points: points(d) });
   return (
     <Panel
-      title="Water and habits"
+      title={tr("Water and habits")}
       caption={caption}
       icon={
         <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-sky-100 text-sky-600 dark:bg-sky-950 dark:text-sky-300">
@@ -325,12 +322,12 @@ function WaterLink({ water }: { water: NonNullable<HabitStats["water"]> }) {
         </span>
       }
     >
-      <ul className="mt-3 flex flex-col gap-2.5" aria-label="Habits on water goal days">
-        <Bar label="Goal met" value={water.metPercent} tone="water" />
-        <Bar label="Missed" value={water.missedPercent} />
+      <ul className="mt-3 flex flex-col gap-2.5" aria-label={tr("Habits on water goal days")}>
+        <Bar label={tr("Goal met")} value={water.metPercent} tone="water" />
+        <Bar label={tr("Missed")} value={water.missedPercent} />
       </ul>
       <p className="mt-2.5 text-xs text-muted-foreground">
-        {plural(water.metDays, "day")} met, {water.missedDays} missed
+        {trn(water.metDays, "{n} day met, {missedDays} missed", "{n} days met, {missedDays} missed", { missedDays: water.missedDays })}
       </p>
     </Panel>
   );
@@ -338,8 +335,8 @@ function WaterLink({ water }: { water: NonNullable<HabitStats["water"]> }) {
 
 function CountHabits({ list }: { list: HabitStats["countHabits"] }) {
   return (
-    <Panel title="Count habits" caption="Average amount on days the habit counted, and how often the goal was reached" className="mt-4">
-      <ul className="mt-2" aria-label="Count habits">
+    <Panel title={tr("Count habits")} caption={tr("Average amount on days the habit counted, and how often the goal was reached")} className="mt-4">
+      <ul className="mt-2" aria-label={tr("Count habits")}>
         {list.map((c) => {
           const unit = c.goalUnit ?? "";
           return (
@@ -353,13 +350,12 @@ function CountHabits({ list }: { list: HabitStats["countHabits"] }) {
                   {c.name}
                 </Link>
                 <p className="text-[13px] text-muted-foreground">
-                  Goal {c.goalTarget}
-                  {unit && ` ${unit}`}
+                  {tr("Goal {goal}", { goal: `${c.goalTarget}${unit && ` ${unit}`}` })}
                 </p>
               </div>
               <p>
                 <b className="font-display text-lg">{c.averageAmount === null ? "–" : amountText(c.averageAmount)}</b>{" "}
-                <span className="text-[13px] text-muted-foreground">{unit ? `${unit} a day` : "a day"}</span>
+                <span className="text-[13px] text-muted-foreground">{unit ? tr("{unit} a day", { unit }) : tr("a day")}</span>
               </p>
               <div className="col-span-2 col-start-2 sm:col-span-1 sm:col-start-auto">
                 <div className="h-2.5 overflow-hidden rounded-full bg-track">
@@ -371,7 +367,7 @@ function CountHabits({ list }: { list: HabitStats["countHabits"] }) {
                   />
                 </div>
                 <p className="mt-1 text-[13px] text-muted-foreground">
-                  {c.countedDays ? `Goal hit ${c.goalHit} of ${plural(c.countedDays, "day")}` : "Nothing counted yet"}
+                  {c.countedDays ? trn(c.countedDays, "Goal hit {goalHit} of {n} day", "Goal hit {goalHit} of {n} days", { goalHit: c.goalHit }) : tr("Nothing counted yet")}
                 </p>
               </div>
             </li>
@@ -383,24 +379,24 @@ function CountHabits({ list }: { list: HabitStats["countHabits"] }) {
 }
 
 function completionCaption(s: HabitStats) {
-  if (s.completion === null) return "Shows once a full day has passed";
-  if (s.delta === null) return `Nothing to compare with the ${spanLabel(s.rangeDays)} before`;
-  if (s.delta === 0) return `Same as the ${spanLabel(s.rangeDays)} before`;
+  if (s.completion === null) return tr("Shows once a full day has passed");
+  if (s.delta === null) return trSpan(s.rangeDays, "Nothing to compare with the year before", "Nothing to compare with the {days} days before");
+  if (s.delta === 0) return trSpan(s.rangeDays, "Same as the year before", "Same as the {days} days before");
   return (
     <>
       <span className={cn("font-semibold", s.delta > 0 ? "text-success" : "text-red-700 dark:text-red-400")}>
         {s.delta > 0 ? "↑" : "↓"} {points(s.delta)}
       </span>{" "}
-      on the {spanLabel(s.rangeDays)} before
+      {trSpan(s.rangeDays, "on the year before", "on the {days} days before")}
     </>
   );
 }
 
 function skipCaption(s: HabitStats) {
-  const parts = [s.skips ? plural(s.skips, "skip") : null, s.pausedDays ? `${plural(s.pausedDays, "paused day")}` : null].filter(Boolean);
-  if (!parts.length) return "No skips or breaks in this range";
+  const parts = [s.skips ? trn(s.skips, "{n} skip", "{n} skips") : null, s.pausedDays ? trn(s.pausedDays, "{n} paused day", "{n} paused days") : null].filter(Boolean);
+  if (!parts.length) return tr("No skips or breaks in this range");
   const top = s.mostSkipped[0];
-  return `${parts.join(", ")}. ${top && s.skips > 1 ? `Most skipped: ${top.name}.` : "Not counted as misses."}`;
+  return `${parts.join(", ")}. ${top && s.skips > 1 ? tr("Most skipped: {name}.", { name: top.name }) : tr("Not counted as misses.")}`;
 }
 
 /** The Habits card on the Analytics page: the chosen range's completion, trend, movers and patterns. */
@@ -408,7 +404,6 @@ export function HabitAnalytics({ range, onRange, stats, error }: { range: number
   const { user } = useAuth();
   const [plusNote, setPlusNote] = React.useState(false);
   const weekStartsOn = user?.weekStartsOn ?? 1;
-  const ranges = HABIT_RANGES;
   // a Free account sees the year with a Plus tag; picking it explains Plus instead of switching
   const locked = stats ? !stats.pro : false;
 
@@ -421,17 +416,17 @@ export function HabitAnalytics({ range, onRange, stats, error }: { range: number
           </span>
           <div>
             <h2 id="habit-analytics-title" className="text-[22px] font-semibold">
-              Habits
+              {tr("Habits")}
             </h2>
-            <p className="text-sm text-muted-foreground">Share of expected habits done each {range > 30 ? "week (daily average)" : "day"}</p>
+            <p className="text-sm text-muted-foreground">{range > 30 ? tr("Share of expected habits done each week (daily average)") : tr("Share of expected habits done each day")}</p>
           </div>
         </div>
         <div
           role="radiogroup"
-          aria-label="Habits range"
+          aria-label={tr("Habits range")}
           className={cn("grid w-full gap-1 rounded-xl bg-muted p-1 text-sm sm:w-auto", "grid-cols-4")}
         >
-          {ranges.map((r) => (
+          {RANGE_OPTIONS.map((r) => (
             <button
               key={r.days}
               type="button"
@@ -443,52 +438,52 @@ export function HabitAnalytics({ range, onRange, stats, error }: { range: number
                 range === r.days ? "bg-card font-semibold shadow-sm" : "text-muted-foreground hover:text-foreground",
               )}
             >
-              {r.label}
+              {tr(r.label)}
               {"advanced" in r && locked && <PlusTag className="ml-1 align-[1px]" />}
             </button>
           ))}
         </div>
       </div>
-      {plusNote && <PlusNote floating onClose={() => setPlusNote(false)}>A year of analytics comes with Loop Plus. See how each habit moved across seasons, and your best and worst months.</PlusNote>}
+      {plusNote && <PlusNote floating onClose={() => setPlusNote(false)}>{tr("A year of analytics comes with Loop Plus. See how each habit moved across seasons, and your best and worst months.")}</PlusNote>}
 
       {error && !stats ? (
         <p role="alert" className="py-6 text-sm text-red-600 dark:text-red-400">
-          Couldn’t load habit analytics. Check your connection and refresh.
+          {tr("Couldn’t load habit analytics. Check your connection and refresh.")}
         </p>
       ) : !stats ? (
         <div aria-busy="true" className="mt-5">
           <span className="sr-only" role="status">
-            Loading habit analytics…
+            {tr("Loading habit analytics…")}
           </span>
           <HabitAnalyticsSkeleton />
         </div>
       ) : (
         <>
           <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <Stat highlight label="Completion" value={stats.completion !== null ? `${stats.completion}%` : "–"} caption={completionCaption(stats)} />
+            <Stat highlight label={tr("Completion")} value={stats.completion !== null ? `${stats.completion}%` : "–"} caption={completionCaption(stats)} />
             <Stat
-              label="Best weekday"
-              value={stats.bestWeekday ? WEEKDAY_NAMES[stats.bestWeekday.day]! : "–"}
+              label={tr("Best weekday")}
+              value={stats.bestWeekday ? weekdayName(stats.bestWeekday.day) : "–"}
               caption={
                 stats.bestWeekday && stats.worstWeekday
-                  ? `${stats.bestWeekday.percent}% · ${WEEKDAY_NAMES[stats.worstWeekday.day]} is lowest at ${stats.worstWeekday.percent}%`
-                  : "Shows once each weekday has come round twice"
+                  ? tr("{best}% · {weekday} is lowest at {worst}%", { best: stats.bestWeekday.percent, weekday: weekdayName(stats.worstWeekday.day), worst: stats.worstWeekday.percent })
+                  : tr("Shows once each weekday has come round twice")
               }
             />
-            <Stat label="Skipped and paused" value={plural(stats.skips + stats.pausedDays, "day")} caption={skipCaption(stats)} />
+            <Stat label={tr("Skipped and paused")} value={countOf(stats.skips + stats.pausedDays, "day")} caption={skipCaption(stats)} />
           </div>
 
           <div className="mt-6 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm font-semibold">Completion trend</p>
+            <p className="text-sm font-semibold">{tr("Completion trend")}</p>
             <div className="flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-muted-foreground" aria-hidden>
               <span className="flex items-center gap-1.5">
                 <span className="w-5 border-t-[3px] border-primary dark:border-success" />
-                Each {stats.trend.unit}
+                {stats.trend.unit === "week" ? tr("Each week") : tr("Each day")}
               </span>
               {stats.completion !== null && (
                 <span className="flex items-center gap-1.5">
                   <span className="w-5 border-t-2 border-dashed border-foreground" />
-                  Average {stats.completion}%
+                  {tr("Average {value}", { value: `${stats.completion}%` })}
                 </span>
               )}
             </div>
@@ -496,8 +491,8 @@ export function HabitAnalytics({ range, onRange, stats, error }: { range: number
           <TrendChart stats={stats} />
 
           <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <Movers title="Improving" list={stats.improving} up range={range} empty="No habit has risen 10 points or more yet." />
-            <Movers title="Slipping" list={stats.slipping} up={false} range={range} empty="No habit has dropped 10 points or more." />
+            <Movers title={tr("Improving")} list={stats.improving} up range={range} empty={tr("No habit has risen 10 points or more yet.")} />
+            <Movers title={tr("Slipping")} list={stats.slipping} up={false} range={range} empty={tr("No habit has dropped 10 points or more.")} />
           </div>
 
           <div className={cn("mt-4 grid grid-cols-1 gap-4", stats.water ? "lg:grid-cols-3" : "lg:grid-cols-2")}>

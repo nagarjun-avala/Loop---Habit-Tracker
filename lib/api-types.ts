@@ -77,6 +77,8 @@ export interface MeDto {
   name: string | null;
   timezone: string;
   locale: string;
+  /** The app's language: "en", "hi" or "te". Null or missing (an older account or API) means English. */
+  language?: string | null;
   weekStartsOn: number;
   reminderEnabled: boolean;
   /** 24-hour "HH:mm" */

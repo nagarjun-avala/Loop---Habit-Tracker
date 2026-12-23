@@ -14,6 +14,7 @@ import { notify } from "@/lib/notify";
 import type { Habit } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { HabitBadge } from "./habit-badge";
+import { tr, trn } from "@/lib/i18n";
 
 /** A month calendar for one habit: tap any day since it was created to mark it done or not done (for a habit to break: clean or slipped). */
 export function HabitCalendarDialog({ habit, trigger, historyLink = true }: { habit: Habit; trigger: React.ReactNode; historyLink?: boolean }) {
@@ -83,7 +84,7 @@ export function HabitCalendarDialog({ habit, trigger, historyLink = true }: { ha
       void syncToday(); // the streak shown elsewhere has changed
     } catch (e) {
       set(!next);
-      notify(e instanceof Error ? e.message : "Couldn’t update that day. Try again.");
+      notify(e instanceof Error ? e.message : tr("Couldn’t update that day. Try again."));
     } finally {
       inFlight.current.delete(date);
     }
@@ -104,21 +105,21 @@ export function HabitCalendarDialog({ habit, trigger, historyLink = true }: { ha
             <HabitBadge name={habit.name} icon={habit.icon} color={habit.color} size="sm" breaking={breaking} />
             <span className="min-w-0 break-words">{habit.name}</span>
           </DialogTitle>
-          <DialogDescription>{breaking ? "Every day is clean unless you slipped. Tap a day to log or undo a slip." : "Tap a day to mark it done or not done."}</DialogDescription>
+          <DialogDescription>{breaking ? tr("Every day is clean unless you slipped. Tap a day to log or undo a slip.") : tr("Tap a day to mark it done or not done.")}</DialogDescription>
         </DialogHeader>
 
         <div className="mb-3 flex items-center justify-between">
-          <Button variant="ghost" size="icon" aria-label="Previous month" disabled={prevDisabled} onClick={() => setMonth((m) => shiftMonth(m, -1))}>
+          <Button variant="ghost" size="icon" aria-label={tr("Previous month")} disabled={prevDisabled} onClick={() => setMonth((m) => shiftMonth(m, -1))}>
             <ChevronLeft className="h-5 w-5" aria-hidden />
           </Button>
           <p className="font-display text-lg font-semibold" aria-live="polite">{month ? formatMonth(month) : ""}</p>
-          <Button variant="ghost" size="icon" aria-label="Next month" disabled={nextDisabled} onClick={() => setMonth((m) => shiftMonth(m, 1))}>
+          <Button variant="ghost" size="icon" aria-label={tr("Next month")} disabled={nextDisabled} onClick={() => setMonth((m) => shiftMonth(m, 1))}>
             <ChevronRight className="h-5 w-5" aria-hidden />
           </Button>
         </div>
 
         {error ? (
-          <p role="alert" className="py-8 text-center text-sm text-red-600 dark:text-red-400">Couldn’t load this month. {error}</p>
+          <p role="alert" className="py-8 text-center text-sm text-red-600 dark:text-red-400">{tr("Couldn’t load this month. {error}", { error })}</p>
         ) : (
           <div aria-busy={!ready}>
             <div className="mb-1 grid grid-cols-7 gap-1 text-center text-xs text-muted-foreground">
@@ -136,7 +137,7 @@ export function HabitCalendarDialog({ habit, trigger, historyLink = true }: { ha
                     key={date}
                     type="button"
                     aria-pressed={breaking ? isSlip : isDone}
-                    aria-label={`${formatLongDate(date)}: ${breaking ? (isSlip ? "slipped" : isDone ? "clean" : "not tracked") : isDone ? "done" : "not done"}${note ? ", has a note" : ""}`}
+                    aria-label={`${formatLongDate(date)}: ${breaking ? (isSlip ? tr("slipped") : isDone ? tr("clean") : tr("not tracked")) : isDone ? tr("done") : tr("not done")}${note ? `, ${tr("has a note")}` : ""}`}
                     title={note}
                     disabled={!ready || unavailable}
                     onClick={() => void toggle(date)}
@@ -156,20 +157,20 @@ export function HabitCalendarDialog({ habit, trigger, historyLink = true }: { ha
             <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm">
               <p className="text-muted-foreground">
                 {!ready
-                  ? "Loading…"
+                  ? tr("Loading…")
                   : breaking
-                    ? `${count} clean, ${slipCount} ${slipCount === 1 ? "slip" : "slips"} in ${monthName}`
-                    : `${count} ${count === 1 ? "day" : "days"} done in ${monthName}`}
+                    ? trn(slipCount, "{count} clean, {n} slip in {month}", "{count} clean, {n} slips in {month}", { count, month: monthName })
+                    : trn(count, "{n} day done in {month}", "{n} days done in {month}", { month: monthName })}
               </p>
               {historyLink && (
                 <Link href={`/habits/${habit.id}`} className="rounded-sm font-medium text-success hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                  Stats and full history
+                  {tr("Stats and full history")}
                 </Link>
               )}
             </div>
             {ready && data && data.notes.size > 0 && (
-              <section aria-label="Notes this month" className="mt-4 border-t pt-3">
-                <h3 className="mb-2 text-sm font-semibold">Notes</h3>
+              <section aria-label={tr("Notes this month")} className="mt-4 border-t pt-3">
+                <h3 className="mb-2 text-sm font-semibold">{tr("Notes")}</h3>
                 <ul className="flex max-h-48 flex-col gap-2 overflow-y-auto text-sm">
                   {[...data.notes].map(([date, text]) => (
                     <li key={date}>

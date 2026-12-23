@@ -1,4 +1,7 @@
 // Mirrors loop-server/src/lib/repeat.ts (the server decides; this is for previews and labels). Keep the two in step.
+import { currentLanguage, msg, msgs, tr } from "@/lib/i18n";
+import { monthName, weekdayName, weekdayShort } from "@/lib/format";
+
 const addDays = (date: string, n: number) => {
   const [y, m, d] = date.split("-").map(Number) as [number, number, number];
   return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
@@ -204,41 +207,52 @@ export function maxGapDays(r: RepeatRule): number {
   return r.every * 366 + 1;
 }
 
-const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const SHORT_WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const NTH = ["", "first", "second", "third", "fourth"];
+const NTH = ["", ...msgs("first", "second", "third", "fourth")];
+/** "19th"; Hindi and Telugu use the plain number and the sentence around it says the rest. */
 export const ordinal = (n: number) => {
+  if (currentLanguage() !== "en") return String(n);
   const s = n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th");
   return `${n}${s}`;
 };
 
-const listWords = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+const listWords = (xs: string[]) => (xs.length <= 1 ? xs.join("") : tr("{list} and {last}", { list: xs.slice(0, -1).join(", "), last: xs[xs.length - 1]! }));
+
+/** "Every day", "Every 2 weeks". */
+export function describeEvery({ unit, every }: Pick<RepeatRule, "unit" | "every">): string {
+  switch (unit) {
+    case "day":
+      return every === 1 ? tr("Every day") : tr("Every {n} days", { n: every });
+    case "week":
+      return every === 1 ? tr("Every week") : tr("Every {n} weeks", { n: every });
+    case "month":
+      return every === 1 ? tr("Every month") : tr("Every {n} months", { n: every });
+    case "year":
+      return every === 1 ? tr("Every year") : tr("Every {n} years", { n: every });
+  }
+}
 
 /** Plain words: "Every day", "Every 2 weeks on Sun", "Every month on the third Saturday", "Every year on 5 January". */
 export function describeRepeat(r: RepeatRule): string {
-  const every = (unit: string) => (r.every === 1 ? `Every ${unit}` : `Every ${r.every} ${unit}s`);
+  const every = describeEvery(r);
   switch (r.unit) {
     case "day":
-      return every("day");
+      return every;
     case "week": {
       const days = [...weekdaysOf(r)].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
       const sameAs = (list: number[]) => list.length === days.length && list.every((d) => days.includes(d));
-      if (r.every === 1 && sameAs([1, 2, 3, 4, 5])) return "Every weekday";
-      if (r.every === 1 && days.length === 7) return "Every day";
-      return `${every("week")} on ${days.map((d) => SHORT_WEEKDAYS[d]).join(", ")}`;
+      if (r.every === 1 && sameAs([1, 2, 3, 4, 5])) return tr("Every weekday");
+      if (r.every === 1 && days.length === 7) return tr("Every day");
+      return tr("{every} on {days}", { every, days: days.map(weekdayShort).join(", ") });
     }
     case "month": {
       const on = monthlyOf(r);
-      const what =
-        on.kind === "last" ? "the last day"
-        : on.kind === "weekday" ? `the ${on.nth === -1 ? "last" : NTH[on.nth]} ${WEEKDAY_NAMES[on.weekday]}`
-        : `the ${listWords([...on.days].sort((a, b) => a - b).map(ordinal))}`;
-      return `${every("month")} on ${what}`;
+      if (on.kind === "last") return tr("{every} on the last day", { every });
+      if (on.kind === "weekday") return tr("{every} on the {nth} {weekday}", { every, nth: on.nth === -1 ? tr("last") : tr(NTH[on.nth]!), weekday: weekdayName(on.weekday) });
+      return tr("{every} on the {days}", { every, days: listWords([...on.days].sort((a, b) => a - b).map(ordinal)) });
     }
     case "year": {
       const [, m, d] = parse(r.start);
-      return `${every("year")} on ${d} ${MONTH_NAMES[m - 1]}`;
+      return tr("{every} on {day} {month}", { every, day: d, month: monthName(m - 1) });
     }
   }
 }
@@ -257,7 +271,7 @@ export interface TaskRepeat {
 }
 
 export function describeTaskRepeat(r: TaskRepeat): string {
-  if (r.fromDone) return r.rule.every === 1 ? `Every ${r.rule.unit} after done` : `Every ${r.rule.every} ${r.rule.unit}s after done`;
+  if (r.fromDone) return tr("{every} after done", { every: describeEvery(r.rule) });
   return describeRepeat(r.rule);
 }
 
@@ -282,15 +296,15 @@ export function presetRule(preset: Exclude<RepeatPreset, "none" | "custom">, dat
 
 /** Menu labels: "Every week on Saturday", "Every month on the 19th", "Every year on 19 December". */
 export function presetLabel(preset: RepeatPreset, date: string | null): string {
-  if (preset === "none") return "Doesn’t repeat";
-  if (preset === "custom") return "Custom…";
-  if (preset === "daily") return "Every day";
-  if (preset === "weekdays") return "Every weekday (Mon–Fri)";
-  if (!date) return { weekly: "Every week", monthly: "Every month", yearly: "Every year" }[preset];
+  if (preset === "none") return tr("Doesn’t repeat");
+  if (preset === "custom") return tr("Custom…");
+  if (preset === "daily") return tr("Every day");
+  if (preset === "weekdays") return tr("Every weekday (Mon–Fri)");
+  if (!date) return { weekly: tr("Every week"), monthly: tr("Every month"), yearly: tr("Every year") }[preset];
   const [, m, d] = parse(date);
-  if (preset === "weekly") return `Every week on ${WEEKDAY_NAMES[weekdayOf(date)]}`;
-  if (preset === "monthly") return `Every month on the ${ordinal(d)}`;
-  return `Every year on ${d} ${MONTH_NAMES[m - 1]}`;
+  if (preset === "weekly") return tr("{every} on {days}", { every: tr("Every week"), days: weekdayName(weekdayOf(date)) });
+  if (preset === "monthly") return tr("{every} on the {days}", { every: tr("Every month"), days: ordinal(d) });
+  return tr("{every} on {day} {month}", { every: tr("Every year"), day: d, month: monthName(m - 1) });
 }
 
 const sameRule = (a: RepeatRule, b: RepeatRule) => describeRepeat(a) === describeRepeat(b) && a.every === b.every && a.unit === b.unit;
@@ -303,11 +317,10 @@ export function presetOf(repeat: TaskRepeat | null, date: string | null): Repeat
   return "custom";
 }
 
-export const WEEKDAY_LONG = WEEKDAY_NAMES;
 export const NTH_LABELS: { value: number; label: string }[] = [
-  { value: 1, label: "First" },
-  { value: 2, label: "Second" },
-  { value: 3, label: "Third" },
-  { value: 4, label: "Fourth" },
-  { value: -1, label: "Last" },
+  { value: 1, label: msg("First") },
+  { value: 2, label: msg("Second") },
+  { value: 3, label: msg("Third") },
+  { value: 4, label: msg("Fourth") },
+  { value: -1, label: msg("Last") },
 ];

@@ -5,6 +5,7 @@ import { api } from "@/lib/api";
 import type { MeDto } from "@/lib/api-types";
 import { notify } from "@/lib/notify";
 import { regionOf, setFormatPrefs, type RegionTag, type TimeFormat } from "@/lib/format";
+import { tr } from "@/lib/i18n";
 
 export interface Settings {
   name: string;
@@ -88,7 +89,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     pending.current = {};
     return api.patch("/me", body, { keepalive }).then(
       () => undefined,
-      () => notify("Couldn’t save your settings. Check your connection.")
+      () => notify(tr("Couldn’t save your settings. Check your connection."))
     );
   }, []);
 

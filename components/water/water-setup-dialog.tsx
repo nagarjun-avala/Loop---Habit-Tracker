@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
 import { BMI_BAND_LABEL, litres, type WaterOverview } from "@/lib/water";
 import { BodyFields, bodyFormFrom, bodyPayload, type BodyForm } from "./body-fields";
+import { tr } from "@/lib/i18n";
 
 interface WaterSetupDialogProps {
   open: boolean;
@@ -48,7 +49,7 @@ export function WaterSetupDialog({ open, onOpenChange, overview, year, onSaved }
       onSaved(o);
       return o;
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong. Try again.");
+      setError(e instanceof Error ? e.message : tr("Something went wrong. Try again."));
     } finally {
       setBusy(false);
     }
@@ -65,7 +66,7 @@ export function WaterSetupDialog({ open, onOpenChange, overview, year, onSaved }
   const saveOwn = async (e: React.FormEvent) => {
     e.preventDefault();
     const l = Number(own);
-    if (!own || Number.isNaN(l) || l < 0.5 || l > 10) return setError("Enter a target between 0.5 and 10 litres.");
+    if (!own || Number.isNaN(l) || l < 0.5 || l > 10) return setError(tr("Enter a target between 0.5 and 10 litres."));
     if (await save({ customTargetMl: Math.round(l * 1000) })) onOpenChange(false);
   };
 
@@ -82,60 +83,60 @@ export function WaterSetupDialog({ open, onOpenChange, overview, year, onSaved }
         {step === "body" ? (
           <form onSubmit={next} noValidate>
             <DialogHeader>
-              <DialogTitle>Track your water</DialogTitle>
-              <DialogDescription>We’ll suggest a daily target from your body. These details are only used for that, and you can change them any time.</DialogDescription>
+              <DialogTitle>{tr("Track your water")}</DialogTitle>
+              <DialogDescription>{tr("We’ll suggest a daily target from your body. These details are only used for that, and you can change them any time.")}</DialogDescription>
             </DialogHeader>
             <BodyFields form={form} onChange={setForm} idPrefix="setup" />
             {error && <p role="alert" className="mt-4 text-sm text-red-600 dark:text-red-400">{error}</p>}
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-              <Button type="submit" disabled={busy}>See my target</Button>
+              <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>{tr("Cancel")}</Button>
+              <Button type="submit" disabled={busy}>{tr("See my target")}</Button>
             </DialogFooter>
           </form>
         ) : (
           <form onSubmit={saveOwn} noValidate>
             <DialogHeader>
-              <DialogTitle>Your daily target</DialogTitle>
-              <DialogDescription>Log every drink through the day. The ring fills as you go.</DialogDescription>
+              <DialogTitle>{tr("Your daily target")}</DialogTitle>
+              <DialogDescription>{tr("Log every drink through the day. The ring fills as you go.")}</DialogDescription>
             </DialogHeader>
             {s ? (
               <div className="rounded-2xl border border-accent-border bg-accent p-4">
                 <div className="flex items-center gap-3">
                   <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-100 text-sky-600 dark:bg-sky-950 dark:text-sky-300"><Droplet className="h-5 w-5" aria-hidden /></span>
                   <div>
-                    <p className="text-sm text-muted-foreground">Suggested daily target</p>
+                    <p className="text-sm text-muted-foreground">{tr("Suggested daily target")}</p>
                     <p className="font-display text-3xl font-bold">{litres(s.baseMl)}</p>
                   </div>
                 </div>
                 <dl className="mt-3 grid grid-cols-3 gap-2 text-sm">
-                  <div><dt className="text-muted-foreground">BMI</dt><dd className="font-semibold">{s.bmi !== null && s.band ? `${s.bmi} · ${BMI_BAND_LABEL[s.band]}` : "No height given"}</dd></div>
-                  <div><dt className="text-muted-foreground">Age</dt><dd className="font-semibold">{s.age}</dd></div>
-                  <div><dt className="text-muted-foreground">Rate</dt><dd className="font-semibold">{s.mlPerKg} ml per kg</dd></div>
+                  <div><dt className="text-muted-foreground">{tr("BMI")}</dt><dd className="font-semibold">{s.bmi !== null && s.band ? `${s.bmi} · ${tr(BMI_BAND_LABEL[s.band])}` : tr("No height given")}</dd></div>
+                  <div><dt className="text-muted-foreground">{tr("Age")}</dt><dd className="font-semibold">{s.age}</dd></div>
+                  <div><dt className="text-muted-foreground">{tr("Rate")}</dt><dd className="font-semibold">{tr("{ml} ml per kg", { ml: s.mlPerKg })}</dd></div>
                 </dl>
                 <p className="mt-3 text-xs text-muted-foreground">
-                  {s.weightUsedKg !== result?.settings?.weightKg && `Worked out from ${s.weightUsedKg} kg, since water needs don’t rise with every extra kilo. `}
-                  Exercise and hot weather add to it on the day. A general guide, not medical advice: if you have kidney or heart problems, or are pregnant, ask your doctor.
+                  {s.weightUsedKg !== result?.settings?.weightKg && <>{tr("Worked out from {kg} kg, since water needs don’t rise with every extra kilo.", { kg: s.weightUsedKg })} </>}
+                  {tr("Exercise and hot weather add to it on the day. A general guide, not medical advice: if you have kidney or heart problems, or are pregnant, ask your doctor.")}
                 </p>
               </div>
             ) : (
-              <p className="rounded-2xl border bg-muted p-4 text-sm">We don’t suggest a target for under-18s. Set your own below, or ask a doctor what suits you.</p>
+              <p className="rounded-2xl border bg-muted p-4 text-sm">{tr("We don’t suggest a target for under-18s. Set your own below, or ask a doctor what suits you.")}</p>
             )}
             {(own !== null || !s) && (
-              <Field label="My own daily target (litres)" htmlFor="own-target" className="mt-4">
-                <Input id="own-target" inputMode="decimal" autoFocus placeholder="e.g. 2.5" value={own ?? ""} onChange={(e) => setOwn(e.target.value)} />
+              <Field label={tr("My own daily target (litres)")} htmlFor="own-target" className="mt-4">
+                <Input id="own-target" inputMode="decimal" autoFocus placeholder={tr("e.g. 2.5")} value={own ?? ""} onChange={(e) => setOwn(e.target.value)} />
               </Field>
             )}
             {error && <p role="alert" className="mt-4 text-sm text-red-600 dark:text-red-400">{error}</p>}
             <DialogFooter>
               {own !== null || !s ? (
                 <>
-                  {s && <Button type="button" variant="outline" onClick={() => setOwn(null)}>Back</Button>}
-                  <Button type="submit" disabled={busy}>Save my target</Button>
+                  {s && <Button type="button" variant="outline" onClick={() => setOwn(null)}>{tr("Back")}</Button>}
+                  <Button type="submit" disabled={busy}>{tr("Save my target")}</Button>
                 </>
               ) : (
                 <>
-                  <Button type="button" variant="outline" onClick={() => setOwn("")}>Set my own</Button>
-                  <Button type="button" disabled={busy} onClick={() => void takeSuggested()}>Use {litres(s.baseMl)}</Button>
+                  <Button type="button" variant="outline" onClick={() => setOwn("")}>{tr("Set my own")}</Button>
+                  <Button type="button" disabled={busy} onClick={() => void takeSuggested()}>{tr("Use {amount}", { amount: litres(s.baseMl) })}</Button>
                 </>
               )}
             </DialogFooter>

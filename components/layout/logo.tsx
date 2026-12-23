@@ -1,3 +1,5 @@
+import { tr } from "@/lib/i18n";
+
 export function LogoMark({ className = "h-8 w-8" }: { className?: string }) {
   return (
     <svg viewBox="0 0 64 64" className={className} aria-hidden>
@@ -12,7 +14,7 @@ export function Logo() {
   return (
     <div className="flex items-center gap-2.5">
       <LogoMark />
-      <span className="font-display text-[22px] font-semibold">Loop</span>
+      <span className="font-display text-[22px] font-semibold">{tr("Loop")}</span>
     </div>
   );
 }

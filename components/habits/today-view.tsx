@@ -32,6 +32,7 @@ import { SleepCard } from "@/components/sleep/sleep-card";
 import { MoneyCard } from "@/components/money/money-card";
 import { TaskFormDialog } from "@/components/tasks/task-form-dialog";
 import { ComingUpCard, TodayTasksCard } from "@/components/tasks/today-tasks-card";
+import { countOf, tr } from "@/lib/i18n";
 
 export function TodayView() {
   const { today, habits: todayHabits, version } = useHabits();
@@ -74,22 +75,22 @@ export function TodayView() {
   };
   const shiftWeek = (delta: number) => setAnchor(addDaysISO(anchor ?? date, delta * 7));
 
-  const addButton = <Button><Plus className="h-4 w-4" aria-hidden /> Add habit</Button>;
+  const addButton = <Button><Plus className="h-4 w-4" aria-hidden /> {tr("Add habit")}</Button>;
 
   return (
     <>
       <PageHeader
-        eyebrow={isPast ? "Editing a past day" : dateLabel}
-        title={isPast ? formatLongDate(date) : `${greeting}${name ? `, ${name}` : ""}. Let’s build the day.`}
+        eyebrow={isPast ? tr("Editing a past day") : dateLabel}
+        title={isPast ? formatLongDate(date) : name ? tr("{greeting}, {name}. Let’s build the day.", { greeting, name }) : tr("{greeting}. Let’s build the day.", { greeting })}
         actions={
           <>
             {isPast && (
               <Button variant="outline" onClick={backToToday}>
-                <Undo2 className="h-4 w-4" aria-hidden /> Back to today
+                <Undo2 className="h-4 w-4" aria-hidden /> {tr("Back to today")}
               </Button>
             )}
             <ThemeToggle />
-            <TaskFormDialog defaultDate={date} trigger={<Button variant="outline"><Plus className="h-4 w-4" aria-hidden /> Add task</Button>} />
+            <TaskFormDialog defaultDate={date} trigger={<Button variant="outline"><Plus className="h-4 w-4" aria-hidden /> {tr("Add task")}</Button>} />
             <AddHabitDialog trigger={addButton} />
           </>
         }
@@ -110,8 +111,8 @@ export function TodayView() {
           {today && <TodayTasksCard date={date} />}
           <EmptyState
             icon={CircleCheck}
-            title="Nothing to do today"
-            description="Add a habit to start building your streaks."
+            title={tr("Nothing to do today")}
+            description={tr("Add a habit to start building your streaks.")}
             action={<AddHabitDialog trigger={addButton} />}
           />
         </div>
@@ -126,25 +127,25 @@ export function TodayView() {
             {today && <TodayTasksCard date={date} />}
             <Card className="px-5 pb-5 pt-3 md:px-7">
               <div className="flex items-center justify-between pt-3.5">
-                <h2 className="text-[22px] font-semibold">{isPast ? `Habits on ${formatShortDate(date)}` : "Today’s habits"}</h2>
-                <span className="text-sm text-muted-foreground">Last 7 days →</span>
+                <h2 className="text-[22px] font-semibold">{isPast ? tr("Habits on {date}", { date: formatShortDate(date) }) : tr("Today’s habits")}</h2>
+                <span className="text-sm text-muted-foreground">{tr("Last 7 days →")}</span>
               </div>
               {day.error ? (
-                <p role="alert" className="py-6 text-sm text-red-600 dark:text-red-400">Couldn’t load that day. {day.error}</p>
+                <p role="alert" className="py-6 text-sm text-red-600 dark:text-red-400">{tr("Couldn’t load that day. {error}", { error: day.error })}</p>
               ) : day.loading ? (
                 <div aria-busy="true">
-                  <span className="sr-only" role="status">Loading…</span>
+                  <span className="sr-only" role="status">{tr("Loading…")}</span>
                   <TodayHabitsSkeleton />
                 </div>
               ) : habits.length === 0 ? (
-                <p className="py-6 text-sm text-muted-foreground">No habits existed on this day yet.</p>
+                <p className="py-6 text-sm text-muted-foreground">{tr("No habits existed on this day yet.")}</p>
               ) : (
                 <>
-                  {groupOrder.map((g) => <HabitGroup key={g} title={g} habits={listed.filter((h) => h.group === g)} onToggle={day.toggle} onAmount={day.setAmount} onSkip={day.toggleSkip} onNote={day.setNote} shared={shared} past={isPast} />)}
-                  <HabitGroup title={isPast ? "Not scheduled that day" : "Not scheduled today"} habits={rest} onToggle={day.toggle} onAmount={day.setAmount} onNote={day.setNote} shared={shared} past={isPast} />
+                  {groupOrder.map((g) => <HabitGroup key={g} title={tr(g)} habits={listed.filter((h) => h.group === g)} onToggle={day.toggle} onAmount={day.setAmount} onSkip={day.toggleSkip} onNote={day.setNote} shared={shared} past={isPast} />)}
+                  <HabitGroup title={isPast ? tr("Not scheduled that day") : tr("Not scheduled today")} habits={rest} onToggle={day.toggle} onAmount={day.setAmount} onNote={day.setNote} shared={shared} past={isPast} />
                   {breaking.length > 0 && (
-                    <section aria-label="Breaking">
-                      <h3 className="mb-1.5 mt-[18px] text-[15px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Breaking</h3>
+                    <section aria-label={tr("Breaking")}>
+                      <h3 className="mb-1.5 mt-[18px] text-[15px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">{tr("Breaking")}</h3>
                       <ul>
                         {breaking.map((h) => <BreakRow key={h.id} habit={h} onSlip={day.setSlip} onNote={day.setNote} today={!isPast} />)}
                       </ul>
@@ -161,10 +162,10 @@ export function TodayView() {
             {!isPast && <MoneyCard />}
             {!isPast && <ComingUpCard />}
             <DailyProgressCard done={done} total={counted.length} nextUp={nextUp} past={isPast} />
-            <StatCard label="Longest active streak" value={`${longest.streak} ${longest.streakUnit}${longest.streak === 1 ? "" : "s"}`} caption={longest.name} />
+            <StatCard label={tr("Longest active streak")} value={countOf(longest.streak, longest.streakUnit)} caption={longest.name} />
             <StatCard
               tone="highlight"
-              label="This week"
+              label={tr("This week")}
               value={overview.data?.completionRate != null ? `${overview.data.completionRate}%` : "–"}
               caption={overview.data ? describeDelta(overview.data.delta) : ""}
               loading={!overview.data && !overview.error}

@@ -12,12 +12,13 @@ import { formatInstantDay, formatNumber } from "@/lib/format";
 import { useAuth } from "@/lib/auth-context";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
+import { tr, trn } from "@/lib/i18n";
+import { trx } from "@/lib/i18n-rich";
 export { PlusTag } from "@/components/ui/plus-tag";
 
-const errorText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong. Try again.");
+const errorText = (e: unknown) => (e instanceof Error ? e.message : tr("Something went wrong. Try again."));
 const rupees = (n: number) => `₹${formatNumber(n)}`;
-const per = (p: Period) => (p === "year" ? "a year" : "a month");
-
+const priceFor = (amount: number, p: Period) => (p === "year" ? tr("{price} a year", { price: rupees(amount) }) : tr("{price} a month", { price: rupees(amount) }));
 
 function Features() {
   return (
@@ -25,7 +26,7 @@ function Features() {
       {PLUS_FEATURES.map((f) => (
         <li key={f} className="flex gap-2.5">
           <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary dark:text-success" aria-hidden />
-          {f}
+          {tr(f)}
         </li>
       ))}
     </ul>
@@ -85,33 +86,36 @@ export function PlanSetting() {
     }
   };
 
-  if (!billing) return <p className="text-sm text-muted-foreground">{failed ? "Couldn’t load your plan. Refresh to try again." : "Checking…"}</p>;
+  if (!billing) return <p className="text-sm text-muted-foreground">{failed ? tr("Couldn’t load your plan. Refresh to try again.") : tr("Checking…")}</p>;
 
   const sub = billing.subscription;
   const other: Period | null = sub ? (sub.period === "year" ? "month" : "year") : null;
   let summary: React.ReactNode;
   if (sub) {
-    const label = sub.period === "year" ? "Yearly" : "Monthly";
+    const label = sub.period === "year" ? tr("Yearly") : tr("Monthly");
     const detail = sub.endsAt
-      ? `${label} · ends ${formatInstantDay(sub.endsAt)}. You won’t be charged again.`
-      : `${label} · ${rupees(billing.prices[sub.period])} ${per(sub.period)} · renews ${sub.renewsAt ? formatInstantDay(sub.renewsAt) : "soon"}${
-          sub.nextPeriod ? ` · ${sub.nextPeriod === "year" ? "yearly" : "monthly"} from then` : ""
-        }`;
-    summary = <Summary title="Loop Plus" badge={sub.status === "pending" ? <span className="rounded-md bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700 dark:bg-red-950 dark:text-red-300">Payment retrying</span> : undefined} detail={detail} />;
+      ? `${label} · ${tr("ends {date}. You won’t be charged again.", { date: formatInstantDay(sub.endsAt) })}`
+      : [
+          label,
+          priceFor(billing.prices[sub.period], sub.period),
+          sub.renewsAt ? tr("renews {date}", { date: formatInstantDay(sub.renewsAt) }) : tr("renews soon"),
+          sub.nextPeriod && (sub.nextPeriod === "year" ? tr("yearly from then") : tr("monthly from then")),
+        ].filter(Boolean).join(" · ");
+    summary = <Summary title={tr("Loop Plus")} badge={sub.status === "pending" ? <span className="rounded-md bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700 dark:bg-red-950 dark:text-red-300">{tr("Payment retrying")}</span> : undefined} detail={detail} />;
   } else if (billing.everyone) {
-    summary = <Summary title="Loop Plus" badge={<span className="rounded-md bg-accent px-2 py-0.5 text-xs font-semibold text-accent-foreground">Free for now</span>} detail="Everyone has Plus for now. Nothing to pay." />;
+    summary = <Summary title={tr("Loop Plus")} badge={<span className="rounded-md bg-accent px-2 py-0.5 text-xs font-semibold text-accent-foreground">{tr("Free for now")}</span>} detail={tr("Everyone has Plus for now. Nothing to pay.")} />;
   } else if (billing.gifted) {
-    summary = <Summary title="Loop Plus" detail="Plus is on for your account, with nothing to pay." />;
+    summary = <Summary title={tr("Loop Plus")} detail={tr("Plus is on for your account, with nothing to pay.")} />;
   } else if (billing.trial) {
     summary = (
       <Summary
-        title="Loop Plus trial"
-        badge={<span className="rounded-md bg-[#FBF1DC] px-2 py-0.5 text-xs font-semibold text-[#8A6416] dark:bg-[#3A2E14] dark:text-[#E9C77A]">{billing.trial.daysLeft === 1 ? "1 day left" : `${billing.trial.daysLeft} days left`}</span>}
-        detail={`Ends ${formatInstantDay(billing.trial.endsAt)}. Nothing is charged; you move to Free after.`}
+        title={tr("Loop Plus trial")}
+        badge={<span className="rounded-md bg-[#FBF1DC] px-2 py-0.5 text-xs font-semibold text-[#8A6416] dark:bg-[#3A2E14] dark:text-[#E9C77A]">{trn(billing.trial.daysLeft, "{n} day left", "{n} days left")}</span>}
+        detail={tr("Ends {date}. Nothing is charged; you move to Free after.", { date: formatInstantDay(billing.trial.endsAt) })}
       />
     );
   } else {
-    summary = <Summary title="Free" detail={`Everything you use today stays free. Plus is ${rupees(billing.prices.month)} a month or ${rupees(billing.prices.year)} a year.`} />;
+    summary = <Summary title={tr("Free")} detail={tr("Everything you use today stays free. Plus is {month} a month or {year} a year.", { month: rupees(billing.prices.month), year: rupees(billing.prices.year) })} />;
   }
 
   const canBuy = !sub && !billing.everyone && !billing.gifted;
@@ -122,36 +126,36 @@ export function PlanSetting() {
       <div className="mt-5 flex flex-wrap gap-3">
         {canBuy &&
           (billing.available ? (
-            <Button onClick={() => setDialog(true)}>{billing.trial ? "Keep Plus" : "Get Plus"}</Button>
+            <Button onClick={() => setDialog(true)}>{billing.trial ? tr("Keep Plus") : tr("Get Plus")}</Button>
           ) : (
-            <p className="text-sm text-muted-foreground">Paying for Plus isn’t open yet.</p>
+            <p className="text-sm text-muted-foreground">{tr("Paying for Plus isn’t open yet.")}</p>
           ))}
         {sub && !sub.endsAt && other && (
           <ConfirmDialog
-            trigger={<Button variant="outline" disabled={busy}>{sub.nextPeriod ? `Stay ${sub.period === "year" ? "yearly" : "monthly"}` : `Switch to ${other === "year" ? "yearly" : "monthly"}`}</Button>}
-            title={sub.nextPeriod ? "Keep your current billing?" : `Switch to ${other === "year" ? "yearly" : "monthly"}?`}
+            trigger={<Button variant="outline" disabled={busy}>{sub.nextPeriod ? (sub.period === "year" ? tr("Stay yearly") : tr("Stay monthly")) : other === "year" ? tr("Switch to yearly") : tr("Switch to monthly")}</Button>}
+            title={sub.nextPeriod ? tr("Keep your current billing?") : other === "year" ? tr("Switch to yearly?") : tr("Switch to monthly?")}
             description={
               sub.nextPeriod
-                ? "The switch you asked for is called off. Nothing else changes."
-                : `From your next renewal you’ll pay ${rupees(billing.prices[other])} ${per(other)}. Nothing changes before then.`
+                ? tr("The switch you asked for is called off. Nothing else changes.")
+                : tr("From your next renewal you’ll pay {price}. Nothing changes before then.", { price: priceFor(billing.prices[other], other) })
             }
-            confirmLabel={sub.nextPeriod ? "Keep it" : "Switch"}
+            confirmLabel={sub.nextPeriod ? tr("Keep it") : tr("Switch")}
             onConfirm={() => act("/billing/switch", { period: sub.nextPeriod ? sub.period : other })}
           />
         )}
         {sub && !sub.endsAt && (
           <ConfirmDialog
-            trigger={<Button variant="outline" disabled={busy}>Cancel Plus</Button>}
-            title="Cancel Loop Plus?"
-            description={`Plus stays on until ${sub.renewsAt ? formatInstantDay(sub.renewsAt) : "the end of this period"}, then your account moves to Free. Nothing is deleted.`}
-            confirmLabel="Cancel Plus"
-            cancelLabel="Keep Plus"
+            trigger={<Button variant="outline" disabled={busy}>{tr("Cancel Plus")}</Button>}
+            title={tr("Cancel Loop Plus?")}
+            description={sub.renewsAt ? tr("Plus stays on until {date}, then your account moves to Free. Nothing is deleted.", { date: formatInstantDay(sub.renewsAt) }) : tr("Plus stays on until the end of this period, then your account moves to Free. Nothing is deleted.")}
+            confirmLabel={tr("Cancel Plus")}
+            cancelLabel={tr("Keep Plus")}
             destructive
             onConfirm={() => act("/billing/cancel")}
           />
         )}
       </div>
-      {sub && <p className="mt-4 text-sm text-muted-foreground">Receipts are emailed by Razorpay after each payment.</p>}
+      {sub && <p className="mt-4 text-sm text-muted-foreground">{tr("Receipts are emailed by Razorpay after each payment.")}</p>}
       <GetPlusDialog open={dialog} onOpenChange={setDialog} prices={billing.prices} onPaid={changed} />
     </div>
   );
@@ -172,14 +176,14 @@ function Option({ period, selected, onSelect, price, note, save }: { period: Per
       <span className={cn("h-5 w-5 shrink-0 rounded-full", selected ? "border-[6px] border-primary" : "border-2 border-muted-foreground/50")} aria-hidden />
       <span className="min-w-0">
         <span className="flex flex-wrap items-center gap-2 font-semibold">
-          {period === "year" ? "Yearly" : "Monthly"}
+          {period === "year" ? tr("Yearly") : tr("Monthly")}
           {save && <span className="rounded-md bg-accent px-2 py-0.5 text-xs font-semibold text-accent-foreground">{save}</span>}
         </span>
         <span className="block text-sm text-muted-foreground">{note}</span>
       </span>
       <span className="ml-auto text-right">
         <span className="block text-lg font-semibold">{rupees(price)}</span>
-        <span className="block text-xs text-muted-foreground">per {period}</span>
+        <span className="block text-xs text-muted-foreground">{period === "year" ? tr("per year") : tr("per month")}</span>
       </span>
     </button>
   );
@@ -213,25 +217,26 @@ function GetPlusDialog({ open, onOpenChange, prices, onPaid }: { open: boolean; 
     <Dialog open={open} onOpenChange={(o) => !busy && onOpenChange(o)}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Get Loop Plus</DialogTitle>
-          <DialogDescription>Pay with UPI Autopay or a card. Cancel anytime from Settings.</DialogDescription>
+          <DialogTitle>{tr("Get Loop Plus")}</DialogTitle>
+          <DialogDescription>{tr("Pay with UPI Autopay or a card. Cancel anytime from Settings.")}</DialogDescription>
         </DialogHeader>
-        <div role="radiogroup" aria-label="Billing period" className="space-y-3">
-          <Option period="year" selected={period === "year"} onSelect={() => setPeriod("year")} price={prices.year} note={`About ${rupees(Math.round(prices.year / 12))} a month`} save={save > 0 ? `Save ${save}%` : undefined} />
-          <Option period="month" selected={period === "month"} onSelect={() => setPeriod("month")} price={prices.month} note="Billed every month" />
+        <div role="radiogroup" aria-label={tr("Billing period")} className="space-y-3">
+          <Option period="year" selected={period === "year"} onSelect={() => setPeriod("year")} price={prices.year} note={tr("About {price} a month", { price: rupees(Math.round(prices.year / 12)) })} save={save > 0 ? tr("Save {percent}%", { percent: save }) : undefined} />
+          <Option period="month" selected={period === "month"} onSelect={() => setPeriod("month")} price={prices.month} note={tr("Billed every month")} />
         </div>
         <div className="border-t pt-4">
-          <p className="text-sm font-semibold">Plus adds</p>
+          <p className="text-sm font-semibold">{tr("Plus adds")}</p>
           <Features />
         </div>
         {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
         <Button className="w-full" disabled={busy} onClick={() => void pay()}>
-          {busy ? "Waiting for payment…" : `Continue to payment · ${rupees(prices[period])}`}
+          {busy ? tr("Waiting for payment…") : tr("Continue to payment · {price}", { price: rupees(prices[period]) })}
         </Button>
         <p className="text-center text-xs text-muted-foreground">
-          You’ll confirm the payment with Razorpay. Plus starts as soon as it goes through. By continuing you agree to the{" "}
-          <Link href="/terms" className="underline underline-offset-2 hover:text-foreground">terms</Link> and{" "}
-          <Link href="/refunds" className="underline underline-offset-2 hover:text-foreground">refund policy</Link>.
+          {trx("You’ll confirm the payment with Razorpay. Plus starts as soon as it goes through. By continuing you agree to the <terms>terms</terms> and <refunds>refund policy</refunds>.", {
+            terms: (s) => <Link href="/terms" className="underline underline-offset-2 hover:text-foreground">{s}</Link>,
+            refunds: (s) => <Link href="/refunds" className="underline underline-offset-2 hover:text-foreground">{s}</Link>,
+          })}
         </p>
       </DialogContent>
     </Dialog>

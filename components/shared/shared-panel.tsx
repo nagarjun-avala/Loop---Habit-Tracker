@@ -8,11 +8,11 @@ import type { ShareDetailDto, ShareDto, SharedDayStatus } from "@/lib/api-types"
 import { formatDay, formatLongDate } from "@/lib/calendar";
 import { useSettings } from "@/lib/settings-context";
 import { useShared } from "@/lib/shared-context";
-import { plural } from "@/lib/shared-text";
 import { useApi } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
 import { FriendAvatar } from "./friend-avatar";
 import { StopSharingButton } from "./stop-sharing-button";
+import { countOf, tr } from "@/lib/i18n";
 
 const CELL: Record<SharedDayStatus, string> = {
   done: "bg-primary text-primary-foreground",
@@ -23,7 +23,7 @@ const CELL: Record<SharedDayStatus, string> = {
 };
 const ICON = { done: Check, missed: X, off: Minus, open: null, none: null };
 const label = (s: SharedDayStatus, weekly: boolean) =>
-  ({ done: "Done", missed: "Missed", off: weekly ? "No check-in" : "Day off (streak holds)", open: "Not yet today", none: "Not sharing yet" })[s];
+  ({ done: tr("Done"), missed: tr("Missed"), off: weekly ? tr("No check-in") : tr("Day off (streak holds)"), open: tr("Not yet today"), none: tr("Not sharing yet") })[s];
 
 /** On a shared habit's history: both friends' recent days side by side, and the streak they share. */
 export function SharedPanel({ share }: { share: ShareDto }) {
@@ -46,7 +46,7 @@ export function SharedPanel({ share }: { share: ShareDto }) {
   const shown = (s: SharedDayStatus): SharedDayStatus => (weekly && s === "missed" ? "off" : s);
   const kinds = (["done", "missed", "off", "open"] as const).filter((k) => !(weekly && k === "missed"));
   const rows = [
-    { who: "You", avatar: settings.name || "You", you: true, of: (d: ShareDetailDto["days"][number]) => shown(d.me) },
+    { who: tr("You"), avatar: settings.name || tr("You"), you: true, of: (d: ShareDetailDto["days"][number]) => shown(d.me) },
     { who: name, avatar: name, you: false, of: (d: ShareDetailDto["days"][number]) => shown(d.friend) },
   ];
   const nudge = data && nudgeText(data);
@@ -55,17 +55,17 @@ export function SharedPanel({ share }: { share: ShareDto }) {
     <Card id="shared" ref={panel} role="region" aria-labelledby="shared-title" className="scroll-mt-6 px-5 py-6 md:px-7">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 id="shared-title" className="break-words text-[22px] font-semibold">With {name}</h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">Sharing since {formatDay(share.since)}</p>
+          <h2 id="shared-title" className="break-words text-[22px] font-semibold">{tr("With {name}", { name })}</h2>
+          <p className="mt-0.5 text-sm text-muted-foreground">{tr("Sharing since {date}", { date: formatDay(share.since) })}</p>
         </div>
         <StopSharingButton share={share} />
       </div>
 
       <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 sm:flex sm:gap-x-12">
         {[
-          { term: "Streak together", value: plural(streak.current, streak.unit), strong: true },
-          { term: "Best together", value: plural(streak.best, streak.unit) },
-          { term: weekly ? "Weeks you both did it" : "Days you both did it", value: streak.counted ? `${streak.together} of ${streak.counted}` : "–" },
+          { term: tr("Streak together"), value: countOf(streak.current, streak.unit), strong: true },
+          { term: tr("Best together"), value: countOf(streak.best, streak.unit) },
+          { term: weekly ? tr("Weeks you both did it") : tr("Days you both did it"), value: streak.counted ? tr("{done} of {total}", { done: streak.together, total: streak.counted }) : "–" },
         ].map((s) => (
           <div key={s.term}>
             <dt className="text-sm text-muted-foreground">{s.term}</dt>
@@ -75,16 +75,16 @@ export function SharedPanel({ share }: { share: ShareDto }) {
       </dl>
 
       {error && !data ? (
-        <p role="alert" className="mt-5 text-sm text-red-600 dark:text-red-400">Couldn’t load your days together. {error}</p>
+        <p role="alert" className="mt-5 text-sm text-red-600 dark:text-red-400">{tr("Couldn’t load your days together. {error}", { error })}</p>
       ) : !data ? (
         <Skeleton className="mt-5 h-24 w-full rounded-xl" />
       ) : data.days.length > 0 && (
         <>
           <table className="mt-5 w-full table-fixed border-separate border-spacing-x-1 border-spacing-y-1.5">
-            <caption className="sr-only">You and {name}, day by day</caption>
+            <caption className="sr-only">{tr("You and {name}, day by day", { name })}</caption>
             <thead>
               <tr>
-                <th className="w-[72px] sm:w-24"><span className="sr-only">Who</span></th>
+                <th className="w-[72px] sm:w-24"><span className="sr-only">{tr("Who")}</span></th>
                 {data.days.map((d, i) => (
                   <th key={d.date} scope="col" className={cn("text-xs font-normal text-muted-foreground", hideOnPhone(i, data.days.length))}>
                     <span aria-hidden>{Number(d.date.slice(8))}</span>
@@ -117,7 +117,7 @@ export function SharedPanel({ share }: { share: ShareDto }) {
               ))}
             </tbody>
           </table>
-          <ul aria-label="Legend" className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted-foreground">
+          <ul aria-label={tr("Legend")} className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted-foreground">
             {kinds.map((k) => (
               <li key={k} className="flex items-center gap-1.5"><span aria-hidden className={cn("h-3.5 w-3.5 rounded-[4px]", CELL[k])} />{label(k, weekly)}</li>
             ))}
@@ -135,10 +135,10 @@ const hideOnPhone = (i: number, n: number) => i < n - 7 && "max-sm:hidden";
 function nudgeText(data: ShareDetailDto): string | null {
   const { friend, streak } = data;
   const today = data.days.at(-1);
-  if (!today || friend.status === "none") return "You both start tomorrow, on a full day.";
-  if (friend.week) return `${friend.name} has ${friend.week.done} of ${friend.week.target} this week.${streak.current > 0 ? "" : " When you both reach your target, your streak together starts."}`;
-  if (today.me === "done" && today.friend === "done") return "You’ve both done today’s.";
-  if (today.me === "open" && today.friend === "done") return `${friend.name} has done today’s. Do yours to make it ${plural(streak.current + 1, streak.unit)}.`;
-  if (today.me === "done" && today.friend === "open") return `You’ve done today’s. ${friend.name} hasn’t yet.`;
+  if (!today || friend.status === "none") return tr("You both start tomorrow, on a full day.");
+  if (friend.week) return `${tr("{name} has {done} of {target} this week.", { name: friend.name, done: friend.week.done, target: friend.week.target })}${streak.current > 0 ? "" : ` ${tr("When you both reach your target, your streak together starts.")}`}`;
+  if (today.me === "done" && today.friend === "done") return tr("You’ve both done today’s.");
+  if (today.me === "open" && today.friend === "done") return tr("{name} has done today’s. Do yours to make it {streak}.", { name: friend.name, streak: countOf(streak.current + 1, streak.unit) });
+  if (today.me === "done" && today.friend === "open") return tr("You’ve done today’s. {name} hasn’t yet.", { name: friend.name });
   return null;
 }

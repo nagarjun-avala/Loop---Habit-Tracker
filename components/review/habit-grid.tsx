@@ -2,15 +2,16 @@ import Link from "next/link";
 import { Check } from "lucide-react";
 import { formatWeekdayLong, formatWeekdayNarrow, formatWeekdayShort } from "@/lib/format";
 import type { ReviewHabits } from "@/lib/review";
+import { tr } from "@/lib/i18n";
 
 const CELL = "inline-flex h-5 w-5 items-center justify-center rounded-full align-middle sm:h-6 sm:w-6";
 
 function Cell({ state }: { state: "done" | "missed" | null }) {
   if (state === "done") {
-    return <><span aria-hidden className={`${CELL} bg-primary text-primary-foreground`}><Check className="h-3 w-3 sm:h-3.5 sm:w-3.5" strokeWidth={3} /></span><span className="sr-only">Done</span></>;
+    return <><span aria-hidden className={`${CELL} bg-primary text-primary-foreground`}><Check className="h-3 w-3 sm:h-3.5 sm:w-3.5" strokeWidth={3} /></span><span className="sr-only">{tr("Done")}</span></>;
   }
-  if (state === "missed") return <><span aria-hidden className={`${CELL} border-2 border-check`} /><span className="sr-only">Missed</span></>;
-  return <><span aria-hidden className={CELL}><span className="h-1 w-1 rounded-full bg-dot" /></span><span className="sr-only">Didn’t count</span></>;
+  if (state === "missed") return <><span aria-hidden className={`${CELL} border-2 border-check`} /><span className="sr-only">{tr("Missed")}</span></>;
+  return <><span aria-hidden className={CELL}><span className="h-1 w-1 rounded-full bg-dot" /></span><span className="sr-only">{tr("Didn’t count")}</span></>;
 }
 
 /** Every habit's week at a glance: a tick, an empty ring for a miss, and a small dot for a day that didn't count. */
@@ -24,7 +25,7 @@ export function HabitGrid({ days, rows }: { days: string[]; rows: ReviewHabits["
       </colgroup>
       <thead>
         <tr className="text-xs text-muted-foreground sm:text-[13px]">
-          <th className="text-left font-normal"><span className="sr-only">Habit</span></th>
+          <th className="text-left font-normal"><span className="sr-only">{tr("Habit")}</span></th>
           {days.map((d) => (
             <th key={d} scope="col" className="pb-1.5 text-center font-normal">
               <span className="sr-only">{formatWeekdayLong(d)}</span>
@@ -32,7 +33,7 @@ export function HabitGrid({ days, rows }: { days: string[]; rows: ReviewHabits["
               <span aria-hidden className="hidden sm:inline">{formatWeekdayShort(d)}</span>
             </th>
           ))}
-          <th className="text-right font-normal"><span className="sr-only">Days done</span></th>
+          <th className="text-right font-normal"><span className="sr-only">{tr("Days done")}</span></th>
         </tr>
       </thead>
       <tbody>

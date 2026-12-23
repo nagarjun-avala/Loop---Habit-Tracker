@@ -13,11 +13,12 @@ import type { GoalIcon, Pace } from "./savings";
 import { api } from "./api";
 import { formatRegion } from "./format";
 import type { RepeatEnds, RepeatRule } from "./repeat";
+import { msg, msgs, tr } from "@/lib/i18n";
 
 export type MoneyKind = "Expense" | "Income";
 export const PAID_WITH = ["Cash", "UPI", "Card", "Bank", "Other"] as const;
 export type PaidWith = (typeof PAID_WITH)[number];
-export const PAID_WITH_LABEL: Record<PaidWith, string> = { Cash: "Cash", UPI: "UPI", Card: "Card", Bank: "Bank transfer", Other: "Other" };
+export const PAID_WITH_LABEL: Record<PaidWith, string> = { Cash: msg("Cash"), UPI: "UPI", Card: msg("Card"), Bank: msg("Bank transfer"), Other: msg("Other") };
 export const OVERALL = "all";
 /** Each region's own currency (same as the API). */
 export const REGION_CURRENCY: Record<string, string> = {
@@ -34,6 +35,15 @@ export const MONEY_ICONS = {
 } satisfies Record<string, LucideIcon>;
 export type MoneyIcon = keyof typeof MONEY_ICONS;
 export const MONEY_ICON_KEYS = Object.keys(MONEY_ICONS) as MoneyIcon[];
+/** What each icon is called, for screen readers. */
+export const MONEY_ICON_LABELS: Record<MoneyIcon, string> = {
+  utensils: msg("utensils"), "shopping-basket": msg("shopping basket"), bus: msg("bus"), fuel: msg("fuel"), home: msg("home"), receipt: msg("receipt"),
+  "shopping-bag": msg("shopping bag"), "heart-pulse": msg("health"), "graduation-cap": msg("graduation cap"), clapperboard: msg("films"),
+  plane: msg("plane"), repeat: msg("repeat"), gift: msg("gift"), sparkles: msg("sparkles"), users: msg("people"), landmark: msg("bank"),
+  "circle-dot": msg("dot"), briefcase: msg("briefcase"), store: msg("shop"), laptop: msg("laptop"), percent: msg("percent"), "undo-2": msg("money back"),
+  coffee: msg("coffee"), car: msg("car"), smartphone: msg("phone"), baby: msg("baby"), "paw-print": msg("paw print"), dumbbell: msg("dumbbell"),
+  "book-open": msg("open book"), wrench: msg("spanner"), shirt: msg("shirt"), wallet: msg("wallet"),
+};
 
 export interface Subcategory {
   key: string;
@@ -51,6 +61,20 @@ export interface Category {
   hidden: boolean;
   subcategories: Subcategory[];
 }
+
+/** The built-in categories and subcategories come from the API in English (BUILTIN_CATEGORIES there); this marks their names for translation. */
+export const BUILTIN_CATEGORY_NAMES = msgs(
+  "Food and dining", "Restaurants", "Coffee and snacks", "Food delivery", "Office canteen", "Groceries", "Vegetables and fruit",
+  "Milk and dairy", "Supermarket", "Online grocery", "Transport", "Metro and bus", "Cab and auto", "Train", "Flights", "Parking and tolls",
+  "Fuel", "Rent and housing", "Rent", "Maintenance", "Repairs", "Furniture", "Bills and utilities", "Electricity", "Mobile and internet",
+  "Water", "Gas (LPG)", "DTH", "Shopping", "Clothes", "Electronics", "Home", "Beauty", "Health", "Doctor", "Medicines", "Tests", "Gym",
+  "Insurance", "Education", "Fees", "Books", "Courses", "Entertainment", "Travel", "Subscriptions", "Streaming", "Music", "Software",
+  "News", "Gifts and donations", "Personal care", "Family", "EMI and loans", "Other", "Salary", "Base pay", "Bonus", "Reimbursement",
+  "Business", "Freelance", "Interest", "Gifts", "Refunds"
+);
+
+/** What a category or subcategory is called. Loop's own are translated; ones you made keep your words. */
+export const categoryName = (c: Pick<Category, "name" | "builtin">) => (c.builtin ? tr(c.name) : c.name);
 
 export interface MoneyRepeatRule {
   rule: RepeatRule;
@@ -208,15 +232,15 @@ export function percentChange(now: number, before: number): number | null {
 export function categoryIndex(categories: Category[]) {
   const map = new Map<string, { name: string; category: Category; sub: Subcategory | null }>();
   for (const c of categories) {
-    map.set(c.key, { name: c.name, category: c, sub: null });
-    for (const s of c.subcategories) map.set(s.key, { name: s.name, category: c, sub: s });
+    map.set(c.key, { name: categoryName(c), category: c, sub: null });
+    for (const s of c.subcategories) map.set(s.key, { name: categoryName(s), category: c, sub: s });
   }
   return map;
 }
 
 /** "Food and dining › Restaurants" */
 export function categoryLabel(index: ReturnType<typeof categoryIndex>, category: string, subcategory: string | null) {
-  const c = index.get(category)?.name ?? "Other";
+  const c = index.get(category)?.name ?? tr("Other");
   const s = subcategory ? index.get(subcategory)?.name : null;
   return s ? `${c} › ${s}` : c;
 }
@@ -230,7 +254,8 @@ const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
 export function setMoneyMeta(next: MoneyMeta) {
-  meta = next;
+  // the built-in categories come in English; from here on every screen sees them in the app's language
+  meta = { ...next, categories: next.categories.map((c) => ({ ...c, name: categoryName(c), subcategories: c.subcategories.map((s) => ({ ...s, name: categoryName(s) })) })) };
   emit();
 }
 

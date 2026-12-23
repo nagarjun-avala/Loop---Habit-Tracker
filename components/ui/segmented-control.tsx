@@ -1,8 +1,10 @@
+import { tr } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 interface SegmentedControlProps<T extends string> {
   label: string;
   value: T;
+  /** In English, marked with msgs(): the control shows them in the app's language. */
   options: readonly T[];
   onChange: (value: T) => void;
   className?: string;
@@ -25,7 +27,7 @@ export function SegmentedControl<T extends string>({ label, value, options, onCh
               active ? "bg-card font-semibold text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
             )}
           >
-            {opt}
+            {tr(opt)}
           </button>
         );
       })}

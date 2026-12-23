@@ -1,5 +1,6 @@
 import { formatWeekdayLong, formatWeekdayShort } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { tr } from "@/lib/i18n";
 
 interface WeekBarsProps {
   label: string;
@@ -25,7 +26,7 @@ export function WeekBars({ label, days, values, full, short, goal, colour, wideO
           const v = values[i] ?? null;
           return (
             <li key={d} className="min-w-0 flex-1 text-center">
-              <span className="sr-only">{`${formatWeekdayLong(d)}: ${v === null ? "nothing logged" : full(v)}`}</span>
+              <span className="sr-only">{`${formatWeekdayLong(d)}: ${v === null ? tr("nothing logged") : full(v)}`}</span>
               <span aria-hidden className="flex h-28 items-end">
                 <span className={cn("block w-full rounded-t-md", v ? colour(i) : "bg-track")} style={{ height: v ? `max(3px, ${(v / max) * 100}%)` : "3px" }} />
               </span>

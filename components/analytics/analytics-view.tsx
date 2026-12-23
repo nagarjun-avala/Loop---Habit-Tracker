@@ -18,7 +18,7 @@ import { useHabits } from "@/lib/habits-context";
 import { useSettings } from "@/lib/settings-context";
 import type { Habit } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
-import { HabitAnalytics, spanLabel } from "./habit-analytics";
+import { HabitAnalytics } from "./habit-analytics";
 import { HabitRateRow } from "./habit-rate-row";
 import { Heatmap } from "./heatmap";
 import { MoodAnalytics } from "./mood-analytics";
@@ -26,6 +26,7 @@ import { SleepAnalytics } from "./sleep-analytics";
 import { MoneyAnalytics } from "./money-analytics";
 import { WaterAnalytics } from "./water-analytics";
 import { WeeklyBars } from "./weekly-bars";
+import { countOf, tr, trSpan } from "@/lib/i18n";
 
 const HEATMAP_DAYS = 84;
 
@@ -51,31 +52,31 @@ function AnalyticsContent({ habits }: { habits: Habit[] }) {
     <>
       {failed && (
         <p role="alert" className="rounded-2xl border bg-card px-4 py-3 text-sm text-red-600 dark:text-red-400">
-          Couldn’t load some analytics. Check your connection and refresh.
+          {tr("Couldn’t load some analytics. Check your connection and refresh.")}
         </p>
       )}
 
       <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4 lg:gap-6">
-        <StatCard label="Completion rate" value={o?.completionRate != null ? `${o.completionRate}%` : "–"} caption={o ? describeDelta(o.delta) : ""} loading={statsLoading} />
-        <StatCard label="Check-ins" value={o ? String(o.checkIns) : "–"} caption="Habits completed this week" loading={statsLoading} />
-        <StatCard label="Perfect days" value={o ? String(o.perfectDays) : "–"} caption="Days with every habit done" loading={statsLoading} />
+        <StatCard label={tr("Completion rate")} value={o?.completionRate != null ? `${o.completionRate}%` : "–"} caption={o ? describeDelta(o.delta) : ""} loading={statsLoading} />
+        <StatCard label={tr("Check-ins")} value={o ? String(o.checkIns) : "–"} caption={tr("Habits completed this week")} loading={statsLoading} />
+        <StatCard label={tr("Perfect days")} value={o ? String(o.perfectDays) : "–"} caption={tr("Days with every habit done")} loading={statsLoading} />
         <StatCard
           loading={statsLoading}
           tone="highlight"
-          label="Best streak"
-          value={o?.bestStreak ? `${o.bestStreak.streak} ${o.bestStreak.unit}${o.bestStreak.streak === 1 ? "" : "s"}` : "–"}
-          caption={o?.bestStreak?.name ?? "No streaks yet"}
+          label={tr("Best streak")}
+          value={o?.bestStreak ? countOf(o.bestStreak.streak, o.bestStreak.unit) : "–"}
+          caption={o?.bestStreak?.name ?? tr("No streaks yet")}
         />
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <SectionCard title="This week" description="Share of habits completed each day">
+        <SectionCard title={tr("This week")} description={tr("Share of habits completed each day")}>
           <div className="min-h-[230px]">
             {!week.data && !week.error ? <WeeklyBarsSkeleton /> : <WeeklyBars days={week.data?.days ?? []} />}
           </div>
-          <Link href="/review" className="mt-4 inline-block rounded-md text-sm font-semibold text-success hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Look back at your last week →</Link>
+          <Link href="/review" className="mt-4 inline-block rounded-md text-sm font-semibold text-success hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{tr("Look back at your last week →")}</Link>
         </SectionCard>
-        <SectionCard title="Consistency" description="The last 12 weeks, day by day">
+        <SectionCard title={tr("Consistency")} description={tr("The last 12 weeks, day by day")}>
           {!heat.data && !heat.error ? <HeatmapSkeleton /> : <Heatmap levels={levels} />}
         </SectionCard>
       </div>
@@ -90,10 +91,10 @@ function AnalyticsContent({ habits }: { habits: Habit[] }) {
 
       <MoneyAnalytics />
 
-      <SectionCard title="By habit" description={`Completion over the last ${rates ? spanLabel(range) : "7 days"}, longest streaks first`}>
+      <SectionCard title={tr("By habit")} description={trSpan(rates ? range : 7, "Completion over the last year, longest streaks first", "Completion over the last {days} days, longest streaks first")}>
         <ul>
           {ranked.map((h) => (
-            <HabitRateRow key={h.id} habit={h} rate={rates ? (rates.get(h.id) ?? null) : h.rate7} span={rates ? spanLabel(range) : "7 days"} />
+            <HabitRateRow key={h.id} habit={h} rate={rates ? (rates.get(h.id) ?? null) : h.rate7} days={rates ? range : 7} />
           ))}
         </ul>
       </SectionCard>
@@ -105,15 +106,15 @@ export function AnalyticsView() {
   const { habits } = useHabits();
   const addButton = (
     <Button>
-      <Plus className="h-4 w-4" aria-hidden /> Add habit
+      <Plus className="h-4 w-4" aria-hidden /> {tr("Add habit")}
     </Button>
   );
 
   return (
     <>
       <PageHeader
-        eyebrow="Last 7 days and beyond"
-        title="Analytics"
+        eyebrow={tr("Last 7 days and beyond")}
+        title={tr("Analytics")}
         actions={
           <>
             <ThemeToggle />
@@ -124,8 +125,8 @@ export function AnalyticsView() {
       {habits.length === 0 ? (
         <EmptyState
           icon={BarChart3}
-          title="No data yet"
-          description="Add a habit and check it off to see your progress here."
+          title={tr("No data yet")}
+          description={tr("Add a habit and check it off to see your progress here.")}
           action={<AddHabitDialog trigger={addButton} />}
         />
       ) : (

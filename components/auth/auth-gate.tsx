@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { LoadingScreen } from "@/components/layout/loading-screen";
 import { useAuth } from "@/lib/auth-context";
 import { afterSignIn } from "@/lib/pending-invite";
+import { tr } from "@/lib/i18n";
 
 function Centered({ children }: { children: React.ReactNode }) {
   return <div className="mx-auto flex min-h-screen max-w-md items-center justify-center px-5">{children}</div>;
@@ -30,9 +31,9 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
       <Centered>
         <EmptyState
           icon={CloudOff}
-          title="Can’t reach the server"
-          description="Check that the Loop server is running and that NEXT_PUBLIC_API_URL points to it, then try again."
-          action={<Button onClick={() => void retry()}>Try again</Button>}
+          title={tr("Can’t reach the server")}
+          description={tr("Check that the Loop server is running and that NEXT_PUBLIC_API_URL points to it, then try again.")}
+          action={<Button onClick={() => void retry()}>{tr("Try again")}</Button>}
         />
       </Centered>
     );
@@ -44,7 +45,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
 function AuthFormSkeleton() {
   return (
     <Card className="w-full max-w-sm" aria-busy="true">
-      <span className="sr-only" role="status">Loading…</span>
+      <span className="sr-only" role="status">{tr("Loading…")}</span>
       <Skeleton className="h-8 w-44" />
       <div className="mt-5 flex flex-col gap-4">
         {[0, 1].map((i) => (

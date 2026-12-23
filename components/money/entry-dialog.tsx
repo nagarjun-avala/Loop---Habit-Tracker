@@ -19,9 +19,11 @@ import {
 import { presetLabel, presetRule, type RepeatEnds, type RepeatPreset, type RepeatRule } from "@/lib/repeat";
 import { cn } from "@/lib/utils";
 import { CategoryBadge } from "./category-badge";
+import { msgs, tr } from "@/lib/i18n";
+import { trx } from "@/lib/i18n-rich";
 
 const PRESETS: RepeatPreset[] = ["daily", "weekly", "monthly", "yearly", "custom"];
-const ENDS = ["Never", "On a date", "After N times"] as const;
+const ENDS = msgs("Never", "On a date", "After N times");
 type EndsLabel = (typeof ENDS)[number];
 const endsLabel = (e: RepeatEnds): EndsLabel => (e.type === "on" ? "On a date" : e.type === "after" ? "After N times" : "Never");
 const SHOWN = 7;
@@ -68,7 +70,7 @@ export function EntryDialog({ target, onClose, today, onDone }: EntryDialogProps
     <Dialog open={!!target} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-lg">
         {target && meta && <EntryForm key={target.mode === "new" ? `new-${target.kind}` : target.mode === "entry" ? target.entry.id : target.repeat.id} target={target} meta={meta} today={today} onClose={onClose} onDone={onDone} />}
-        {target && !meta && <p className="py-8 text-center text-sm text-muted-foreground" role="status">Loading…</p>}
+        {target && !meta && <p className="py-8 text-center text-sm text-muted-foreground" role="status">{tr("Loading…")}</p>}
       </DialogContent>
     </Dialog>
   );
@@ -105,7 +107,6 @@ function EntryForm({ target, meta, today, onClose, onDone }: { target: EntryDial
   if (!shownCats.some((c) => c.key === category) && selected) shownCats.push(selected);
   const subs = (selected?.subcategories ?? []).filter((s) => !s.hidden || s.key === subcategory);
   const symbol = currencySymbol(meta.currency);
-  const noun = kind === "Expense" ? "expense" : "income";
 
   const pickKind = (k: MoneyKind) => {
     if (k === kind) return;
@@ -132,7 +133,7 @@ function EntryForm({ target, meta, today, onClose, onDone }: { target: EntryDial
       if (made) setSubcategory(made.key);
       setNewSub(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn’t add that. Try again.");
+      setError(err instanceof Error ? err.message : tr("Couldn’t add that. Try again."));
     } finally {
       setBusy(false);
     }
@@ -141,20 +142,20 @@ function EntryForm({ target, meta, today, onClose, onDone }: { target: EntryDial
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     const minor = parseAmount(amount);
-    if (minor === null) return setError("Enter an amount above 0, with at most 2 decimals.");
+    if (minor === null) return setError(tr("Enter an amount above 0, with at most 2 decimals."));
     const fields = { kind, amount: minor, category, subcategory, paidWith: kind === "Expense" && paidWith ? paidWith : null, note: note.trim() || null };
     let repeat: { rule: RepeatRule; ends: RepeatEnds } | null = null;
     if (repeats) {
-      if (!start) return setError("Pick the first date.");
+      if (!start) return setError(tr("Pick the first date."));
       let end = ends;
       if (end.type === "after") {
         const n = Number(countText);
-        if (!(Number.isInteger(n) && n >= 1 && n <= 999)) return setError("Enter how many times, from 1 to 999.");
+        if (!(Number.isInteger(n) && n >= 1 && n <= 999)) return setError(tr("Enter how many times, from 1 to 999."));
         end = { type: "after", count: n };
       }
-      if (end.type === "on" && (!end.date || end.date < start)) return setError("Pick an end date on or after the first one.");
+      if (end.type === "on" && (!end.date || end.date < start)) return setError(tr("Pick an end date on or after the first one."));
       repeat = { rule: preset === "custom" ? { ...rule, start } : presetRule(preset as Exclude<RepeatPreset, "none" | "custom">, start), ends: preset === "custom" ? end : { type: "never" } };
-    } else if (!date) return setError("Pick a date.");
+    } else if (!date) return setError(tr("Pick a date."));
     setBusy(true);
     setError(undefined);
     try {
@@ -168,7 +169,7 @@ function EntryForm({ target, meta, today, onClose, onDone }: { target: EntryDial
       onDone?.({});
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn’t save that. Try again.");
+      setError(err instanceof Error ? err.message : tr("Couldn’t save that. Try again."));
     } finally {
       setBusy(false);
     }
@@ -189,16 +190,21 @@ function EntryForm({ target, meta, today, onClose, onDone }: { target: EntryDial
       }
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn’t delete that. Try again.");
+      setError(err instanceof Error ? err.message : tr("Couldn’t delete that. Try again."));
       setBusy(false);
     }
   };
 
-  const title = target.mode === "repeat" ? `Repeating ${noun}` : target.mode === "entry" ? `Edit ${noun}` : `Add ${noun}`;
+  const expense = kind === "Expense";
+  const addLabel = expense ? tr("Add expense") : tr("Add income");
+  const title =
+    target.mode === "repeat" ? (expense ? tr("Repeating expense") : tr("Repeating income"))
+    : target.mode === "entry" ? (expense ? tr("Edit expense") : tr("Edit income"))
+    : addLabel;
   const description =
-    target.mode === "repeat" ? "Changes apply to entries from now on. Ones already added stay as they are."
-    : target.mode === "entry" && target.entry.repeatId ? "Added by a repeating entry. Changing it here changes only this one."
-    : kind === "Expense" ? "Money you spent." : "Money you earned or got back.";
+    target.mode === "repeat" ? tr("Changes apply to entries from now on. Ones already added stay as they are.")
+    : target.mode === "entry" && target.entry.repeatId ? tr("Added by a repeating entry. Changing it here changes only this one.")
+    : kind === "Expense" ? tr("Money you spent.") : tr("Money you earned or got back.");
 
   return (
     <form onSubmit={save} noValidate>
@@ -207,9 +213,9 @@ function EntryForm({ target, meta, today, onClose, onDone }: { target: EntryDial
         <DialogDescription>{description}</DialogDescription>
       </DialogHeader>
       <div className="flex flex-col gap-4">
-        <SegmentedControl<MoneyKind> label="Type" value={kind} options={["Expense", "Income"]} onChange={pickKind} />
+        <SegmentedControl<MoneyKind> label={tr("Type")} value={kind} options={msgs("Expense", "Income")} onChange={pickKind} />
 
-        <Field label="Amount" htmlFor="money-amount">
+        <Field label={tr("Amount")} htmlFor="money-amount">
           <div className="flex h-16 items-center gap-2 rounded-2xl border-2 border-primary px-4 focus-within:ring-2 focus-within:ring-ring">
             <span className="font-display text-2xl text-muted-foreground" aria-hidden>{symbol}</span>
             <input
@@ -226,7 +232,7 @@ function EntryForm({ target, meta, today, onClose, onDone }: { target: EntryDial
         </Field>
 
         <div className="flex flex-col gap-1.5">
-          <span className="text-sm font-semibold" id="money-cat-label">Category</span>
+          <span className="text-sm font-semibold" id="money-cat-label">{tr("Category")}</span>
           <div role="radiogroup" aria-labelledby="money-cat-label" className="grid grid-cols-4 gap-2">
             {shownCats.map((c) => (
               <button
@@ -247,7 +253,7 @@ function EntryForm({ target, meta, today, onClose, onDone }: { target: EntryDial
             {cats.length > SHOWN + 1 && (
               <button type="button" onClick={() => setShowAll((s) => !s)} aria-expanded={showAll} className="flex min-h-[72px] flex-col items-center justify-center gap-1 rounded-xl border text-xs text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 <ChevronDown className={cn("h-4 w-4 transition-transform", showAll && "rotate-180")} aria-hidden />
-                {showAll ? "Fewer" : `${cats.length - SHOWN} more`}
+                {showAll ? tr("Fewer") : tr("{n} more", { n: cats.length - SHOWN })}
               </button>
             )}
           </div>
@@ -255,7 +261,7 @@ function EntryForm({ target, meta, today, onClose, onDone }: { target: EntryDial
 
         {selected && (
           <div className="flex flex-col gap-1.5">
-            <span className="text-sm font-semibold" id="money-sub-label">Subcategory <span className="font-normal text-muted-foreground">(optional)</span></span>
+            <span className="text-sm font-semibold" id="money-sub-label">{trx("Subcategory <o>(optional)</o>", { o: (s) => <span className="font-normal text-muted-foreground">{s}</span> })}</span>
             <div role="radiogroup" aria-labelledby="money-sub-label" className="flex flex-wrap gap-2">
               {subs.map((s) => (
                 <button
@@ -271,16 +277,16 @@ function EntryForm({ target, meta, today, onClose, onDone }: { target: EntryDial
               ))}
               {newSub === null ? (
                 <button type="button" onClick={() => setNewSub("")} className="inline-flex min-h-9 items-center gap-1 rounded-full border border-dashed px-3.5 text-sm text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                  <Plus className="h-3.5 w-3.5" aria-hidden /> New
+                  <Plus className="h-3.5 w-3.5" aria-hidden /> {tr("New")}
                 </button>
               ) : (
                 <span className="flex items-center gap-2">
                   <Input
-                    aria-label={`New subcategory in ${selected.name}`}
+                    aria-label={tr("New subcategory in {name}", { name: selected.name })}
                     autoFocus
                     maxLength={40}
                     value={newSub}
-                    placeholder="e.g. Chai stall"
+                    placeholder={tr("e.g. Chai stall")}
                     className="h-9 w-40"
                     onChange={(e) => setNewSub(e.target.value)}
                     onKeyDown={(e) => {
@@ -295,7 +301,7 @@ function EntryForm({ target, meta, today, onClose, onDone }: { target: EntryDial
                       }
                     }}
                   />
-                  <Button type="button" variant="outline" className="min-h-9 px-3 text-sm" disabled={busy} onClick={() => void addSub()}>Add</Button>
+                  <Button type="button" variant="outline" className="min-h-9 px-3 text-sm" disabled={busy} onClick={() => void addSub()}>{tr("Add")}</Button>
                 </span>
               )}
             </div>
@@ -304,41 +310,41 @@ function EntryForm({ target, meta, today, onClose, onDone }: { target: EntryDial
 
         <div className={cn("grid gap-3", kind === "Expense" ? "grid-cols-2" : "grid-cols-1")}>
           {!repeats && (
-            <Field label="Date" htmlFor="money-date">
+            <Field label={tr("Date")} htmlFor="money-date">
               <Input id="money-date" type="date" max={today} value={date} onChange={(e) => setDate(e.target.value)} />
             </Field>
           )}
           {kind === "Expense" && (
-            <Field label="Paid with" htmlFor="money-paid">
+            <Field label={tr("Paid with")} htmlFor="money-paid">
               <select id="money-paid" value={paidWith} onChange={(e) => setPaidWith(e.target.value as PaidWith | "")} className={selectClass}>
-                <option value="">Not set</option>
-                {PAID_WITH.map((p) => <option key={p} value={p}>{PAID_WITH_LABEL[p]}</option>)}
+                <option value="">{tr("Not set")}</option>
+                {PAID_WITH.map((p) => <option key={p} value={p}>{tr(PAID_WITH_LABEL[p])}</option>)}
               </select>
             </Field>
           )}
         </div>
 
-        <Field label="Note (optional)" htmlFor="money-note">
-          <Input id="money-note" maxLength={MAX_NOTE} placeholder={kind === "Expense" ? "e.g. Lunch with Ravi" : "e.g. December salary"} value={note} onChange={(e) => setNote(e.target.value)} />
+        <Field label={tr("Note (optional)")} htmlFor="money-note">
+          <Input id="money-note" maxLength={MAX_NOTE} placeholder={kind === "Expense" ? tr("e.g. Lunch with Ravi") : tr("e.g. December salary")} value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
 
         {target.mode !== "entry" && (
           <div className="flex items-center justify-between gap-4">
             <div>
-              <p className="text-sm font-semibold">Repeat</p>
-              <p className="text-sm text-muted-foreground">{repeats ? "Loop adds it for you on each of these days." : "Add this again on a schedule, like rent or salary."}</p>
+              <p className="text-sm font-semibold">{tr("Repeat")}</p>
+              <p className="text-sm text-muted-foreground">{repeats ? tr("Loop adds it for you on each of these days.") : tr("Add this again on a schedule, like rent or salary.")}</p>
             </div>
-            {target.mode === "new" && <Switch label="Repeat" checked={repeats} onCheckedChange={setRepeats} />}
+            {target.mode === "new" && <Switch label={tr("Repeat")} checked={repeats} onCheckedChange={setRepeats} />}
           </div>
         )}
 
         {repeats && (
-          <div className="flex flex-col gap-4 rounded-2xl border p-4" role="group" aria-label="Repeat">
+          <div className="flex flex-col gap-4 rounded-2xl border p-4" role="group" aria-label={tr("Repeat")}>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="First date" htmlFor="money-start">
+              <Field label={tr("First date")} htmlFor="money-start">
                 <Input id="money-start" type="date" value={start} onChange={(e) => (setStart(e.target.value), e.target.value && setRule((r) => ({ ...r, start: e.target.value })))} />
               </Field>
-              <Field label="How often" htmlFor="money-preset">
+              <Field label={tr("How often")} htmlFor="money-preset">
                 <select id="money-preset" value={preset} onChange={(e) => setPreset(e.target.value as RepeatPreset)} className={selectClass}>
                   {PRESETS.map((p) => <option key={p} value={p}>{presetLabel(p, start || null)}</option>)}
                 </select>
@@ -347,27 +353,27 @@ function EntryForm({ target, meta, today, onClose, onDone }: { target: EntryDial
             {preset === "custom" && (
               <>
                 <RepeatFields idPrefix="money-repeat" value={{ ...rule, start: start || today }} onChange={setRule} weekStartsOn={weekStartsOn} from={today} />
-                <Field label="Ends">
+                <Field label={tr("Ends")}>
                   <SegmentedControl
-                    label="Ends"
+                    label={tr("Ends")}
                     value={endsLabel(ends)}
                     options={ENDS}
                     onChange={(l) => setEnds(l === "Never" ? { type: "never" } : l === "On a date" ? { type: "on", date: ends.type === "on" ? ends.date : "" } : { type: "after", count: Number(countText) || 12 })}
                   />
                 </Field>
                 {ends.type === "on" && (
-                  <Field label="Last date" htmlFor="money-ends-on">
+                  <Field label={tr("Last date")} htmlFor="money-ends-on">
                     <Input id="money-ends-on" type="date" min={start} value={ends.date} onChange={(e) => setEnds({ type: "on", date: e.target.value })} />
                   </Field>
                 )}
                 {ends.type === "after" && (
-                  <Field label="Times" htmlFor="money-ends-after">
+                  <Field label={tr("Times")} htmlFor="money-ends-after">
                     <Input id="money-ends-after" type="number" inputMode="numeric" min={1} max={999} value={countText} onChange={(e) => setCountText(e.target.value)} />
                   </Field>
                 )}
               </>
             )}
-            {start && start <= today && target.mode === "new" && <p className="text-sm text-muted-foreground">Starts {formatShortDate(start)}: entries up to today are added straight away.</p>}
+            {start && start <= today && target.mode === "new" && <p className="text-sm text-muted-foreground">{tr("Starts {start}: entries up to today are added straight away.", { start: formatShortDate(start) })}</p>}
           </div>
         )}
 
@@ -377,11 +383,11 @@ function EntryForm({ target, meta, today, onClose, onDone }: { target: EntryDial
       <DialogFooter>
         {target.mode !== "new" && (
           <Button type="button" variant="ghost" disabled={busy} className="text-red-700 hover:bg-red-50 sm:mr-auto dark:text-red-300 dark:hover:bg-red-950/50" onClick={() => void remove()}>
-            {target.mode === "repeat" ? "Stop repeating" : "Delete"}
+            {target.mode === "repeat" ? tr("Stop repeating") : tr("Delete")}
           </Button>
         )}
-        <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-        <Button type="submit" disabled={busy}>{busy ? "Saving…" : target.mode === "new" ? `Add ${noun}` : "Save changes"}</Button>
+        <Button type="button" variant="outline" onClick={onClose}>{tr("Cancel")}</Button>
+        <Button type="submit" disabled={busy}>{busy ? tr("Saving…") : target.mode === "new" ? addLabel : tr("Save changes")}</Button>
       </DialogFooter>
     </form>
   );

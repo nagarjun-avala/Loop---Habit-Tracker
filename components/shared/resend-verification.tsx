@@ -4,6 +4,7 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
+import { tr } from "@/lib/i18n";
 
 /** "Resend email" for someone who has to verify first. Notices by itself when the link was opened in another tab. */
 export function ResendVerification() {
@@ -26,9 +27,9 @@ export function ResendVerification() {
     setMessage("");
     try {
       await api.post("/me/resend-verification", {});
-      setMessage("Sent. Check your inbox.");
+      setMessage(tr("Sent. Check your inbox."));
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : "Couldn’t send the email. Try again.");
+      setMessage(e instanceof Error ? e.message : tr("Couldn’t send the email. Try again."));
     } finally {
       setSending(false);
     }
@@ -36,7 +37,7 @@ export function ResendVerification() {
 
   return (
     <div className="flex flex-col gap-2">
-      <Button type="button" variant="outline" className="w-full" disabled={sending} onClick={() => void resend()}>{sending ? "Sending…" : "Resend email"}</Button>
+      <Button type="button" variant="outline" className="w-full" disabled={sending} onClick={() => void resend()}>{sending ? tr("Sending…") : tr("Resend email")}</Button>
       <p role="status" className="text-center text-sm font-semibold empty:hidden">{message}</p>
     </div>
   );
