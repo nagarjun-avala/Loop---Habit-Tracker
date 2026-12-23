@@ -85,6 +85,8 @@ export interface MeDto {
   timeFormat?: "12h" | "24h" | null;
   /** Signing in with a password also needs an authenticator app code. */
   twoStepEnabled?: boolean;
+  /** Mood shows on Today and Analytics. Missing (an older API) means on. */
+  moodEnabled?: boolean;
 }
 
 export interface TwoStepStatus {
@@ -196,7 +198,7 @@ export interface ImportPreview {
   source: "loop-json" | "loop-csv" | "loop-habit-tracker" | "csv";
   habits: { key: number; name: string; kind: "build" | "break"; checkIns: number; skips: number; slips: number; notes: number; from: string | null; to: string | null; match: { id: string; name: string } | null }[];
   existing: { id: string; name: string; kind: "build" | "break" }[];
-  extras: { pauses: number; tasks: number; waterEntries: number; sleepEntries: number; moneyEntries?: number };
+  extras: { pauses: number; tasks: number; waterEntries: number; sleepEntries: number; moodEntries?: number; moneyEntries?: number };
   dropped: { future: number; tooOld: number; unreadable: number };
 }
 
@@ -213,6 +215,7 @@ export interface ImportSummary {
   tasks: number;
   waterEntries: number;
   sleepEntries: number;
+  moodEntries?: number;
   moneyEntries?: number;
   alreadyThere: number;
   dropped: { future: number; tooOld: number; unreadable: number };

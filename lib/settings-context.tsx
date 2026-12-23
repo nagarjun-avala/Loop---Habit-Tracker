@@ -16,10 +16,12 @@ export interface Settings {
   locale: RegionTag;
   /** The clock; null follows the region. */
   timeFormat: TimeFormat | null;
+  /** Mood shows on Today and Analytics. */
+  moodEnabled: boolean;
 }
 
 export type LoadStatus = "loading" | "ready" | "error";
-type Editable = Partial<Pick<Settings, "name" | "reminderEnabled" | "reminderTime" | "locale" | "timeFormat">>;
+type Editable = Partial<Pick<Settings, "name" | "reminderEnabled" | "reminderTime" | "locale" | "timeFormat" | "moodEnabled">>;
 
 interface SettingsContextValue {
   settings: Settings;
@@ -34,7 +36,7 @@ interface SettingsContextValue {
   adoptDeviceTimezone: () => Promise<void>;
 }
 
-const DEFAULTS: Settings = { name: "", timezone: "Asia/Kolkata", reminderEnabled: true, reminderTime: "20:00", locale: "en-IN", timeFormat: null };
+const DEFAULTS: Settings = { name: "", timezone: "Asia/Kolkata", reminderEnabled: true, reminderTime: "20:00", locale: "en-IN", timeFormat: null, moodEnabled: true };
 const SettingsContext = React.createContext<SettingsContextValue | null>(null);
 
 const fromMe = (me: MeDto): Settings => ({
@@ -44,6 +46,7 @@ const fromMe = (me: MeDto): Settings => ({
   reminderTime: me.reminderTime,
   locale: regionOf(me.locale),
   timeFormat: me.timeFormat ?? null,
+  moodEnabled: me.moodEnabled !== false,
 });
 
 export function SettingsProvider({ children }: { children: React.ReactNode }) {

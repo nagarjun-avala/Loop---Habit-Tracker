@@ -24,6 +24,7 @@ import { BreakRow } from "./break-row";
 import { HabitGroup } from "./habit-group";
 import { StatCard } from "./stat-card";
 import { WeekStrip } from "./week-strip";
+import { MoodCard } from "@/components/mood/mood-card";
 import { WaterCard } from "@/components/water/water-card";
 import { SleepCard } from "@/components/sleep/sleep-card";
 import { MoneyCard } from "@/components/money/money-card";
@@ -111,8 +112,10 @@ export function TodayView() {
           />
         </div>
       ) : (
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <div className="flex min-w-0 flex-col gap-6">
+        // Mood sits right under the week strip on a phone, and at the top of the side column on wider screens
+        <div className="grid grid-cols-1 items-start gap-x-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:grid-rows-[auto_1fr]">
+          {today && settings.moodEnabled && <MoodCard key={date} date={date} today={today} className="mb-6 lg:col-start-2" />}
+          <div className="mb-6 flex min-w-0 flex-col gap-6 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:mb-0">
             {today && <TodayTasksCard date={date} />}
             <Card className="px-5 pb-5 pt-3 md:px-7">
               <div className="flex items-center justify-between pt-3.5">
@@ -145,7 +148,7 @@ export function TodayView() {
             </Card>
           </div>
 
-          <aside className="flex flex-col gap-6">
+          <aside className="flex flex-col gap-6 lg:col-start-2 lg:row-start-2">
             {today && <WaterCard date={date} today={today} />}
             {today && <SleepCard date={date} />}
             {!isPast && <MoneyCard />}

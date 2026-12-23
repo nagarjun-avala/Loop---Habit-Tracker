@@ -10,7 +10,7 @@ export default function AboutPage() {
     <InfoPage title="About Loop" intro="A calm habit tracker for the things you want to do every day, and the ones you want to stop.">
       <p>
         Loop helps you build habits one day at a time. Tick off what you did today, keep streaks going, take a break without losing them,
-        and see how each habit is going over weeks and months. It also keeps simple tasks, tracks water and sleep, and can email you a
+        and see how each habit is going over weeks and months. It also keeps simple tasks, tracks water, sleep and mood, and can email you a
         reminder at the time you choose.
       </p>
       <h2>What you can do</h2>
@@ -18,7 +18,8 @@ export default function AboutPage() {
         <li>Daily, weekly and custom habits, with count goals, notes and per-habit reminders</li>
         <li>Habits to break: every day counts clean until you log a slip</li>
         <li>Tasks with repeats, water and sleep tracking</li>
-        <li>Analytics for habits, sleep and water</li>
+        <li>A mood log that shows which habits go with your better days</li>
+        <li>Analytics for habits, mood, sleep and water</li>
         <li>Import from other apps, export everything as CSV or JSON, two-step sign-in</li>
       </ul>
       <h2>Who makes it</h2>

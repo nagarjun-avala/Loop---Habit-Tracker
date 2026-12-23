@@ -281,7 +281,7 @@ function billingRoute(m, path, body, u) {
   return null;
 }
 
-const userDto = (u) => ({ id: u.id, email: u.email, emailVerified: u.emailVerified, pendingEmail: u.pendingEmail, name: u.name, timezone: u.timezone, locale: u.locale, weekStartsOn: u.weekStartsOn, reminderEnabled: u.reminderEnabled, reminderTime: u.reminderTime, timeFormat: u.timeFormat ?? null, twoStepEnabled: !!u.twoStep });
+const userDto = (u) => ({ id: u.id, email: u.email, emailVerified: u.emailVerified, pendingEmail: u.pendingEmail, name: u.name, timezone: u.timezone, locale: u.locale, weekStartsOn: u.weekStartsOn, reminderEnabled: u.reminderEnabled, reminderTime: u.reminderTime, timeFormat: u.timeFormat ?? null, moodEnabled: u.moodEnabled !== false, twoStepEnabled: !!u.twoStep });
 
 // the parsed JSON body; the raw text rides along (not enumerable) for file uploads like import
 function readBody(req) { return new Promise((resolve) => { let b = ""; req.on("data", (c) => (b += c)); req.on("end", () => { let o = {}; try { o = b ? JSON.parse(b) : {}; } catch { o = {}; } if (!o || typeof o !== "object") o = {}; Object.defineProperty(o, "__raw", { value: b }); resolve(o); }); }); }
@@ -302,7 +302,7 @@ function readImport(raw) {
     for (const c of data.checkIns ?? []) { const h = byId.get(c.habitId), d = ok(c.date); if (h && d) h.done.add(d); }
     for (const c of data.skips ?? []) { const h = byId.get(c.habitId), d = ok(c.date); if (h && d) h.skips.add(d); }
     for (const c of data.slips ?? []) { const h = byId.get(c.habitId), d = ok(c.date); if (h && d) h.slips.add(d); }
-    return { source: "loop-json", habits, dropped, extras: { pauses: (data.pauses ?? []).length, tasks: (data.tasks ?? []).length, waterEntries: (data.water?.entries ?? []).length, sleepEntries: (data.sleep?.entries ?? []).length, moneyEntries: (data.money?.entries ?? []).length } };
+    return { source: "loop-json", habits, dropped, extras: { pauses: (data.pauses ?? []).length, tasks: (data.tasks ?? []).length, waterEntries: (data.water?.entries ?? []).length, sleepEntries: (data.sleep?.entries ?? []).length, moodEntries: (data.mood?.entries ?? []).length, moneyEntries: (data.money?.entries ?? []).length } };
   }
   const [head, ...lines] = text.split(/\r?\n/).filter((l) => l.trim());
   const cols = (head ?? "").toLowerCase().split(",").map((c) => c.trim());
@@ -587,6 +587,76 @@ function seedSleep(u) {
   }
   sl.entries.push({ id: `s${S.nextId++}`, date: TODAY, kind: "Night", minutes: 450, start: "23:15", end: "06:45" });
   sl.entries.push({ id: `s${S.nextId++}`, date: TODAY, kind: "Nap", minutes: 45, start: null, end: null });
+}
+
+// ---------- mood (a copy of loop-server src/lib/mood.ts) ----------
+const MOOD_MAX = 5;
+const moodsOf = (u) => (u.moods ??= []);
+const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
+const mood2 = (xs) => (xs.length ? Math.round(mean(xs) * 100) / 100 : null);
+function dayMoods(u) {
+  const by = new Map(); for (const e of moodsOf(u)) (by.get(e.date) ?? by.set(e.date, []).get(e.date)).push(e.level);
+  return new Map([...by].map(([d, xs]) => [d, mean(xs)]));
+}
+function moodDay(u, date) {
+  const moods = dayMoods(u), week = []; for (let i = 0; i < 7; i++) { const v = moods.get(addDays(TODAY, -i)); if (v !== undefined) week.push(v); }
+  return { date, isToday: date === TODAY, entries: moodsOf(u).filter((e) => e.date === date).reverse().map(({ id, level, tags, note, time }) => ({ id, level, tags, note, time })), mood: moods.get(date) ?? null, maxEntries: MOOD_MAX, lowStretch: date === TODAY && week.length >= 5 && mean(week) <= 2 };
+}
+function checkMood(body, date) {
+  if (date > TODAY) throw new HttpError(400, "FUTURE_DATE", "You can’t log a mood for a day that hasn’t happened yet.");
+  if (date < addDays(TODAY, -30)) throw new HttpError(400, "TOO_OLD", "Moods can be logged up to 30 days back.");
+  if ("level" in body && !(Number.isInteger(body.level) && body.level >= 1 && body.level <= 5)) throw bad("Pick a mood");
+  if ((body.tags?.length ?? 0) > 5) throw bad("Pick up to 5");
+  if ((body.note?.length ?? 0) > 200) throw bad("Use up to 200 characters");
+}
+function compareMood(a, b) {
+  const base = { withAverage: mood2(a), withDays: a.length, withoutAverage: mood2(b), withoutDays: b.length };
+  if (a.length < 7 || b.length < 7) return { ...base, result: "waiting" };
+  const va = (xs) => { const m = mean(xs); return xs.reduce((t, x) => t + (x - m) ** 2, 0) / (xs.length - 1); };
+  const gap = Math.abs(mean(a) - mean(b)) + 1e-9;
+  return { ...base, result: gap >= 0.3 && gap >= 2.5 * Math.sqrt(va(a) / a.length + va(b) / b.length) ? "clear" : "unclear" };
+}
+function moodStatsFor(u, rangeDays) {
+  const moods = dayMoods(u), all = [...moods], first = addDays(TODAY, -(rangeDays - 1)), from = addDays(TODAY, -90);
+  const between = (a, b) => all.filter(([d]) => d >= a && d <= b);
+  const days = []; for (let d = first; d <= TODAY; d = addDays(d, 1)) days.push({ date: d, mood: moods.has(d) ? Math.round(moods.get(d) * 100) / 100 : null });
+  const firstDate = all.map(([d]) => d).sort()[0] ?? null, inRange = between(first, TODAY).map(([, m]) => m), finished = between(from, addDays(TODAY, -1)), recent = between(addDays(from, 1), TODAY);
+  const order = { clear: 0, unclear: 1, waiting: 2 }, gap = (c) => Math.abs((c.withAverage ?? 0) - (c.withoutAverage ?? 0));
+  const habits = u.habits.map((h) => {
+    const sk = skipsOf(h), done = [], missed = [], start = isBreak(h) ? h.cleanSince : h.created;
+    for (const [d, m] of finished) { if (d < start) continue; if (h.dates.has(d)) done.push(m); else if (dueOn(h.schedule, d, h.dates, sk)) missed.push(m); }
+    return { id: h.id, name: h.name, icon: h.icon ?? null, color: h.color ?? null, kind: isBreak(h) ? "break" : "build", ...compareMood(done, missed) };
+  }).sort((a, b) => order[a.result] - order[b.result] || (a.result === "clear" ? gap(b) - gap(a) : 0));
+  let sleep = null;
+  if (proOf(u)) {
+    const { goalMinutes } = sleepGoal(u), slept = new Map(); for (const e of sleepOf(u).entries) slept.set(e.date, (slept.get(e.date) ?? 0) + e.minutes);
+    const nights = recent.filter(([d]) => slept.has(d)), side = (full) => nights.filter(([d]) => slept.get(d) >= goalMinutes === full).map(([, m]) => m);
+    if (nights.length) sleep = { goalMinutes, ...compareMood(side(true), side(false)) };
+  }
+  const tags = new Map(); for (const e of moodsOf(u)) if (e.date > from) for (const t of e.tags) (tags.get(t) ?? tags.set(t, []).get(t)).push(e.level);
+  return { pro: proOf(u), rangeDays, days, average: mood2(inRange), previousAverage: mood2(between(addDays(first, -rangeDays), addDays(first, -1)).map(([, m]) => m)), loggedDays: inRange.length, possibleDays: firstDate ? days.filter((d) => d.date >= firstDate).length : 0,
+    byWeekday: firstDate && firstDate <= addDays(TODAY, -27) ? [0, 1, 2, 3, 4, 5, 6].map((w) => mood2(recent.filter(([d]) => weekday(d) === w).map(([, m]) => m))) : null,
+    tags: [...tags].filter(([, xs]) => xs.length >= 3).map(([tag, xs]) => ({ tag, average: mood2(xs), times: xs.length })).sort((a, b) => b.average - a.average || b.times - a.times), habits, sleep };
+}
+/**
+ * Test control: `days` days of moods (default 100) that go up with some of the habits in seedHabits, the same every run. Run it after
+ * the habits and sleep seeds.
+ */
+function seedMood(u, { days = 100, low = false } = {}) {
+  let seed = 21; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const lift = { h3: 0.9, h4: 0.55, h8: 0.75 }, slept = new Map(); for (const e of sleepOf(u).entries) slept.set(e.date, (slept.get(e.date) ?? 0) + e.minutes);
+  const push = (date, level, tags, note, time) => moodsOf(u).push({ id: `md${S.nextId++}`, date, level, tags, note, time });
+  u.moods = [];
+  for (let i = days - 1; i >= 1; i--) {
+    const date = addDays(TODAY, -i);
+    if (rnd() < 0.08 && !low) continue; // a day with nothing logged
+    let m = 2.55 + (rnd() + rnd() - 1) * 1.3 + ([0, 6].includes(weekday(date)) ? 0.3 : 0) + (slept.has(date) ? (slept.get(date) >= 480 ? 0.35 : -0.35) : 0);
+    for (const h of u.habits) if (h.dates.has(date)) m += lift[h.id] ?? 0;
+    const level = low ? 1 + (i % 2) : Math.max(1, Math.min(5, Math.round(m)));
+    const good = ["friends", "family", "exercise"], hard = ["work", "money", "sleep"];
+    push(date, level, rnd() < 0.55 ? [(level >= 4 ? good : level <= 2 ? hard : [...good, ...hard])[Math.floor(rnd() * (level === 3 ? 6 : 3))]] : [], null, "09:10");
+    if (!low && rnd() < 0.4) push(date, Math.max(1, Math.min(5, level + (rnd() < 0.5 ? 1 : -1))), [], null, "20:30");
+  }
 }
 
 // a custom schedule starts today unless it says otherwise
@@ -989,7 +1059,7 @@ async function route(req, res, url, user) {
   if (path === "/api/v1/me") {
     const u = need();
     if (m === "GET") return [200, userDto(u)];
-    if (m === "PATCH") { for (const k of ["name", "timezone", "reminderEnabled", "reminderTime", "locale", "timeFormat", "weekStartsOn"]) if (k in body) u[k] = body[k]; return [200, userDto(u)]; }
+    if (m === "PATCH") { for (const k of ["name", "timezone", "reminderEnabled", "reminderTime", "locale", "timeFormat", "weekStartsOn", "moodEnabled"]) if (k in body) u[k] = body[k]; return [200, userDto(u)]; }
     if (m === "DELETE") { if (body.password !== u.password) throw new HttpError(403, "WRONG_PASSWORD", "Password is incorrect"); S.users.delete(u.email); res.setHeader("Set-Cookie", "loop_session=; Path=/; Max-Age=0"); return [204]; }
   }
   if (path.startsWith("/api/v1/me/two-step")) {
@@ -1189,6 +1259,26 @@ async function route(req, res, url, user) {
   if (path === "/__test/break-seed") { const u = S.users.get("demo@loop.local"); seedBreak(u); return [200, { ok: true }]; }
   if (path === "/__test/habits-seed") { const u = S.users.get("demo@loop.local"); seedHabits(u); return [200, { ok: true }]; }
   if (path === "/__test/sleep-seed") { const u = S.users.get("demo@loop.local"); seedSleep(u); return [200, { ok: true }]; }
+  if (path === "/__test/mood-seed") { seedMood(S.users.get("demo@loop.local"), body); return [200, { ok: true }]; }
+  if (path === "/api/v1/mood" && m === "GET") return [200, moodDay(need(), q.get("date") ?? TODAY)];
+  if (path === "/api/v1/mood/entries" && m === "POST") {
+    const u = need(), date = body.date ?? TODAY; checkMood({ level: null, ...body }, date);
+    if (moodsOf(u).filter((e) => e.date === date).length >= MOOD_MAX) throw new HttpError(400, "TOO_MANY_MOODS", "5 moods are already logged on this day. Change one instead.");
+    const now = istMinute(new Date().toISOString());
+    u.moods.push({ id: `md${S.nextId++}`, date, level: body.level, tags: body.tags ?? [], note: body.note || null, time: date === TODAY ? `${String(Math.floor(now / 60)).padStart(2, "0")}:${String(now % 60).padStart(2, "0")}` : null });
+    return [201, moodDay(u, date)];
+  }
+  if ((r = /^\/api\/v1\/mood\/entries\/([^/]+)$/.exec(path))) {
+    const u = need(); const e = moodsOf(u).find((x) => x.id === r[1]);
+    if (!e) throw new HttpError(404, "NOT_FOUND", "Mood not found");
+    if (m === "PATCH") { checkMood(body, e.date); for (const k of ["level", "tags", "note"]) if (k in body) e[k] = body[k]; return [200, moodDay(u, e.date)]; }
+    if (m === "DELETE") { u.moods = u.moods.filter((x) => x !== e); return [200, moodDay(u, e.date)]; }
+  }
+  if (path === "/api/v1/mood/stats" && m === "GET") {
+    const u = need(), range = Number(q.get("range") ?? 30);
+    if (range > 90 && !proOf(u)) throw new HttpError(402, "PRO_REQUIRED", "A year of moods needs Loop Plus.");
+    return [200, moodStatsFor(u, range)];
+  }
   if (path === "/api/v1/sleep" && m === "GET") return [200, sleepDay(need(), q.get("date") ?? TODAY)];
   if (path === "/api/v1/sleep/entries" && m === "POST") { const u = need(); return [201, sleepDay(u, saveSleep(u, null, body))]; }
   if ((r = /^\/api\/v1\/sleep\/entries\/([^/]+)$/.exec(path))) {

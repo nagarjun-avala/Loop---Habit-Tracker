@@ -7,7 +7,8 @@ export const metadata: Metadata = { title: "Loop – Pricing" };
 
 const ROWS = [
   "Habits, tasks, streaks, notes and reminders",
-  "Water and sleep tracking",
+  "Water, sleep and mood tracking",
+  "How your habits and mood go together",
   "Analytics for the last 7, 30 and 90 days",
   "Import, export and two-step sign-in",
 ];
@@ -44,7 +45,12 @@ export default function PricingPage() {
             </tr>
           ))}
           <tr className="border-b">
-            <td className="py-2 pr-4">A year of habit and sleep analytics</td>
+            <td className="py-2 pr-4">A year of habit, sleep and mood analytics</td>
+            <td className="py-2 pr-4">No</td>
+            <td className="py-2">Yes</td>
+          </tr>
+          <tr className="border-b">
+            <td className="py-2 pr-4">How your sleep and mood go together</td>
             <td className="py-2 pr-4">No</td>
             <td className="py-2">Yes</td>
           </tr>

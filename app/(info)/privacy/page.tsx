@@ -16,7 +16,7 @@ export default function PrivacyPage() {
       <h2>What we keep</h2>
       <ul>
         <li><strong>Account:</strong> your email address, name (if you give one), a scrambled form of your password (never the password itself), time zone, region and settings.</li>
-        <li><strong>What you add:</strong> habits, check-ins, notes, skips and breaks, slips, tasks, water and sleep entries.</li>
+        <li><strong>What you add:</strong> habits, check-ins, notes, skips and breaks, slips, tasks, water and sleep entries, and moods with their notes. Moods are never shown to other people or put in emails.</li>
         <li><strong>Body details for the water target:</strong> weight, height, birth year, sex and climate (and, for the fuller calculator, things like usual temperature and altitude), only if you turn water tracking on. They are used only to suggest a target and are shown nowhere else.</li>
         <li><strong>Sign-in:</strong> the browsers you are signed in on (the browser’s own description of itself and when it was last used), and, if you turn on two-step sign-in, an encrypted key for your authenticator app.</li>
         <li><strong>Loop Plus:</strong> your plan, its renewal date and Razorpay’s ids for your subscription. Razorpay handles the payment itself: we never receive your card number, UPI PIN or bank details.</li>
