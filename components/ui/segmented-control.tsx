@@ -12,7 +12,7 @@ interface SegmentedControlProps<T extends string> {
 
 export function SegmentedControl<T extends string>({ label, value, options, onChange, className }: SegmentedControlProps<T>) {
   return (
-    <div role="radiogroup" aria-label={label} className={cn("grid auto-cols-fr grid-flow-col gap-1 rounded-xl bg-muted p-1", className)}>
+    <div role="radiogroup" aria-label={label} className={cn("grid auto-cols-[minmax(min-content,1fr)] grid-flow-col gap-1 rounded-xl bg-muted p-1", className)}>
       {options.map((opt) => {
         const active = opt === value;
         return (
@@ -23,7 +23,7 @@ export function SegmentedControl<T extends string>({ label, value, options, onCh
             aria-checked={active}
             onClick={() => onChange(opt)}
             className={cn(
-              "min-h-9 whitespace-nowrap rounded-lg px-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "min-h-9 whitespace-nowrap rounded-lg px-2 text-sm max-[379px]:[&:is(:lang(hi),:lang(te))]:whitespace-normal max-[379px]:[&:is(:lang(hi),:lang(te))]:px-1 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               active ? "bg-card font-semibold text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
             )}
           >

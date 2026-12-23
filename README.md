@@ -119,5 +119,16 @@ The tests don't replace tests of the real server and database: those live in `lo
 - Theme colors are CSS variables in `app/globals.css` (`:root` and `.dark`).
 - Add shadcn components with `npx shadcn@latest add <name>`.
 
+## Languages
+
+Loop is in English, Hindi and Telugu. People choose under Settings, Language and region; before signing in, at the foot of the log in and sign up pages (which start in the browser's language). An account's choice is saved with it, and existing accounts stay in English until someone changes it. What people type is never translated.
+
+- English stays in the code and is also the key: `tr("Add habit")`, `trn(n, "{n} day", "{n} days")`, and `trx("Read our <a>terms</a>", {...})` for sentences with links or bold in them (`lib/i18n.ts`, `lib/i18n-rich.tsx`). The translations are in `messages/hi.json` and `messages/te.json`.
+- **Every new text goes through one of these and gets a Hindi and a Telugu line.** `npm run i18n:check` lists what is missing or no longer used (CI runs it); `npm run i18n:check -- --fix` drops unused ones and sorts the files; missing lines are yours to write.
+- Write whole sentences with `{placeholders}`, not pieces joined together: the word order differs. Values sent to the API stay in English; mark lists of them with `msgs(...)` and translate where they are shown.
+- The same English word with two meanings gets a note after `##`, which English readers never see: `tr("Light##exercise")`.
+- The API translates its own messages and emails. The app tells it the language with the `X-Loop-Language` header.
+- Terms, Privacy and Refunds are in English only, and say so in the other languages.
+
 ## Time zone
 The app sends the browser's time zone to the server at sign-up and after sign-in. Until it knows it, it shows **Asia/Kolkata (IST)**, which is also the server's default.

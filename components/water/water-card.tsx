@@ -18,7 +18,7 @@ import { msg, tr, trn } from "@/lib/i18n";
 
 const QUICK_ADD = [250, 500, 1000];
 const QUICK =
-  "flex min-h-10 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-xl border bg-secondary text-sm font-semibold transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
+  "flex min-h-10 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-xl border bg-secondary text-sm font-semibold [&:lang(te)]:text-xs transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
 const timeOf = (iso: string) => formatInstantTime(iso);
 
 interface WaterCardProps {

@@ -139,7 +139,8 @@ function MoodWeek({ mood, days }: { mood: ReviewMood; days: string[] }) {
               <span className="sr-only">{`${formatWeekdayLong(d)}: ${m === null ? tr("nothing logged") : moodName(m)}`}</span>
               {m === null ? <span aria-hidden className="h-8 w-8 rounded-full border-2 border-dashed border-check" /> : <span aria-hidden className="text-rose-700 dark:text-rose-300"><MoodFace level={Math.round(m)} className="h-8 w-8" /></span>}
               <span aria-hidden className="text-muted-foreground">{formatWeekdayShort(d)}</span>
-              <span aria-hidden className="font-semibold">{m === null ? "–" : moodName(m)}</span>
+              {/* Telugu names are wider than a day: the face says it */}
+              <span aria-hidden className="font-semibold [&:lang(te)]:hidden">{m === null ? "–" : moodName(m)}</span>
             </li>
           );
         })}

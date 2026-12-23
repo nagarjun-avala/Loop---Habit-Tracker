@@ -237,3 +237,28 @@ for (const width of [320, 390]) {
     });
   });
 }
+
+// Hindi and Telugu words are often longer than the English ones.
+for (const language of ["hi", "te"] as const) {
+  for (const width of [320, 390]) {
+    test.describe(`${language} at ${width}px`, () => {
+      test.use({ viewport: { width, height: 740 } });
+
+      test("every page and the longest form fit the screen", async ({ signedIn: page, request }) => {
+        for (const seed of ["water-seed", "money-seed", "goals-seed", "tasks-seed", "sleep-seed", "mood-seed", "review-seed", "shared-seed", "break-seed"]) await request.post(`http://localhost:4000/__test/${seed}`, { data: {} });
+        await page.context().request.patch("http://localhost:3000/api/v1/me", { data: { language } });
+        for (const path of ["/", "/tasks", "/money", "/money/goals", "/analytics", "/habits/h1", "/review", "/settings", "/habits"]) {
+          await page.goto(path);
+          await expect(page.locator("html")).toHaveAttribute("lang", language);
+          await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+          await page.waitForLoadState("networkidle");
+          expect(await sidewaysOverflow(page), path).toBeLessThanOrEqual(0);
+        }
+        await page.getByRole("main").getByRole("button").filter({ hasText: language === "hi" ? "जोड़ें" : "జోడించండి" }).first().click();
+        const dialog = page.getByRole("dialog");
+        await dialog.getByRole("radio").filter({ hasText: language === "hi" ? "कस्टम" : "కస్టమ్" }).click();
+        expect(await dialog.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+      });
+    });
+  }
+}

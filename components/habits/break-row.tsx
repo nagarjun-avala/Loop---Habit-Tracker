@@ -36,9 +36,9 @@ export function BreakRow({ habit, onSlip, onNote, today }: BreakRowProps) {
       <div className="min-w-0 flex-1">
         <p className="text-base font-medium">{habit.name}</p>
         <p className="text-sm">
-          <span className={cn("whitespace-nowrap font-semibold", habit.slipped ? "text-red-700 dark:text-[#F08A70]" : "text-success")}>{status}</span>
+          <span className={cn("inline-block font-semibold", habit.slipped ? "text-red-700 dark:text-[#F08A70]" : "text-success")}>{status}</span>
           {/* phones: the run goes here instead of its own column */}
-          <span className="whitespace-nowrap text-muted-foreground sm:hidden"> · {streakLabel(habit)}</span>
+          <span className="inline-block text-muted-foreground sm:hidden">&nbsp;· {streakLabel(habit)}</span>
         </p>
         {habit.note && <p className="mt-0.5 line-clamp-2 whitespace-pre-line break-words text-sm italic text-foreground/80">{habit.note}</p>}
       </div>

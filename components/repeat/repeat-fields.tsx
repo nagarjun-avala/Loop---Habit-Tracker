@@ -79,7 +79,7 @@ export function RepeatFields({ value, onChange, weekStartsOn, showStart, note, i
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">
         <label htmlFor={`${idPrefix}-every`} className="text-sm font-semibold">{tr("Every")}</label>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 [&:lang(te)]:flex-wrap">
           <Input
             id={`${idPrefix}-every`}
             type="number"
