@@ -14,11 +14,13 @@ import { HeatmapSkeleton, WeeklyBarsSkeleton } from "@/components/skeletons/bloc
 import type { HabitStats, HeatmapResponse, Overview, WeekResponse } from "@/lib/api-types";
 import { describeDelta } from "@/lib/compare";
 import { useHabits } from "@/lib/habits-context";
+import { useSettings } from "@/lib/settings-context";
 import type { Habit } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 import { HabitAnalytics, spanLabel } from "./habit-analytics";
 import { HabitRateRow } from "./habit-rate-row";
 import { Heatmap } from "./heatmap";
+import { MoodAnalytics } from "./mood-analytics";
 import { SleepAnalytics } from "./sleep-analytics";
 import { MoneyAnalytics } from "./money-analytics";
 import { WaterAnalytics } from "./water-analytics";
@@ -28,6 +30,7 @@ const HEATMAP_DAYS = 84;
 
 function AnalyticsContent({ habits }: { habits: Habit[] }) {
   const { version } = useHabits();
+  const { settings } = useSettings();
   const week = useApi<WeekResponse>("/analytics/week", version);
   const heat = useApi<HeatmapResponse>(`/analytics/heatmap?days=${HEATMAP_DAYS}`, version);
   const overview = useApi<Overview>("/analytics/overview", version);
@@ -76,6 +79,8 @@ function AnalyticsContent({ habits }: { habits: Habit[] }) {
       </div>
 
       <HabitAnalytics range={range} onRange={setRange} stats={stats} error={!!habitStats.error} />
+
+      {settings.moodEnabled && <MoodAnalytics />}
 
       <WaterAnalytics />
 

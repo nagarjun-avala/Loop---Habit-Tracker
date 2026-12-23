@@ -55,5 +55,23 @@ for (const scheme of ["light", "dark"] as const) {
       await dialog.getByRole("switch", { name: "Set a time" }).click(); // the no-time version of the form
       expect(await scan(page)).toEqual([]);
     });
+
+    test("the mood card, its dialog and Analytics with moods have no serious accessibility problems", async ({ signedIn: page, request }) => {
+      for (const seed of ["habits-seed", "sleep-seed", "mood-seed"]) await request.post(`http://localhost:4000/__test/${seed}`);
+      await page.goto("/analytics");
+      await expect(page.getByRole("list", { name: "Habits linked with your mood" })).toBeVisible();
+      await fullyShown(page);
+      expect(await scan(page)).toEqual([]);
+      await page.goto("/");
+      await page.getByTestId("mood-card").getByRole("button", { name: "Good" }).click();
+      await page.getByRole("button", { name: "Add what it’s about" }).click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByRole("button", { name: "Family" }).click();
+      await expect(dialog).toHaveCSS("opacity", "1");
+      expect(await scan(page)).toEqual([]);
+      await dialog.getByRole("button", { name: "Save" }).click();
+      await expect(dialog).toHaveCount(0);
+      expect(await scan(page)).toEqual([]);
+    });
   });
 }
