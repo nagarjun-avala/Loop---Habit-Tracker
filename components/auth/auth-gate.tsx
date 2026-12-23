@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LoadingScreen } from "@/components/layout/loading-screen";
 import { useAuth } from "@/lib/auth-context";
+import { afterSignIn } from "@/lib/pending-invite";
 
 function Centered({ children }: { children: React.ReactNode }) {
   return <div className="mx-auto flex min-h-screen max-w-md items-center justify-center px-5">{children}</div>;
@@ -58,13 +59,13 @@ function AuthFormSkeleton() {
   );
 }
 
-/** The reverse: login and register pages bounce signed-in users to the app. */
+/** The reverse: login and register pages bounce signed-in users to the app, or to the invite they came from. */
 export function GuestGate({ children }: { children: React.ReactNode }) {
   const { status } = useAuth();
   const router = useRouter();
 
   React.useEffect(() => {
-    if (status === "authenticated") router.replace("/");
+    if (status === "authenticated") router.replace(afterSignIn());
   }, [status, router]);
 
   if (status === "loading" || status === "authenticated") return <AuthFormSkeleton />;

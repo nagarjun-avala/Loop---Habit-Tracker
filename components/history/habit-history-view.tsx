@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowLeft, CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowLeft, CalendarDays, ChevronLeft, ChevronRight, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SectionCard } from "@/components/ui/section-card";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -10,6 +10,8 @@ import { HabitBadge } from "@/components/habits/habit-badge";
 import { HabitCalendarDialog } from "@/components/habits/habit-calendar-dialog";
 import { StatCard } from "@/components/habits/stat-card";
 import { MonthCalendarSkeleton, YearGridSkeleton } from "@/components/skeletons/blocks";
+import { ShareDialog } from "@/components/shared/share-dialog";
+import { SharedPanel } from "@/components/shared/shared-panel";
 import { HistorySkeleton } from "@/components/skeletons/page-skeletons";
 import type { HabitHistory, StreakRun, Tally } from "@/lib/api-types";
 import { useAuth } from "@/lib/auth-context";
@@ -17,6 +19,7 @@ import { formatDay, formatMonth, shiftMonth } from "@/lib/calendar";
 import { habitFromDto } from "@/lib/habit-mapper";
 import { useHabits } from "@/lib/habits-context";
 import { describeSchedule } from "@/lib/schedule";
+import { useShared } from "@/lib/shared-context";
 import { useApi } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
 import { BREAK_LEGEND, BREAK_STATUS_LABEL, LEGEND, STATUS_CLASS, STATUS_LABEL } from "./day-status";
@@ -35,6 +38,8 @@ const runRange = (r: StreakRun) => (r.from === r.to ? formatDay(r.from) : `${for
 export function HabitHistoryView({ id }: { id: string }) {
   const { version } = useHabits();
   const { user } = useAuth();
+  const { shares, status: sharedStatus } = useShared();
+  const share = shares.find((s) => s.habitId === id);
   const weekStartsOn = user?.weekStartsOn ?? 1;
   const [view, setView] = React.useState<View>("Month");
   // empty until the user moves: the server's "today" (in their time zone) decides the month to start on
@@ -90,15 +95,20 @@ export function HabitHistoryView({ id }: { id: string }) {
               </p>
             </div>
           </div>
-          <HabitCalendarDialog
-            habit={habit}
-            historyLink={false}
-            trigger={
-              <Button variant="outline">
-                <CalendarDays className="h-4 w-4" aria-hidden /> Edit days
-              </Button>
-            }
-          />
+          <div className="flex flex-wrap gap-2">
+            {!breaking && !share && sharedStatus === "ready" && (
+              <ShareDialog habits={[habit]} trigger={<Button variant="outline"><UserPlus className="h-4 w-4" aria-hidden /> Share</Button>} />
+            )}
+            <HabitCalendarDialog
+              habit={habit}
+              historyLink={false}
+              trigger={
+                <Button variant="outline">
+                  <CalendarDays className="h-4 w-4" aria-hidden /> Edit days
+                </Button>
+              }
+            />
+          </div>
         </header>
       </div>
 
@@ -108,6 +118,8 @@ export function HabitHistoryView({ id }: { id: string }) {
         <StatCard label="All time" value={rateText(allTime)} caption={`${plural(allTime.checkIns, breaking ? "clean day" : "check-in")} since ${formatDay(data.startDate)}`} />
         <StatCard label={String(data.year)} value={rateText(data.yearTotal)} caption={describeTally(data.yearTotal, breaking)} />
       </div>
+
+      {share && <SharedPanel key={share.id} share={share} />}
 
       <SectionCard title="History" description={breaking ? "Every day is clean unless you logged a slip" : "Skipped days and days off never count against you"}>
         <div className="flex flex-wrap items-center justify-between gap-3">

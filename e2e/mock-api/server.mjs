@@ -517,6 +517,115 @@ function seedHabits(u) {
   S.pauses = [{ id: "p1", from: addDays(TODAY, -9), to: addDays(TODAY, -8) }];
 }
 
+// ---------- shared habits (mirrors loop-server src/lib/shared.ts and services/shared.ts) ----------
+// S.shares: { id, weekly, since, members: [{ email, habitId }, { email, habitId }] }. S.invites: { id, token, email, habitId, expiresAt }.
+const sharesOf = (u) => (S.shares ??= []).filter((s) => s.members.some((x) => x.email === u.email));
+const invitesOf = (u) => (S.invites ??= []).filter((i) => i.email === u.email);
+const owner = (x) => { const u = S.users.get(x.email); return { u, h: u?.habits.find((h) => h.id === x.habitId) }; };
+const sideOf = (s, u) => ({ me: owner(s.members.find((x) => x.email === u.email)), friend: owner(s.members.find((x) => x.email !== u.email)) });
+function sharedDay(h, d, since, today) {
+  if (d < since) return "none";
+  if (h.dates.has(d)) return "done";
+  if (d > today) return "open";
+  const due = dueOn(h.schedule, d, h.dates, h.skips ?? NONE);
+  if (d === today && !(h.skips ?? NONE).has(d) && (due || h.schedule.type === "weekly")) return "open";
+  return due ? "missed" : "off";
+}
+function sharedWeek(h, d, since, today) {
+  const ws = startOfWeek(d); let done = 0;
+  for (let i = 0; i < 7; i++) { const x = addDays(ws, i); if (x >= since && x <= today && h.dates.has(x)) done++; }
+  return { done, target: weekTarget(h.schedule, h.skips ?? NONE, ws) };
+}
+function sharedStreak(a, b, s, today) {
+  const out = { unit: s.weekly ? "week" : "day", current: 0, best: 0, together: 0, counted: 0 };
+  const week = (h, ws) => { const { done, target } = sharedWeek(h, ws, s.since, today); return target === 0 && done === 0 ? "off" : done >= target ? "done" : addDays(ws, 6) >= today ? "open" : s.since > ws ? "off" : "missed"; };
+  for (let d = s.weekly ? startOfWeek(s.since) : s.since; d <= today; d = addDays(d, s.weekly ? 7 : 1)) {
+    const [x, y] = [a, b].map((h) => (s.weekly ? week(h, d) : sharedDay(h, d, s.since, today)));
+    if (x === "done" && y === "done") { out.current++; out.together++; out.counted++; out.best = Math.max(out.best, out.current); continue; }
+    if (x === "open" || y === "open" || (x === "off" && y === "off")) continue;
+    out.counted++;
+    if (x === "missed" || y === "missed") out.current = 0;
+  }
+  return out;
+}
+function shareDto(s, u, date = TODAY) {
+  const { me, friend } = sideOf(s, u);
+  return { id: s.id, habitId: me.h.id, habitName: me.h.name, since: s.since, friend: { name: friend.u.name, status: sharedDay(friend.h, date, s.since, TODAY), ...(s.weekly ? { week: sharedWeek(friend.h, date, s.since, TODAY) } : {}) }, streak: sharedStreak(me.h, friend.h, s, date) };
+}
+const inviteDto = (i) => ({ id: i.id, habitId: i.habitId, habitName: owner(i).h.name, expiresAt: i.expiresAt });
+const endSharing = (habitId) => { S.shares = (S.shares ?? []).filter((s) => !s.members.some((x) => x.habitId === habitId)); S.invites = (S.invites ?? []).filter((i) => i.habitId !== habitId); };
+const inWeek = () => new Date(Date.parse(`${TODAY}T06:30:00Z`) + 7 * 86400000).toISOString();
+function canShare(u) {
+  if (!u.emailVerified) throw new HttpError(403, "EMAIL_NOT_VERIFIED", "Verify your email first, then you can share habits.");
+  if (!(u.name ?? "").trim()) throw new HttpError(400, "NAME_REQUIRED", "Add your name first, so your friend knows who you are.");
+}
+const openInvite = (token) => { const i = (S.invites ?? []).find((x) => x.token === token); if (!i || !owner(i).h) throw new HttpError(404, "INVITE_GONE", "This invite has been used, was cancelled or has expired. Ask your friend for a new link."); return i; };
+function sharedRoute(m, path, q, body, need) {
+  let r;
+  if (path === "/api/v1/share-invites/preview" && m === "POST") {
+    const i = openInvite(body.token), { u, h } = owner(i);
+    return [200, { from: u.name, habit: { name: h.name, icon: h.icon ?? null, color: h.color ?? null, schedule: h.schedule, goal: h.goal ?? null }, expiresAt: i.expiresAt }];
+  }
+  const u = need();
+  if (path === "/api/v1/shared" && m === "GET") { const date = q.get("date") ?? TODAY; return [200, { shares: sharesOf(u).filter((s) => date === TODAY || s.since <= date).map((s) => shareDto(s, u, date)), invites: invitesOf(u).map(inviteDto) }]; }
+  if (path === "/api/v1/shared/invites" && m === "POST") {
+    canShare(u);
+    const h = u.habits.find((x) => x.id === body.habitId);
+    if (!h) throw new HttpError(404, "NOT_FOUND", "Habit not found");
+    if (isBreak(h)) throw bad("Habits to break can't be shared");
+    if (sharesOf(u).some((s) => s.members.some((x) => x.habitId === h.id))) throw new HttpError(409, "ALREADY_SHARED", "You already share this habit with a friend.");
+    S.invites = (S.invites ?? []).filter((i) => i.habitId !== h.id);
+    const i = { id: `i${S.nextId++}`, token: randomBytes(24).toString("hex"), email: u.email, habitId: h.id, expiresAt: inWeek() };
+    S.invites.push(i);
+    return [201, { ...inviteDto(i), token: i.token }];
+  }
+  if ((r = /^\/api\/v1\/shared\/invites\/([^/]+)$/.exec(path)) && m === "DELETE") {
+    if (!invitesOf(u).some((i) => i.id === r[1])) throw new HttpError(404, "NOT_FOUND", "Invite not found");
+    S.invites = S.invites.filter((i) => i.id !== r[1]); return [204];
+  }
+  if (path === "/api/v1/shared/join" && m === "POST") {
+    canShare(u);
+    const i = openInvite(body.token), from = owner(i);
+    if (i.email === u.email) throw new HttpError(409, "OWN_INVITE", "This is your own invite. Send it to a friend.");
+    let h = body.habitId && u.habits.find((x) => x.id === body.habitId);
+    if (body.habitId && !h) throw new HttpError(404, "NOT_FOUND", "Habit not found");
+    if (!h) u.habits.push((h = { id: `h${S.nextId++}`, name: from.h.name, group: body.group ?? "Anytime", time: body.time ?? null, schedule: from.h.schedule, goal: from.h.goal ?? null, icon: from.h.icon ?? null, color: from.h.color ?? null, reminders: [], amounts: new Map(), created: TODAY, dates: new Set() }));
+    S.invites = S.invites.filter((x) => x !== i);
+    const s = { id: `s${S.nextId++}`, weekly: h.schedule.type === "weekly", since: TODAY, members: [{ email: i.email, habitId: i.habitId }, { email: u.email, habitId: h.id }] };
+    (S.shares ??= []).push(s);
+    return [201, shareDto(s, u)];
+  }
+  if ((r = /^\/api\/v1\/shared\/([^/]+)$/.exec(path))) {
+    const s = sharesOf(u).find((x) => x.id === r[1]);
+    if (!s) throw new HttpError(404, "NOT_FOUND", "Shared habit not found");
+    if (m === "DELETE") { S.shares = S.shares.filter((x) => x !== s); return [204]; }
+    const { me, friend } = sideOf(s, u), days = [];
+    for (let n = 14; n >= 0; n--) { const date = addDays(TODAY, -n); if (date >= s.since) days.push({ date, me: sharedDay(me.h, date, s.since, TODAY), friend: sharedDay(friend.h, date, s.since, TODAY) }); }
+    return [200, { ...shareDto(s, u), days }];
+  }
+  return null;
+}
+/** Demo shares "Morning walk" with Ravi and "Gym" (3 a week) with Meera, has a link out for "Read 20 pages", and an invite from Kiran (token GOOD_TOKEN). */
+function seedShared(u, { invite = true } = {}) {
+  const friend = (email, name, h) => { S.users.set(email, { id: `u-${name}`, email, password: "password123", name, emailVerified: true, pendingEmail: null, timezone: "Asia/Kolkata", locale: "en", weekStartsOn: 1, reminderEnabled: true, reminderTime: "20:00", habits: [{ group: "Morning", time: "07:00", created: "2026-01-01", ...h }] }); };
+  u.name = "Asha";
+  const walk = u.habits.find((h) => h.id === "h1"), gym = u.habits.find((h) => h.id === "h3"), read = u.habits.find((h) => h.id === "h5");
+  Object.assign(walk, { name: "Morning walk", time: "07:00", icon: "footprints", dates: new Set(run(addDays(TODAY, -1), 21)) });
+  Object.assign(gym, { name: "Gym", group: "Evening", time: "18:00", icon: "dumbbell", dates: new Set([...Array(5)].flatMap((_, w) => [0, 2, 4].map((n) => addDays(TODAY, -n - 7 * w)))) });
+  gym.dates.delete(addDays(TODAY, -4));
+  read.icon = "book-open";
+  const ravi = new Set(run(TODAY, 15)); ravi.delete(addDays(TODAY, -10)); ravi.delete(addDays(TODAY, -6));
+  friend("ravi@loop.local", "Ravi", { id: "f1", name: "Walk", schedule: { type: "daily" }, dates: ravi, skips: new Set([addDays(TODAY, -6)]) });
+  friend("meera@loop.local", "Meera", { id: "f2", name: "Gym", schedule: { type: "weekly", times: 3 }, dates: new Set([1, 8, 10, 12, 15, 17, 19, 22, 24, 26].map((n) => addDays(TODAY, -n))) });
+  friend("kiran@loop.local", "Kiran", { id: "f3", name: "Stretch for 5 minutes", icon: "sun", color: "amber", schedule: { type: "daily" }, dates: new Set() });
+  S.shares = [
+    { id: "s1", weekly: false, since: addDays(TODAY, -14), members: [{ email: u.email, habitId: "h1" }, { email: "ravi@loop.local", habitId: "f1" }] },
+    { id: "s2", weekly: true, since: addDays(startOfWeek(TODAY), -21), members: [{ email: "meera@loop.local", habitId: "f2" }, { email: u.email, habitId: "h3" }] },
+  ];
+  S.invites = [{ id: "i2", token: GOOD_TOKEN, email: "kiran@loop.local", habitId: "f3", expiresAt: inWeek() }];
+  if (invite) S.invites.push({ id: "i1", token: "unused", email: u.email, habitId: "h5", expiresAt: inWeek() });
+}
+
 // ---------- sleep (a simpler copy of loop-server src/lib/sleep.ts: limits, goal, the main stats) ----------
 const SLEEP_MAX = 4;
 const t12 = (v) => { const h = Number(v.slice(0, 2)); return `${h % 12 || 12}:${v.slice(3, 5)} ${h < 12 ? "AM" : "PM"}`; };
@@ -1178,6 +1287,7 @@ async function route(req, res, url, user) {
   for (const p of ["reset-password", "verify-email", "confirm-email-change", "unsubscribe-reminders", "unsubscribe-weekly"]) {
     if (m === "POST" && path === `/api/v1/auth/${p}`) {
       if (body.token !== GOOD_TOKEN) throw new HttpError(400, "INVALID_TOKEN", p.startsWith("unsubscribe") ? "This unsubscribe link is invalid." : "This link is invalid or has expired.");
+      if (p === "verify-email" && user) user.emailVerified = true;
       if (p === "reset-password" && (body.password ?? "").length < 8) throw bad("Use at least 8 characters");
       return [204];
     }
@@ -1333,7 +1443,7 @@ async function route(req, res, url, user) {
       else if (!h.time) throw bad("Pick a time, or choose Anytime");
       return [200, dto(h)];
     }
-    if (m === "DELETE") { user.habits = user.habits.filter((x) => x !== h); (user.archived ??= []).unshift(Object.assign(h, { archivedAt: new Date().toISOString() })); return [204]; }
+    if (m === "DELETE") { endSharing(h.id); user.habits = user.habits.filter((x) => x !== h); (user.archived ??= []).unshift(Object.assign(h, { archivedAt: new Date().toISOString() })); return [204]; }
   }
   if ((r = /^\/api\/v1\/habits\/([^/]+)\/history$/.exec(path)) && m === "GET") {
     need(); const h = habitById(r[1]); const year = Number(q.get("year") ?? TODAY.slice(0, 4));
@@ -1439,6 +1549,9 @@ async function route(req, res, url, user) {
   if (path === "/__test/tasks-seed") { seedTasks(S.users.get("demo@loop.local")); return [200, { ok: true }]; }
   if (path.startsWith("/api/v1/tasks")) { const out = await taskRoute(m, path, q, body, need()); if (out) return out; }
   if (path === "/__test/break-seed") { const u = S.users.get("demo@loop.local"); seedBreak(u); return [200, { ok: true }]; }
+  // body.unverified: the demo account hasn't confirmed its email. body.noName: it has no name yet.
+  if (path === "/__test/shared-seed") { const u = S.users.get("demo@loop.local"); seedShared(u, body); if (body.unverified) u.emailVerified = false; if (body.noName) u.name = null; return [200, { ok: true }]; }
+  if (path.startsWith("/api/v1/shared") || path.startsWith("/api/v1/share-invites")) { const out = sharedRoute(m, path, q, body, need); if (out) return out; }
   if (path === "/__test/habits-seed") { const u = S.users.get("demo@loop.local"); seedHabits(u); return [200, { ok: true }]; }
   if (path === "/__test/sleep-seed") { const u = S.users.get("demo@loop.local"); seedSleep(u); return [200, { ok: true }]; }
   if (path === "/__test/mood-seed") { seedMood(S.users.get("demo@loop.local"), body); return [200, { ok: true }]; }

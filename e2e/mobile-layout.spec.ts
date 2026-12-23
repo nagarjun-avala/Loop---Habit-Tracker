@@ -41,6 +41,23 @@ for (const width of [320, 360, 390]) {
       }
     }
 
+    test("shared habits fit the screen: Today, history, Settings, the dialog and an invite", async ({ signedIn: page, request }) => {
+      await request.post("http://localhost:4000/__test/shared-seed", { data: {} });
+      for (const [path, ready] of [["/", "Ravi did it"], ["/habits/h1", "With Ravi"], ["/settings", "With Ravi since 8 Nov 2026"], ["/join?token=good-token-0123456789abcdef", "Join Kiran"]] as const) {
+        await page.goto(path);
+        await expect(page.getByText(ready)).toBeVisible();
+        expect(await sidewaysOverflow(page), path).toBeLessThanOrEqual(0);
+      }
+      await page.goto("/settings");
+      await page.getByRole("button", { name: "Share a habit" }).click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByRole("button", { name: "Create invite link" }).click();
+      await expect(dialog.getByRole("button", { name: "Copy" })).toBeVisible();
+      const box = await settled(dialog);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(await dialog.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+    });
+
     test("the weekly review and its cards on Today fit the screen", async ({ signedIn: page, request }) => {
       await request.post("http://localhost:4000/__test/review-seed");
       await openToday(page);

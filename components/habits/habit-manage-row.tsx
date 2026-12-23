@@ -1,11 +1,14 @@
 import * as React from "react";
-import { Bell, CalendarDays, GripVertical, Pencil, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { Bell, CalendarDays, GripVertical, Pencil, Trash2, UserPlus, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { describeSchedule, streakLabel } from "@/lib/schedule";
 import { formatTimeInput } from "@/lib/time";
 import { formatShortDate } from "@/lib/calendar";
 import type { Habit } from "@/lib/types";
+import { useShared } from "@/lib/shared-context";
 import { cn } from "@/lib/utils";
+import { ShareDialog } from "@/components/shared/share-dialog";
 import { DeleteHabitDialog } from "./delete-habit-dialog";
 import { HabitBadge } from "./habit-badge";
 import { HabitCalendarDialog } from "./habit-calendar-dialog";
@@ -13,7 +16,7 @@ import { HABIT_COLUMNS } from "./habit-columns";
 import { HabitFormDialog } from "./habit-form-dialog";
 import { StreakDots } from "./streak-dots";
 
-const ICON_BUTTON = "h-10 w-10 max-[359px]:h-9 max-[359px]:w-9 md:h-11 md:w-11";
+const ICON_BUTTON = "h-10 w-10 max-[359px]:h-9 max-[359px]:w-9 md:h-11 md:w-11 lg:max-xl:h-9 lg:max-xl:w-9";
 
 /** What a sortable list hands a row for its drag handle. */
 export type DragHandleProps = React.HTMLAttributes<HTMLElement> & { ref: (el: HTMLElement | null) => void };
@@ -30,6 +33,8 @@ interface HabitManageRowProps {
 export function HabitManageRow({ habit, dragHandle, dragging, style, ref }: HabitManageRowProps) {
   const schedule = describeSchedule(habit.schedule);
   const reminderList = habit.reminders.map(formatTimeInput).join(", ");
+  const { shares, status: sharedStatus } = useShared();
+  const share = shares.find((s) => s.habitId === habit.id);
   const { ref: handleRef, ...handleProps } = dragHandle ?? {};
   return (
     <li
@@ -71,6 +76,8 @@ export function HabitManageRow({ habit, dragHandle, dragging, style, ref }: Habi
                 <span className="sr-only">Reminders at</span> {reminderList}
               </span>
             )}
+            {/* phones have no room for a fourth button: a shared habit says so here, and sharing starts from its history or Settings */}
+            {share && <span className="sm:hidden"> · With {share.friend.name}</span>}
           </p>
         </div>
       </div>
@@ -78,6 +85,22 @@ export function HabitManageRow({ habit, dragHandle, dragging, style, ref }: Habi
       <StreakDots history={habit.history} slips={habit.kind === "break"} className="hidden xl:flex" />
       <p className="hidden text-right text-sm font-semibold text-success sm:block">{streakLabel(habit)}</p>
       <div className="flex shrink-0 justify-end">
+        {share ? (
+          <Button asChild variant="ghost" size="icon" className={cn(ICON_BUTTON, "text-success max-sm:hidden")}>
+            <Link href={`/habits/${habit.id}#shared`} aria-label={`${habit.name} is shared with ${share.friend.name}`} title={`Shared with ${share.friend.name}`}>
+              <Users className="h-4 w-4" aria-hidden />
+            </Link>
+          </Button>
+        ) : habit.kind !== "break" && sharedStatus === "ready" && (
+          <ShareDialog
+            habits={[habit]}
+            trigger={
+              <Button variant="ghost" size="icon" className={cn(ICON_BUTTON, "max-sm:hidden")} aria-label={`Share ${habit.name} with a friend`} title="Share with a friend">
+                <UserPlus className="h-4 w-4" aria-hidden />
+              </Button>
+            }
+          />
+        )}
         <HabitCalendarDialog
           habit={habit}
           trigger={
@@ -96,6 +119,7 @@ export function HabitManageRow({ habit, dragHandle, dragging, style, ref }: Habi
         />
         <DeleteHabitDialog
           habit={habit}
+          friend={share?.friend.name}
           trigger={
             <Button variant="ghost" size="icon" className={ICON_BUTTON} aria-label={`Delete ${habit.name}`}>
               <Trash2 className="h-4 w-4" aria-hidden />

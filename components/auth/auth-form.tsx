@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/lib/auth-context";
+import { afterSignIn } from "@/lib/pending-invite";
 import { TwoStepForm } from "./two-step-form";
 
 const COPY = {
@@ -44,7 +45,7 @@ export function AuthForm({ mode }: { mode: keyof typeof COPY }) {
           return;
         }
       } else await register({ email: email.trim(), password, name: name.trim() || undefined });
-      router.replace("/");
+      router.replace(afterSignIn());
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong. Try again.");
       setSubmitting(false);
@@ -55,7 +56,7 @@ export function AuthForm({ mode }: { mode: keyof typeof COPY }) {
     return (
       <Card className="w-full max-w-sm">
         <TwoStepForm
-          onDone={() => router.replace("/")}
+          onDone={() => router.replace(afterSignIn())}
           onCancel={() => {
             setNeedsCode(false);
             setPassword("");

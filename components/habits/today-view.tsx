@@ -16,6 +16,7 @@ import { groupOrder } from "@/lib/constants";
 import { counts, isRestDay } from "@/lib/schedule";
 import { useHabits } from "@/lib/habits-context";
 import { useSettings } from "@/lib/settings-context";
+import { useSharedOn } from "@/lib/shared-context";
 import { useApi } from "@/lib/use-api";
 import { useDayHabits } from "@/lib/use-day-habits";
 import { useNow } from "@/lib/use-now";
@@ -44,6 +45,7 @@ export function TodayView() {
   const date = picked ?? today;
 
   const day = useDayHabits(date);
+  const shared = useSharedOn(date);
   const week = useApi<WeekResponse>(date ? `/analytics/week?date=${anchor ?? date}` : null, version);
   const overview = useApi<Overview>("/analytics/overview", version);
 
@@ -138,8 +140,8 @@ export function TodayView() {
                 <p className="py-6 text-sm text-muted-foreground">No habits existed on this day yet.</p>
               ) : (
                 <>
-                  {groupOrder.map((g) => <HabitGroup key={g} title={g} habits={listed.filter((h) => h.group === g)} onToggle={day.toggle} onAmount={day.setAmount} onSkip={day.toggleSkip} onNote={day.setNote} />)}
-                  <HabitGroup title={isPast ? "Not scheduled that day" : "Not scheduled today"} habits={rest} onToggle={day.toggle} onAmount={day.setAmount} onNote={day.setNote} />
+                  {groupOrder.map((g) => <HabitGroup key={g} title={g} habits={listed.filter((h) => h.group === g)} onToggle={day.toggle} onAmount={day.setAmount} onSkip={day.toggleSkip} onNote={day.setNote} shared={shared} past={isPast} />)}
+                  <HabitGroup title={isPast ? "Not scheduled that day" : "Not scheduled today"} habits={rest} onToggle={day.toggle} onAmount={day.setAmount} onNote={day.setNote} shared={shared} past={isPast} />
                   {breaking.length > 0 && (
                     <section aria-label="Breaking">
                       <h3 className="mb-1.5 mt-[18px] text-[15px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Breaking</h3>
