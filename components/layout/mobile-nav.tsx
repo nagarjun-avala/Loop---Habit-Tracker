@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
-import { navItems } from "./nav-items";
+import { isActive, navItems } from "./nav-items";
 
 export function MobileNav() {
   const pathname = usePathname();
@@ -11,7 +11,7 @@ export function MobileNav() {
   return (
     <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-6 border-t border-sidebar-border bg-sidebar pb-[env(safe-area-inset-bottom)] md:hidden">
       {navItems.map(({ label, href, icon: Icon }) => {
-        const active = pathname === href;
+        const active = isActive(href, pathname);
         return (
           <Link
             key={href}

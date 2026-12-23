@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/layout/page-header";
 import { TodayHabitsSkeleton } from "@/components/skeletons/page-skeletons";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { ReviewTodayCards } from "@/components/review/today-cards";
 import type { Overview, WeekResponse } from "@/lib/api-types";
 import { addDaysISO, formatLongDate, formatShortDate } from "@/lib/calendar";
 import { describeDelta } from "@/lib/compare";
@@ -103,6 +104,7 @@ export function TodayView() {
 
       {!longest ? (
         <div className="flex flex-col gap-6">
+          {today && !isPast && <ReviewTodayCards today={today} />}
           {today && <TodayTasksCard date={date} />}
           <EmptyState
             icon={CircleCheck}
@@ -112,9 +114,12 @@ export function TodayView() {
           />
         </div>
       ) : (
-        // Mood sits right under the week strip on a phone, and at the top of the side column on wider screens
+        // Last week's review, this week's focus and mood sit right under the week strip on a phone, and at the top of the side column on wider screens
         <div className="grid grid-cols-1 items-start gap-x-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:grid-rows-[auto_1fr]">
-          {today && settings.moodEnabled && <MoodCard key={date} date={date} today={today} className="mb-6 lg:col-start-2" />}
+          <div className="flex min-w-0 flex-col lg:col-start-2">
+            {today && !isPast && <ReviewTodayCards today={today} className="mb-6" />}
+            {today && settings.moodEnabled && <MoodCard key={date} date={date} today={today} className="mb-6" />}
+          </div>
           <div className="mb-6 flex min-w-0 flex-col gap-6 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:mb-0">
             {today && <TodayTasksCard date={date} />}
             <Card className="px-5 pb-5 pt-3 md:px-7">

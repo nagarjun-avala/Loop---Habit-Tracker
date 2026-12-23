@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 
 import { BarChart3, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -72,6 +73,7 @@ function AnalyticsContent({ habits }: { habits: Habit[] }) {
           <div className="min-h-[230px]">
             {!week.data && !week.error ? <WeeklyBarsSkeleton /> : <WeeklyBars days={week.data?.days ?? []} />}
           </div>
+          <Link href="/review" className="mt-4 inline-block rounded-md text-sm font-semibold text-success hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Look back at your last week →</Link>
         </SectionCard>
         <SectionCard title="Consistency" description="The last 12 weeks, day by day">
           {!heat.data && !heat.error ? <HeatmapSkeleton /> : <Heatmap levels={levels} />}
