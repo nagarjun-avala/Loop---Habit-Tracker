@@ -1,5 +1,5 @@
 import { NotebookPen, SkipForward, Undo2 } from "lucide-react";
-import { describeSchedule, isRestDay, streakLabel } from "@/lib/schedule";
+import { goalText, describeSchedule, isRestDay, streakLabel } from "@/lib/schedule";
 import type { ShareDto } from "@/lib/api-types";
 import type { Habit } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -9,6 +9,7 @@ import { HabitBadge } from "./habit-badge";
 import { HabitCheck } from "./habit-check";
 import { NoteDialog } from "./note-dialog";
 import { StreakDots } from "./streak-dots";
+import { tr } from "@/lib/i18n";
 
 interface HabitRowProps {
   habit: Habit;
@@ -24,14 +25,16 @@ interface HabitRowProps {
   past?: boolean;
 }
 
+const thisWeek = (done: number | undefined, total: number) => tr("{done} of {total} this week", { done: done ?? 0, total });
+
 /** Second line under the name: time, plus how often it's expected (when that isn't simply every day). */
 function detail(h: Habit) {
   if (h.goal) {
-    const goal = `Goal ${h.goal.target}${h.goal.unit ? ` ${h.goal.unit}` : ""}`;
-    if (h.schedule.type === "weekly") return `${goal} · ${h.weekDone ?? 0} of ${h.weekTarget ?? h.schedule.times} this week`;
+    const goal = tr("Goal {goal}", { goal: goalText(h.goal) });
+    if (h.schedule.type === "weekly") return `${goal} · ${thisWeek(h.weekDone, h.weekTarget ?? h.schedule.times)}`;
     return h.schedule.type === "days" || h.schedule.type === "custom" ? `${goal} · ${describeSchedule(h.schedule)}` : goal;
   }
-  if (h.schedule.type === "weekly") return `${h.weekDone ?? 0} of ${h.weekTarget ?? h.schedule.times} this week`;
+  if (h.schedule.type === "weekly") return thisWeek(h.weekDone, h.weekTarget ?? h.schedule.times);
   if (h.schedule.type === "days" || h.schedule.type === "custom") return describeSchedule(h.schedule);
   return null;
 }
@@ -46,14 +49,14 @@ export function HabitRow({ habit, onToggle, onAmount, onSkip, onNote, share, pas
     <li className={cn("flex items-center gap-x-3 border-b border-muted py-2.5 last:border-0 md:gap-x-4", share && "flex-wrap gap-y-1")}>
       <HabitCheck
         checked={habit.done}
-        label={`Mark ${habit.name} ${habit.done ? "incomplete" : "done"}`}
+        label={habit.done ? tr("Mark {name} incomplete", { name: habit.name }) : tr("Mark {name} done", { name: habit.name })}
         onToggle={() => onToggle(habit.id)}
       />
       <HabitBadge name={habit.name} icon={habit.icon} color={habit.color} className={cn("max-[359px]:hidden lg:max-xl:hidden", rest && "opacity-60")} />
       <div className="min-w-0 flex-1">
         <p className={cn("text-base font-medium", (habit.done || rest) && "text-muted-foreground", habit.done && "line-through")}>{habit.name}</p>
         <p className="text-sm text-muted-foreground">
-          {habit.skipped ? "Skipped" : [habit.time, detail(habit)].filter(Boolean).join(" · ") || "Any time"}
+          {habit.skipped ? tr("Skipped") : [habit.time, detail(habit)].filter(Boolean).join(" · ") || tr("Any time")}
           {/* phones: the streak goes here, on the second line, instead of taking width from the name */}
           <span className={cn("whitespace-nowrap font-semibold sm:hidden", rest ? "text-muted-foreground" : "text-success")}> · {streakLabel(habit)}</span>
         </p>
@@ -68,8 +71,8 @@ export function HabitRow({ habit, onToggle, onAmount, onSkip, onNote, share, pas
           <button
             type="button"
             onClick={() => onSkip(habit.id)}
-            aria-label={habit.skipped ? `Undo skip for ${habit.name}` : `Skip ${habit.name} for this day`}
-            title={habit.skipped ? "Undo skip" : "Skip this day (keeps your streak)"}
+            aria-label={habit.skipped ? tr("Undo skip for {name}", { name: habit.name }) : tr("Skip {name} for this day", { name: habit.name })}
+            title={habit.skipped ? tr("Undo skip") : tr("Skip this day (keeps your streak)")}
             className={ICON_BUTTON}
           >
             {habit.skipped ? <Undo2 className="h-4 w-4" aria-hidden /> : <SkipForward className="h-4 w-4" aria-hidden />}
@@ -85,8 +88,8 @@ export function HabitRow({ habit, onToggle, onAmount, onSkip, onNote, share, pas
             trigger={
               <button
                 type="button"
-                aria-label={habit.note ? `Edit note for ${habit.name}` : `Add a note to ${habit.name}`}
-                title={habit.note ? "Edit note" : "Add a note"}
+                aria-label={habit.note ? tr("Edit note for {name}", { name: habit.name }) : tr("Add a note to {name}", { name: habit.name })}
+                title={habit.note ? tr("Edit note") : tr("Add a note")}
                 className={cn(ICON_BUTTON, habit.note && "text-primary")}
               >
                 <NotebookPen className="h-4 w-4" aria-hidden />

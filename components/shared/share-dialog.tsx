@@ -16,6 +16,7 @@ import { useShared } from "@/lib/shared-context";
 import type { Habit } from "@/lib/types";
 import { ResendVerification } from "./resend-verification";
 import { WhatFriendsSee } from "./what-friends-see";
+import { tr } from "@/lib/i18n";
 
 interface ShareDialogProps {
   /** The habit to share, or several to pick from. */
@@ -56,7 +57,7 @@ export function ShareDialog({ habits, trigger }: ShareDialogProps) {
   const create = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!habit) return;
-    if (needsName && !name.trim()) return setError("Add your name, so your friend knows who you are.");
+    if (needsName && !name.trim()) return setError(tr("Add your name, so your friend knows who you are."));
     setBusy(true);
     setError(undefined);
     try {
@@ -65,7 +66,7 @@ export function ShareDialog({ habits, trigger }: ShareDialogProps) {
       setMade(await api.post<Made>("/shared/invites", { habitId: habit.id }));
       reload();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn’t make a link. Try again.");
+      setError(err instanceof Error ? err.message : tr("Couldn’t make a link. Try again."));
     } finally {
       setBusy(false);
     }
@@ -88,48 +89,48 @@ export function ShareDialog({ habits, trigger }: ShareDialogProps) {
         ) : user && !user.emailVerified ? (
           <>
             <DialogHeader>
-              <DialogTitle className="pr-8">Verify your email first</DialogTitle>
-              <DialogDescription>Sharing needs a confirmed address, so we can tell you when a friend joins. Open the link we sent to {user.email}.</DialogDescription>
+              <DialogTitle className="pr-8">{tr("Verify your email first")}</DialogTitle>
+              <DialogDescription>{tr("Sharing needs a confirmed address, so we can tell you when a friend joins. Open the link we sent to {email}.", { email: user.email })}</DialogDescription>
             </DialogHeader>
             <ResendVerification />
           </>
         ) : (
           <form onSubmit={create} noValidate>
             <DialogHeader>
-              <DialogTitle className="break-words pr-8">{habits.length > 1 ? "Share a habit" : `Share ${habit.name}`}</DialogTitle>
-              <DialogDescription>Invite one friend to do this habit too. You each keep your own copy and build a streak together.</DialogDescription>
+              <DialogTitle className="break-words pr-8">{habits.length > 1 ? tr("Share a habit") : tr("Share {name}", { name: habit.name })}</DialogTitle>
+              <DialogDescription>{tr("Invite one friend to do this habit too. You each keep your own copy and build a streak together.")}</DialogDescription>
             </DialogHeader>
             <div className="flex flex-col gap-4">
               {habits.length > 1 && (
-                <Field label="Habit" htmlFor={`${ids}-habit`}>
+                <Field label={tr("Habit")} htmlFor={`${ids}-habit`}>
                   <select id={`${ids}-habit`} value={habit.id} onChange={(e) => setPickedId(e.target.value)} className="h-11 w-full rounded-xl border border-input bg-card px-3 text-[15px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     {habits.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
                   </select>
                 </Field>
               )}
               {needsName && (
-                <Field label="Your name, as your friend will see it" htmlFor={`${ids}-name`}>
+                <Field label={tr("Your name, as your friend will see it")} htmlFor={`${ids}-name`}>
                   <Input id={`${ids}-name`} autoComplete="given-name" maxLength={30} value={name} onChange={(e) => setName(e.target.value)} />
                 </Field>
               )}
-              <WhatFriendsSee from="from the day they join" />
+              <WhatFriendsSee joining={false} />
               {waiting && (
                 <p className="rounded-2xl bg-accent px-4 py-3 text-sm text-accent-foreground">
-                  You made a link on this habit that nobody has used yet. It works until {formatInstantDay(waiting.expiresAt)}. A new link replaces it.
+                  {tr("You made a link on this habit that nobody has used yet. It works until {date}. A new link replaces it.", { date: formatInstantDay(waiting.expiresAt) })}
                 </p>
               )}
             </div>
             {error && <p role="alert" className="mt-3 text-sm text-red-600 dark:text-red-400">{error}</p>}
             <DialogFooter>
               {waiting ? (
-                <Button type="button" variant="outline" className="text-red-700 dark:text-red-400" disabled={busy} onClick={() => void cancel(waiting.id)}>Cancel invite</Button>
+                <Button type="button" variant="outline" className="text-red-700 dark:text-red-400" disabled={busy} onClick={() => void cancel(waiting.id)}>{tr("Cancel invite")}</Button>
               ) : (
                 <DialogClose asChild>
-                  <Button type="button" variant="outline" disabled={busy}>Cancel</Button>
+                  <Button type="button" variant="outline" disabled={busy}>{tr("Cancel")}</Button>
                 </DialogClose>
               )}
               <Button type="submit" disabled={busy}>
-                <Link2 className="h-4 w-4" aria-hidden /> {busy ? "Making a link…" : waiting ? "Make a new link" : "Create invite link"}
+                <Link2 className="h-4 w-4" aria-hidden /> {busy ? tr("Making a link…") : waiting ? tr("Make a new link") : tr("Create invite link")}
               </Button>
             </DialogFooter>
           </form>
@@ -148,25 +149,25 @@ function InviteReady({ invite, busy, onCancel }: { invite: Made; busy: boolean; 
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(url);
-      setMessage("Link copied.");
+      setMessage(tr("Link copied."));
     } catch {
       input.current?.select();
-      setMessage("Press and hold the link to copy it.");
+      setMessage(tr("Press and hold the link to copy it."));
     }
   };
 
   return (
     <>
       <DialogHeader>
-        <DialogTitle className="pr-8">Send this to your friend</DialogTitle>
+        <DialogTitle className="pr-8">{tr("Send this to your friend")}</DialogTitle>
         <DialogDescription>
-          The first person to open it and join shares {invite.habitName} with you, so send it to one friend only. It works until {formatInstantDay(invite.expiresAt)}.
+          {tr("The first person to open it and join shares {habit} with you, so send it to one friend only. It works until {date}.", { habit: invite.habitName, date: formatInstantDay(invite.expiresAt) })}
         </DialogDescription>
       </DialogHeader>
       <div className="flex gap-2">
-        <Input ref={input} readOnly aria-label="Invite link" value={url} onFocus={(e) => e.target.select()} className="min-w-0 flex-1 text-sm" />
+        <Input ref={input} readOnly aria-label={tr("Invite link")} value={url} onFocus={(e) => e.target.select()} className="min-w-0 flex-1 text-sm" />
         <Button type="button" onClick={() => void copy()} className="shrink-0 px-4">
-          {message === "Link copied." ? <Check className="h-4 w-4" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />} Copy
+          {message === tr("Link copied.") ? <Check className="h-4 w-4" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />} {tr("Copy")}
         </Button>
       </div>
       {canShare && (
@@ -175,17 +176,17 @@ function InviteReady({ invite, busy, onCancel }: { invite: Made; busy: boolean; 
           variant="outline"
           className="mt-3 w-full"
           // closing the phone's share sheet rejects; there's nothing to report
-          onClick={() => void navigator.share({ title: "Loop", text: `Do “${invite.habitName}” with me on Loop:`, url }).catch(() => undefined)}
+          onClick={() => void navigator.share({ title: "Loop", text: tr("Do “{habit}” with me on Loop:", { habit: invite.habitName }), url }).catch(() => undefined)}
         >
-          <Share2 className="h-4 w-4" aria-hidden /> Share…
+          <Share2 className="h-4 w-4" aria-hidden /> {tr("Share…")}
         </Button>
       )}
       <p role="status" className="mt-3 text-sm font-semibold text-success empty:hidden">{message}</p>
-      <p className="mt-3 text-sm text-muted-foreground">Copy it now: for safety, Loop doesn’t show a link twice. We’ll email you when they join.</p>
+      <p className="mt-3 text-sm text-muted-foreground">{tr("Copy it now: for safety, Loop doesn’t show a link twice. We’ll email you when they join.")}</p>
       <DialogFooter className="sm:justify-between">
-        <Button type="button" variant="outline" className="text-red-700 dark:text-red-400" disabled={busy} onClick={onCancel}>Cancel invite</Button>
+        <Button type="button" variant="outline" className="text-red-700 dark:text-red-400" disabled={busy} onClick={onCancel}>{tr("Cancel invite")}</Button>
         <DialogClose asChild>
-          <Button type="button">Done</Button>
+          <Button type="button">{tr("Done")}</Button>
         </DialogClose>
       </DialogFooter>
     </>

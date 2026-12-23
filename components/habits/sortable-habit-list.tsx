@@ -17,6 +17,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { useHabits } from "@/lib/habits-context";
 import type { Habit, TimeOfDay } from "@/lib/types";
 import { HabitManageRow, type DragHandleProps } from "./habit-manage-row";
+import { tr } from "@/lib/i18n";
 
 // rows only move up and down
 const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
@@ -30,14 +31,15 @@ export function SortableHabitList({ group, habits }: { group: TimeOfDay; habits:
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
   const ids = habits.map((h) => h.id);
-  const nameOf = (id: string | number) => habits.find((h) => h.id === id)?.name ?? "habit";
-  const place = (id: string | number | undefined) => `${ids.indexOf(String(id)) + 1} of ${ids.length}`;
+  const nameOf = (id: string | number) => habits.find((h) => h.id === id)?.name ?? tr("habit");
+  const place = (id: string | number | undefined) => tr("{done} of {total}", { done: ids.indexOf(String(id)) + 1, total: ids.length });
 
+  const moved = (active: string | number, over?: string | number) => ({ name: nameOf(active), place: place(over ?? active) });
   const announcements: Announcements = {
-    onDragStart: ({ active }) => `Picked up ${nameOf(active.id)}. It is at position ${place(active.id)} in ${group}.`,
-    onDragOver: ({ active, over }) => (over ? `${nameOf(active.id)} moved to position ${place(over.id)}.` : undefined),
-    onDragEnd: ({ active, over }) => (over ? `${nameOf(active.id)} dropped at position ${place(over.id)}.` : `${nameOf(active.id)} dropped.`),
-    onDragCancel: ({ active }) => `Moving ${nameOf(active.id)} was cancelled.`,
+    onDragStart: ({ active }) => tr("Picked up {name}. It is at position {place} in {group}.", { ...moved(active.id), group: tr(group) }),
+    onDragOver: ({ active, over }) => (over ? tr("{name} moved to position {place}.", moved(active.id, over.id)) : undefined),
+    onDragEnd: ({ active, over }) => (over ? tr("{name} dropped at position {place}.", moved(active.id, over.id)) : tr("{name} dropped.", { name: nameOf(active.id) })),
+    onDragCancel: ({ active }) => tr("Moving {name} was cancelled.", { name: nameOf(active.id) }),
   };
 
   const onDragEnd = ({ active, over }: DragEndEvent) => {
@@ -59,7 +61,7 @@ export function SortableHabitList({ group, habits }: { group: TimeOfDay; habits:
       accessibility={{
         announcements,
         screenReaderInstructions: {
-          draggable: "To move this habit, press space or enter, use the up and down arrow keys, then press space or enter again to drop it. Press escape to cancel.",
+          draggable: tr("To move this habit, press space or enter, use the up and down arrow keys, then press space or enter again to drop it. Press escape to cancel."),
         },
       }}
     >

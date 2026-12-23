@@ -1,6 +1,7 @@
 "use client";
 
 import { api } from "./api";
+import { msgs, tr } from "@/lib/i18n";
 
 export type Period = "month" | "year";
 
@@ -56,7 +57,7 @@ function loadCheckout(): Promise<void> {
     s.onerror = () => {
       loading = null;
       s.remove();
-      reject(new Error("Couldn’t open the payment window. Check your connection and try again."));
+      reject(new Error(tr("Couldn’t open the payment window. Check your connection and try again.")));
     };
     document.body.appendChild(s);
   });
@@ -71,19 +72,19 @@ export class PaymentCancelled extends Error {}
  */
 export async function payForPlus(period: Period): Promise<Billing> {
   const [started] = await Promise.all([api.post<Started>("/billing/subscribe", { period }), loadCheckout()]);
-  if (!window.Razorpay) throw new Error("Couldn’t open the payment window. Try again.");
+  if (!window.Razorpay) throw new Error(tr("Couldn’t open the payment window. Try again."));
   const paid = await new Promise<CheckoutSuccess>((resolve, reject) => {
     const checkout = new window.Razorpay!({
       key: started.keyId,
       subscription_id: started.subscriptionId,
       name: "Loop",
-      description: started.period === "year" ? "Loop Plus, yearly" : "Loop Plus, monthly",
+      description: started.period === "year" ? tr("Loop Plus, yearly") : tr("Loop Plus, monthly"),
       prefill: started.prefill,
       theme: { color: "#2F6B4F" },
       handler: resolve,
-      modal: { ondismiss: () => reject(new PaymentCancelled("Payment cancelled")) },
+      modal: { ondismiss: () => reject(new PaymentCancelled(tr("Payment cancelled"))) },
     });
-    checkout.on("payment.failed", (r) => reject(new Error(r.error?.description || "The payment didn’t go through. Nothing was charged.")));
+    checkout.on("payment.failed", (r) => reject(new Error(r.error?.description || tr("The payment didn’t go through. Nothing was charged."))));
     checkout.open();
   });
   return api.post<Billing>("/billing/confirm", {
@@ -93,4 +94,4 @@ export async function payForPlus(period: Period): Promise<Billing> {
   });
 }
 
-export const PLUS_FEATURES = ["A year of habit and sleep analytics", "Fuller water calculator (heat, altitude, training, caffeine, food)"];
+export const PLUS_FEATURES = msgs("A year of habit and sleep analytics", "Fuller water calculator (heat, altitude, training, caffeine, food)");

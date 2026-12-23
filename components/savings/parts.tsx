@@ -5,6 +5,7 @@ import { Check } from "lucide-react";
 import { HABIT_COLORS, type HabitColor } from "@/lib/habit-look";
 import { GOAL_ICONS, PACE_LABEL, type GoalIcon, type Pace } from "@/lib/savings";
 import { cn } from "@/lib/utils";
+import { msg, tr } from "@/lib/i18n";
 
 const SIZES = { sm: ["h-7 w-7 rounded-lg", "h-3.5 w-3.5"], md: ["h-10 w-10 rounded-xl", "h-5 w-5"], lg: ["h-14 w-14 rounded-2xl", "h-6 w-6"] } as const;
 
@@ -19,7 +20,7 @@ export function GoalBadge({ icon, color, size = "md" }: { icon: GoalIcon; color:
 
 export function GoalBar({ name, percent, pace, className }: { name: string; percent: number; pace: Pace; className?: string }) {
   return (
-    <div className={cn("h-2.5 overflow-hidden rounded-full bg-muted", className)} role="progressbar" aria-label={`${name}: saved`} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
+    <div className={cn("h-2.5 overflow-hidden rounded-full bg-muted", className)} role="progressbar" aria-label={tr("{name}: saved", { name })} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
       <div className={cn("h-full rounded-full", pace === "behind" || pace === "late" ? "bg-amber-500" : "bg-primary dark:bg-success")} style={{ width: `${percent}%` }} />
     </div>
   );
@@ -31,7 +32,7 @@ export function PaceChip({ pace }: { pace: Pace }) {
   return (
     <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[13px] font-semibold", pace === "behind" || pace === "late" ? "bg-amber-100 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300" : "bg-accent text-success")}>
       {pace === "reached" && <Check className="h-3.5 w-3.5" aria-hidden />}
-      {label}
+      {tr(label)}
     </span>
   );
 }
@@ -39,15 +40,15 @@ export function PaceChip({ pace }: { pace: Pace }) {
 /** Month | Goals, at the top of both Money views. */
 export function MoneyTabs({ active, className }: { active: "month" | "goals"; className?: string }) {
   return (
-    <nav aria-label="Money" className={cn("grid grid-cols-2 gap-1 rounded-xl bg-muted p-1 text-sm", className)}>
-      {([["month", "/money", "Month"], ["goals", "/money/goals", "Goals"]] as const).map(([key, href, label]) => (
+    <nav aria-label={tr("Money")} className={cn("grid grid-cols-2 gap-1 rounded-xl bg-muted p-1 text-sm", className)}>
+      {([["month", "/money", msg("Month")], ["goals", "/money/goals", msg("Goals")]] as const).map(([key, href, label]) => (
         <Link
           key={key}
           href={href}
           aria-current={active === key ? "page" : undefined}
           className={cn("flex min-h-9 items-center justify-center rounded-lg px-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", active === key ? "bg-card font-semibold shadow-sm" : "text-muted-foreground hover:text-foreground")}
         >
-          {label}
+          {tr(label)}
         </Link>
       ))}
     </nav>

@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { api } from "@/lib/api";
 import { amountText, bumpMoney, currencySymbol, OVERALL, parseAmount, setMoneyMeta, type MoneyMeta } from "@/lib/money";
 import { CategoryBadge } from "./category-badge";
+import { tr } from "@/lib/i18n";
 
 /** Set the overall monthly budget and any per-category ones. An empty box means no budget. */
 export function BudgetsDialog({ open, onOpenChange, meta }: { open: boolean; onOpenChange: (o: boolean) => void; meta: MoneyMeta }) {
@@ -29,7 +30,7 @@ function BudgetsForm({ meta, onClose }: { meta: MoneyMeta; onClose: () => void }
     const changes: { category: string; amount: number | null }[] = [];
     for (const [key, text] of Object.entries(values)) {
       const amount = text.trim() === "" ? null : parseAmount(text);
-      if (text.trim() !== "" && amount === null) return setError("Budgets must be amounts above 0, with at most 2 decimals.");
+      if (text.trim() !== "" && amount === null) return setError(tr("Budgets must be amounts above 0, with at most 2 decimals."));
       if ((current.get(key) ?? null) !== amount) changes.push({ category: key, amount });
     }
     setBusy(true);
@@ -41,7 +42,7 @@ function BudgetsForm({ meta, onClose }: { meta: MoneyMeta; onClose: () => void }
       bumpMoney();
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn’t save the budgets. Try again.");
+      setError(err instanceof Error ? err.message : tr("Couldn’t save the budgets. Try again."));
     } finally {
       setBusy(false);
     }
@@ -53,7 +54,7 @@ function BudgetsForm({ meta, onClose }: { meta: MoneyMeta; onClose: () => void }
       <label htmlFor={`budget-${key}`} className={strong ? "flex-1 font-semibold" : "flex-1 text-[15px]"}>{label}</label>
       <span className="flex h-10 w-36 items-center gap-1.5 rounded-xl border border-input bg-card px-3 focus-within:ring-2 focus-within:ring-ring">
         <span className="text-muted-foreground" aria-hidden>{symbol}</span>
-        <input id={`budget-${key}`} inputMode="decimal" placeholder="No budget" value={values[key] ?? ""} onChange={(e) => setValues((v) => ({ ...v, [key]: e.target.value }))} className="w-full min-w-0 bg-transparent text-[15px] outline-none" />
+        <input id={`budget-${key}`} inputMode="decimal" placeholder={tr("No budget")} value={values[key] ?? ""} onChange={(e) => setValues((v) => ({ ...v, [key]: e.target.value }))} className="w-full min-w-0 bg-transparent text-[15px] outline-none" />
       </span>
     </li>
   );
@@ -61,17 +62,17 @@ function BudgetsForm({ meta, onClose }: { meta: MoneyMeta; onClose: () => void }
   return (
     <form onSubmit={save} noValidate>
       <DialogHeader>
-        <DialogTitle>Monthly budgets</DialogTitle>
-        <DialogDescription>Each runs from the 1st to the last day of the month. Leave a box empty for no budget. Bars turn amber at 80% and red at 100%.</DialogDescription>
+        <DialogTitle>{tr("Monthly budgets")}</DialogTitle>
+        <DialogDescription>{tr("Each runs from the 1st to the last day of the month. Leave a box empty for no budget. Bars turn amber at 80% and red at 100%.")}</DialogDescription>
       </DialogHeader>
       <ul className="-mt-1">
-        {row(OVERALL, "Overall (all spending)", <span className="h-7 w-7" aria-hidden />, true)}
+        {row(OVERALL, tr("Overall (all spending)"), <span className="h-7 w-7" aria-hidden />, true)}
         {cats.map((c) => row(c.key, c.name, <CategoryBadge icon={c.icon} color={c.color} size="sm" />))}
       </ul>
       {error && <p role="alert" className="mt-3 text-sm text-red-600 dark:text-red-400">{error}</p>}
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-        <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Save budgets"}</Button>
+        <Button type="button" variant="outline" onClick={onClose}>{tr("Cancel")}</Button>
+        <Button type="submit" disabled={busy}>{busy ? tr("Saving…") : tr("Save budgets")}</Button>
       </DialogFooter>
     </form>
   );

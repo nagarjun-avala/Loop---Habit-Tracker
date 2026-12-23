@@ -9,6 +9,8 @@ import { Switch } from "@/components/ui/switch";
 import { useAuth } from "@/lib/auth-context";
 import { useSettings } from "@/lib/settings-context";
 import { formatTimeInput } from "@/lib/time";
+import { tr } from "@/lib/i18n";
+import { trx } from "@/lib/i18n-rich";
 
 /** Most reminder times a habit can have (the API's MAX_HABIT_REMINDERS). */
 export const MAX_REMINDERS = 5;
@@ -49,27 +51,27 @@ export function ReminderTimes({ enabled, onEnabledChange, times, onTimesChange, 
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-4">
         <div>
-          <p className="text-sm font-semibold">Remind me</p>
+          <p className="text-sm font-semibold">{tr("Remind me")}</p>
           <p className="text-sm text-muted-foreground">
-            {enabled ? "An email at each time, if it’s still open that day. It leaves the daily reminder email." : "In the daily reminder email with your other habits."}
+            {enabled ? tr("An email at each time, if it’s still open that day. It leaves the daily reminder email.") : tr("In the daily reminder email with your other habits.")}
           </p>
         </div>
-        <Switch label="Remind me" checked={enabled} onCheckedChange={onToggle} />
+        <Switch label={tr("Remind me")} checked={enabled} onCheckedChange={onToggle} />
       </div>
       {enabled && (
         <>
-          <ul className="flex flex-col gap-2" aria-label="Reminder times">
+          <ul className="flex flex-col gap-2" aria-label={tr("Reminder times")}>
             {times.map((t, i) => (
               <li key={i} className="flex items-center gap-2">
                 <Input
                   type="time"
-                  aria-label={`Reminder ${i + 1}`}
+                  aria-label={tr("Reminder {i}", { i: i + 1 })}
                   className="max-w-[10rem]"
                   value={t}
                   onChange={(e) => set(i, e.target.value)}
                 />
                 {t && <span className="text-sm text-muted-foreground sm:hidden">{formatTimeInput(t)}</span>}
-                <Button type="button" variant="ghost" size="icon" className="h-10 w-10" aria-label={`Remove reminder ${i + 1}`} onClick={() => remove(i)}>
+                <Button type="button" variant="ghost" size="icon" className="h-10 w-10" aria-label={tr("Remove reminder {i}", { i: i + 1 })} onClick={() => remove(i)}>
                   <X className="h-4 w-4" aria-hidden />
                 </Button>
               </li>
@@ -77,15 +79,15 @@ export function ReminderTimes({ enabled, onEnabledChange, times, onTimesChange, 
           </ul>
           {times.length < MAX_REMINDERS && (
             <Button type="button" variant="outline" className="min-h-10 self-start px-4" onClick={add}>
-              <Plus className="h-4 w-4" aria-hidden /> Add a time
+              <Plus className="h-4 w-4" aria-hidden /> {tr("Add a time")}
             </Button>
           )}
           {!settings.reminderEnabled ? (
             <p className="text-sm text-muted-foreground">
-              Reminder emails are off. Turn them on in <Link href="/settings" className="font-semibold text-primary underline-offset-4 hover:underline">Settings</Link>.
+              {trx("Reminder emails are off. Turn them on in <a>Settings</a>.", { a: (s) => <Link href="/settings" className="font-semibold text-primary underline-offset-4 hover:underline">{s}</Link> })}
             </p>
           ) : (
-            !verified && <p className="text-sm text-muted-foreground">Verify your email to get reminders. We only send them to confirmed addresses.</p>
+            !verified && <p className="text-sm text-muted-foreground">{tr("Verify your email to get reminders. We only send them to confirmed addresses.")}</p>
           )}
         </>
       )}

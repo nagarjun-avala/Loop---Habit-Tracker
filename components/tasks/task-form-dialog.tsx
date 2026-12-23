@@ -12,10 +12,11 @@ import { useAuth } from "@/lib/auth-context";
 import { presetLabel, presetOf, presetRule, type RepeatEnds, type RepeatPreset, type RepeatRule } from "@/lib/repeat";
 import { useTasks, type TaskRepeatInput } from "@/lib/tasks-context";
 import type { Task } from "@/lib/types";
+import { msgs, tr } from "@/lib/i18n";
 
 const MAX_TITLE = 120;
 const PRESETS: RepeatPreset[] = ["none", "daily", "weekdays", "weekly", "monthly", "yearly", "custom"];
-const ENDS = ["Never", "On a date", "After N times"] as const;
+const ENDS = msgs("Never", "On a date", "After N times");
 type EndsLabel = (typeof ENDS)[number];
 const endsLabel = (e: RepeatEnds): EndsLabel => (e.type === "on" ? "On a date" : e.type === "after" ? "After N times" : "Never");
 
@@ -77,18 +78,18 @@ export function TaskFormDialog({ trigger, task, defaultDate }: TaskFormDialogPro
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) return setError("Give the task a name.");
-    if (hasDate && !date) return setFormError("Pick a date, or turn off the date.");
+    if (!title.trim()) return setError(tr("Give the task a name."));
+    if (hasDate && !date) return setFormError(tr("Pick a date, or turn off the date."));
     const repeats = hasDate && preset !== "none";
     let repeat: TaskRepeatInput | null = null;
     if (repeats && preset === "custom") {
       let end = ends;
       if (end.type === "after") {
         const n = Number(countText);
-        if (!(Number.isInteger(n) && n >= 1 && n <= 999)) return setFormError("Enter how many times, from 1 to 999.");
+        if (!(Number.isInteger(n) && n >= 1 && n <= 999)) return setFormError(tr("Enter how many times, from 1 to 999."));
         end = { type: "after", count: n };
       }
-      if (end.type === "on" && (!end.date || end.date < date)) return setFormError("Pick an end date on or after the task’s date.");
+      if (end.type === "on" && (!end.date || end.date < date)) return setFormError(tr("Pick an end date on or after the task’s date."));
       repeat = { rule: { ...rule, start: date }, ends: end, fromDone };
     } else if (repeats && preset !== "custom") {
       repeat = { rule: presetRule(preset, date), ends: { type: "never" }, fromDone: false };
@@ -101,7 +102,7 @@ export function TaskFormDialog({ trigger, task, defaultDate }: TaskFormDialogPro
       else await addTask(input);
       setOpen(false);
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : "Something went wrong. Try again.");
+      setFormError(err instanceof Error ? err.message : tr("Something went wrong. Try again."));
     } finally {
       setSubmitting(false);
     }
@@ -113,17 +114,17 @@ export function TaskFormDialog({ trigger, task, defaultDate }: TaskFormDialogPro
       <DialogContent>
         <form onSubmit={onSubmit} noValidate>
           <DialogHeader>
-            <DialogTitle>{editing ? "Edit task" : "Add task"}</DialogTitle>
-            <DialogDescription>{editing ? "Changes apply from now on. Past ticks stay." : "A one-off to-do, or one that comes back."}</DialogDescription>
+            <DialogTitle>{editing ? tr("Edit task") : tr("Add task")}</DialogTitle>
+            <DialogDescription>{editing ? tr("Changes apply from now on. Past ticks stay.") : tr("A one-off to-do, or one that comes back.")}</DialogDescription>
           </DialogHeader>
 
           <div className="flex flex-col gap-4">
-            <Field label="Task" htmlFor="task-title" error={error}>
+            <Field label={tr("Task")} htmlFor="task-title" error={error}>
               <Input
                 id="task-title"
                 autoFocus
                 maxLength={MAX_TITLE}
-                placeholder="e.g. Pay the electricity bill"
+                placeholder={tr("e.g. Pay the electricity bill")}
                 value={title}
                 aria-invalid={!!error}
                 onChange={(e) => {
@@ -135,24 +136,24 @@ export function TaskFormDialog({ trigger, task, defaultDate }: TaskFormDialogPro
 
             <div className="flex items-center justify-between gap-4">
               <div>
-                <p className="text-sm font-semibold">Set a date</p>
-                <p className="text-sm text-muted-foreground">{hasDate ? "It shows on that day, and as late after it." : "No date. It never goes late."}</p>
+                <p className="text-sm font-semibold">{tr("Set a date")}</p>
+                <p className="text-sm text-muted-foreground">{hasDate ? tr("It shows on that day, and as late after it.") : tr("No date. It never goes late.")}</p>
               </div>
-              <Switch label="Set a date" checked={hasDate} onCheckedChange={setHasDate} />
+              <Switch label={tr("Set a date")} checked={hasDate} onCheckedChange={setHasDate} />
             </div>
 
             {hasDate && (
               <>
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="Date" htmlFor="task-date">
+                  <Field label={tr("Date")} htmlFor="task-date">
                     <Input id="task-date" type="date" value={date} onChange={(e) => onDateChange(e.target.value)} />
                   </Field>
-                  <Field label="Time (optional)" htmlFor="task-time">
+                  <Field label={tr("Time (optional)")} htmlFor="task-time">
                     <Input id="task-time" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
                   </Field>
                 </div>
 
-                <Field label="Repeat" htmlFor="task-repeat">
+                <Field label={tr("Repeat")} htmlFor="task-repeat">
                   <select
                     id="task-repeat"
                     value={preset}
@@ -164,13 +165,13 @@ export function TaskFormDialog({ trigger, task, defaultDate }: TaskFormDialogPro
                 </Field>
 
                 {preset === "custom" && (
-                  <div className="flex flex-col gap-4 rounded-2xl border p-4" role="group" aria-label="Custom repeat">
+                  <div className="flex flex-col gap-4 rounded-2xl border p-4" role="group" aria-label={tr("Custom repeat")}>
                     <div className="flex items-center justify-between gap-4">
                       <div>
-                        <p className="text-sm font-semibold">Count from when I finish</p>
-                        <p className="text-sm text-muted-foreground">{fromDone ? "The next one is counted from the day you tick it." : "Keeps to the calendar, even if you tick it late."}</p>
+                        <p className="text-sm font-semibold">{tr("Count from when I finish")}</p>
+                        <p className="text-sm text-muted-foreground">{fromDone ? tr("The next one is counted from the day you tick it.") : tr("Keeps to the calendar, even if you tick it late.")}</p>
                       </div>
-                      <Switch label="Count from when I finish" checked={fromDone} onCheckedChange={setFromDone} />
+                      <Switch label={tr("Count from when I finish")} checked={fromDone} onCheckedChange={setFromDone} />
                     </div>
 
                     {fromDone ? (
@@ -179,27 +180,27 @@ export function TaskFormDialog({ trigger, task, defaultDate }: TaskFormDialogPro
                         value={{ unit: rule.unit, every: rule.every, start: date || today }}
                         onChange={(r) => setRule(ruleForUnit(r.unit, r.every, date || today))}
                         weekStartsOn={weekStartsOn}
-                        note="Counted from each tick."
+                        note={tr("Counted from each tick.")}
                       />
                     ) : (
                       <RepeatFields idPrefix="task-repeat" value={{ ...rule, start: date || today }} onChange={setRule} weekStartsOn={weekStartsOn} />
                     )}
 
-                    <Field label="Ends">
+                    <Field label={tr("Ends")}>
                       <SegmentedControl
-                        label="Ends"
+                        label={tr("Ends")}
                         value={endsLabel(ends)}
                         options={ENDS}
                         onChange={(l) => setEnds(l === "Never" ? { type: "never" } : l === "On a date" ? { type: "on", date: ends.type === "on" ? ends.date : "" } : { type: "after", count: Number(countText) || 10 })}
                       />
                     </Field>
                     {ends.type === "on" && (
-                      <Field label="Last date" htmlFor="task-ends-on">
+                      <Field label={tr("Last date")} htmlFor="task-ends-on">
                         <Input id="task-ends-on" type="date" min={date} value={ends.date} onChange={(e) => setEnds({ type: "on", date: e.target.value })} />
                       </Field>
                     )}
                     {ends.type === "after" && (
-                      <Field label="Times" htmlFor="task-ends-after">
+                      <Field label={tr("Times")} htmlFor="task-ends-after">
                         <Input id="task-ends-after" type="number" inputMode="numeric" min={1} max={999} value={countText} onChange={(e) => setCountText(e.target.value)} />
                       </Field>
                     )}
@@ -217,13 +218,13 @@ export function TaskFormDialog({ trigger, task, defaultDate }: TaskFormDialogPro
                 setOpen(false);
                 void deleteTask(task.id);
               }}>
-                Delete task
+                {tr("Delete task")}
               </Button>
             )}
             <DialogClose asChild>
-              <Button type="button" variant="outline">Cancel</Button>
+              <Button type="button" variant="outline">{tr("Cancel")}</Button>
             </DialogClose>
-            <Button type="submit" disabled={submitting}>{submitting ? "Saving…" : editing ? "Save changes" : "Add task"}</Button>
+            <Button type="submit" disabled={submitting}>{submitting ? tr("Saving…") : editing ? tr("Save changes") : tr("Add task")}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

@@ -1,8 +1,10 @@
 import type { DayStatus, HabitHistory } from "@/lib/api-types";
 import { formatLongDate, monthGrid, weekdayLabels } from "@/lib/calendar";
 import type { Habit } from "@/lib/types";
+import { formatMonth } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { BREAK_STATUS_LABEL, STATUS_CLASS, STATUS_LABEL } from "./day-status";
+import { midSentence, tr } from "@/lib/i18n";
 
 interface MonthCalendarProps {
   month: string;
@@ -23,7 +25,7 @@ export function MonthCalendar({ month, days, weekStartsOn, goal, today, breaking
       <div className="mb-1 grid grid-cols-7 gap-1 text-center text-xs text-muted-foreground" aria-hidden>
         {weekdayLabels(weekStartsOn).map((l) => <span key={l}>{l}</span>)}
       </div>
-      <ol className="grid grid-cols-7 gap-1" aria-label={`Days in ${month}`}>
+      <ol className="grid grid-cols-7 gap-1" aria-label={tr("Days in {month}", { month: formatMonth(month) })}>
         {monthGrid(month, weekStartsOn).map((date, i) => {
           if (!date) return <li key={`blank-${i}`} aria-hidden />;
           const day = byDate.get(date);
@@ -33,7 +35,7 @@ export function MonthCalendar({ month, days, weekStartsOn, goal, today, breaking
             <li
               key={date}
               data-status={status}
-              aria-label={`${formatLongDate(date)}: ${labels[status]}${amount ? `, ${amount}${goal?.unit ? ` ${goal.unit}` : ""}` : ""}`}
+              aria-label={`${formatLongDate(date)}: ${midSentence(tr(labels[status]))}${amount ? `, ${amount}${goal?.unit ? ` ${goal.unit}` : ""}` : ""}`}
               className={cn(
                 "flex h-11 flex-col items-center justify-center rounded-xl text-sm md:h-14",
                 STATUS_CLASS[status],

@@ -18,20 +18,20 @@ import { useAuth } from "@/lib/auth-context";
 import { formatDay, formatMonth, shiftMonth } from "@/lib/calendar";
 import { habitFromDto } from "@/lib/habit-mapper";
 import { useHabits } from "@/lib/habits-context";
-import { describeSchedule } from "@/lib/schedule";
+import { goalText, describeSchedule } from "@/lib/schedule";
 import { useShared } from "@/lib/shared-context";
 import { useApi } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
 import { BREAK_LEGEND, BREAK_STATUS_LABEL, LEGEND, STATUS_CLASS, STATUS_LABEL } from "./day-status";
 import { MonthCalendar } from "./month-calendar";
 import { YearGrid } from "./year-grid";
+import { countOf, msgs, tr, trn } from "@/lib/i18n";
 
-const VIEWS = ["Month", "Year"] as const;
+const VIEWS = msgs("Month", "Year");
 type View = (typeof VIEWS)[number];
 
-const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? "" : "s"}`;
 const rateText = (t: Tally) => (t.rate === null ? "–" : `${t.rate}%`);
-const describeTally = (t: Tally, breaking = false) => (t.expected ? `${t.done} of ${plural(t.expected, "day")} ${breaking ? "clean" : "done"}` : "Nothing expected yet");
+const describeTally = (t: Tally, breaking = false) => (t.expected ? breaking ? trn(t.expected, "{done} of {n} day clean", "{done} of {n} days clean", { done: t.done }) : trn(t.expected, "{done} of {n} day done", "{done} of {n} days done", { done: t.done }) : tr("Nothing expected yet"));
 const runRange = (r: StreakRun) => (r.from === r.to ? formatDay(r.from) : `${formatDay(r.from)} – ${formatDay(r.to)}`);
 
 /** One habit's history: streaks, all-time and yearly rates, and a month or whole-year calendar coloured by what happened each day. */
@@ -53,7 +53,7 @@ export function HabitHistoryView({ id }: { id: string }) {
       <div className="flex flex-col gap-4">
         <BackLink />
         <p role="alert" className="rounded-2xl border bg-card px-4 py-3 text-sm text-red-600 dark:text-red-400">
-          Couldn’t load this habit’s history. {error}
+          {tr("Couldn’t load this habit’s history. {error}", { error })}
         </p>
       </div>
     );
@@ -74,7 +74,7 @@ export function HabitHistoryView({ id }: { id: string }) {
   const prev = clamp(shiftMonth(month, -step));
   const next = clamp(shiftMonth(month, step));
   const monthTally = data.months.find((m) => m.month === month);
-  const amountText = (amount: number | undefined) => (goal && amount !== undefined ? ` · ${amount}${goal.unit ? ` ${goal.unit}` : ""} in all` : "");
+  const amountText = (amount: number | undefined) => (goal && amount !== undefined ? ` · ${tr("{amount} in all", { amount: `${amount}${goal.unit ? ` ${goal.unit}` : ""}` })}` : "");
 
   return (
     <div className="flex flex-col gap-6">
@@ -86,25 +86,22 @@ export function HabitHistoryView({ id }: { id: string }) {
             <div className="min-w-0">
               <h1 className="break-words text-3xl font-semibold md:text-[40px] md:leading-tight">{habit.name}</h1>
               <p className="text-sm text-muted-foreground">
-                {breaking ? `Habit to break · Clean since ${formatDay(data.startDate)}` : (
-                  <>
-                    {describeSchedule(habit.schedule)}
-                    {goal && ` · Goal ${goal.target}${goal.unit ? ` ${goal.unit}` : ""}`} · Since {formatDay(data.startDate)}
-                  </>
+                {breaking ? `${tr("Habit to break")} · ${tr("Clean since {date}", { date: formatDay(data.startDate) })}` : (
+                  [describeSchedule(habit.schedule), goal && tr("Goal {goal}", { goal: goalText(goal) }), tr("Since {date}", { date: formatDay(data.startDate) })].filter(Boolean).join(" · ")
                 )}
               </p>
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
             {!breaking && !share && sharedStatus === "ready" && (
-              <ShareDialog habits={[habit]} trigger={<Button variant="outline"><UserPlus className="h-4 w-4" aria-hidden /> Share</Button>} />
+              <ShareDialog habits={[habit]} trigger={<Button variant="outline"><UserPlus className="h-4 w-4" aria-hidden /> {tr("Share")}</Button>} />
             )}
             <HabitCalendarDialog
               habit={habit}
               historyLink={false}
               trigger={
                 <Button variant="outline">
-                  <CalendarDays className="h-4 w-4" aria-hidden /> Edit days
+                  <CalendarDays className="h-4 w-4" aria-hidden /> {tr("Edit days")}
                 </Button>
               }
             />
@@ -113,25 +110,25 @@ export function HabitHistoryView({ id }: { id: string }) {
       </div>
 
       <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4 lg:gap-6">
-        <StatCard label={breaking ? "Clean run" : "Current streak"} value={plural(allTime.currentStreak, allTime.streakUnit)} caption={allTime.currentStreak > 0 ? "Keep it going" : breaking ? "A new run starts tomorrow" : "Start a new one today"} />
-        <StatCard tone="highlight" label={breaking ? "Best clean run" : "Best streak ever"} value={best ? plural(best.length, best.unit) : "–"} caption={best ? runRange(best) : breaking ? "No clean days yet" : "No check-ins yet"} />
-        <StatCard label="All time" value={rateText(allTime)} caption={`${plural(allTime.checkIns, breaking ? "clean day" : "check-in")} since ${formatDay(data.startDate)}`} />
+        <StatCard label={breaking ? tr("Clean run") : tr("Current streak")} value={countOf(allTime.currentStreak, allTime.streakUnit)} caption={allTime.currentStreak > 0 ? tr("Keep it going") : breaking ? tr("A new run starts tomorrow") : tr("Start a new one today")} />
+        <StatCard tone="highlight" label={breaking ? tr("Best clean run") : tr("Best streak ever")} value={best ? countOf(best.length, best.unit) : "–"} caption={best ? runRange(best) : breaking ? tr("No clean days yet") : tr("No check-ins yet")} />
+        <StatCard label={tr("All time")} value={rateText(allTime)} caption={tr("{count} since {date}", { count: countOf(allTime.checkIns, breaking ? "clean day" : "check-in"), date: formatDay(data.startDate) })} />
         <StatCard label={String(data.year)} value={rateText(data.yearTotal)} caption={describeTally(data.yearTotal, breaking)} />
       </div>
 
       {share && <SharedPanel key={share.id} share={share} />}
 
-      <SectionCard title="History" description={breaking ? "Every day is clean unless you logged a slip" : "Skipped days and days off never count against you"}>
+      <SectionCard title={tr("History")} description={breaking ? tr("Every day is clean unless you logged a slip") : tr("Skipped days and days off never count against you")}>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <SegmentedControl label="Show" value={view} options={VIEWS} onChange={setView} className="w-40" />
+          <SegmentedControl label={tr("Show")} value={view} options={VIEWS} onChange={setView} className="w-40" />
           <div className="flex items-center gap-1">
-            <Button variant="ghost" size="icon" aria-label={`Previous ${view.toLowerCase()}`} disabled={prev === month} onClick={() => setMonth(prev)}>
+            <Button variant="ghost" size="icon" aria-label={view === "Month" ? tr("Previous month") : tr("Previous year")} disabled={prev === month} onClick={() => setMonth(prev)}>
               <ChevronLeft className="h-5 w-5" aria-hidden />
             </Button>
             <p className="min-w-36 text-center font-display text-lg font-semibold" aria-live="polite">
               {view === "Month" ? formatMonth(month) : year}
             </p>
-            <Button variant="ghost" size="icon" aria-label={`Next ${view.toLowerCase()}`} disabled={next === month} onClick={() => setMonth(next)}>
+            <Button variant="ghost" size="icon" aria-label={view === "Month" ? tr("Next month") : tr("Next year")} disabled={next === month} onClick={() => setMonth(next)}>
               <ChevronRight className="h-5 w-5" aria-hidden />
             </Button>
           </div>
@@ -161,11 +158,11 @@ export function HabitHistoryView({ id }: { id: string }) {
           )}
         </div>
 
-        <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted-foreground" aria-label="Legend">
+        <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted-foreground" aria-label={tr("Legend")}>
           {(breaking ? BREAK_LEGEND : LEGEND).map((s) => (
             <li key={s} className="flex items-center gap-1.5">
               <span aria-hidden className={cn("h-3.5 w-3.5 rounded-[4px]", STATUS_CLASS[s])} />
-              {labels[s][0]!.toUpperCase() + labels[s].slice(1)}
+              {tr(labels[s])}
             </li>
           ))}
         </ul>
@@ -177,7 +174,7 @@ export function HabitHistoryView({ id }: { id: string }) {
 function BackLink() {
   return (
     <Link href="/analytics" className="inline-flex items-center gap-1.5 rounded-md text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-      <ArrowLeft className="h-4 w-4" aria-hidden /> Analytics
+      <ArrowLeft className="h-4 w-4" aria-hidden /> {tr("Analytics")}
     </Link>
   );
 }

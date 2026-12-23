@@ -1,4 +1,5 @@
 import type { DayStatus } from "@/lib/api-types";
+import { msg } from "@/lib/i18n";
 
 /** How each kind of day looks on the history calendars. */
 export const STATUS_CLASS: Record<DayStatus, string> = {
@@ -11,18 +12,19 @@ export const STATUS_CLASS: Record<DayStatus, string> = {
   future: "text-muted-foreground",
 };
 
+/** In English; show them with tr(). */
 export const STATUS_LABEL: Record<DayStatus, string> = {
-  done: "done",
-  missed: "missed",
-  pending: "not done yet",
-  skipped: "skipped",
-  rest: "not scheduled",
-  none: "before this habit",
-  future: "still to come",
+  done: msg("Done"),
+  missed: msg("Missed"),
+  pending: msg("Not done yet"),
+  skipped: msg("Skipped"),
+  rest: msg("Not scheduled"),
+  none: msg("Before this habit"),
+  future: msg("Still to come"),
 };
 
 /** Habits to break: a done day is a clean day and a missed one is a slip. */
-export const BREAK_STATUS_LABEL: Record<DayStatus, string> = { ...STATUS_LABEL, done: "clean", missed: "slipped", pending: "clean so far" };
+export const BREAK_STATUS_LABEL: Record<DayStatus, string> = { ...STATUS_LABEL, done: msg("Clean"), missed: msg("Slipped"), pending: msg("Clean so far") };
 
 /** The kinds shown in the legend, in reading order. */
 export const LEGEND: DayStatus[] = ["done", "missed", "skipped", "rest"];

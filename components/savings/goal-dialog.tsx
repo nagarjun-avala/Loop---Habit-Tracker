@@ -10,13 +10,15 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
-import { formatDay } from "@/lib/format";
+import { formatDay, weekdayName } from "@/lib/format";
 import { HABIT_COLOR_KEYS, HABIT_COLORS, type HabitColor } from "@/lib/habit-look";
 import { amountText, bumpMoney, currencySymbol, formatMoney, parseAmount } from "@/lib/money";
-import { ordinal, WEEKDAY_LONG, type RepeatRule } from "@/lib/repeat";
+import { ordinal, type RepeatRule } from "@/lib/repeat";
 import { everyText, gapText, GOAL_ICON_KEYS, GOAL_ICONS, planPreview, type Goal, type GoalIcon, type GoalView } from "@/lib/savings";
 import { cn } from "@/lib/utils";
 import { AmountBox, selectClass } from "./parts";
+import { tr } from "@/lib/i18n";
+import { trx } from "@/lib/i18n-rich";
 
 const ICONS_SHOWN = 7;
 const OPTION = "flex items-center justify-center rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -92,23 +94,27 @@ function GoalForm({ goal, today, currency, onClose, onSaved }: Omit<GoalDialogPr
     const gap = date && p.finishOn ? gapText(p.finishOn, date) : "";
     hint = (
       <>
-        {date && p.needEach !== null && <>You need <b>{formatMoney(p.needEach, currency)} {everyText(rule)}</b> to make it. </>}
-        {date && p.needEach === null && !p.finishOn && <>No amount is due before {formatDay(date)}. </>}
-        {p.finishOn ? <>At {formatMoney(autoMinor, currency)} you’ll be done by <b>{formatDay(p.finishOn)}</b>{gap && makesIt !== null ? `, ${gap}` : ""}.</> : <>At {formatMoney(autoMinor, currency)} this takes a very long time.</>}
+        {date && p.needEach !== null && <>{trx("You need <b>{amount} {every}</b> to make it.", { b: (s) => <b>{s}</b> }, { amount: formatMoney(p.needEach, currency), every: everyText(rule) })}{" "}</>}
+        {date && p.needEach === null && !p.finishOn && <>{tr("No amount is due before {date}.", { date: formatDay(date) })}{" "}</>}
+        {!p.finishOn
+          ? tr("At {amount} this takes a very long time.", { amount: formatMoney(autoMinor, currency) })
+          : gap && makesIt !== null
+            ? trx("At {amount} you’ll be done by <b>{date}</b>, {gap}.", { b: (s) => <b>{s}</b> }, { amount: formatMoney(autoMinor, currency), date: formatDay(p.finishOn), gap })
+            : trx("At {amount} you’ll be done by <b>{date}</b>.", { b: (s) => <b>{s}</b> }, { amount: formatMoney(autoMinor, currency), date: formatDay(p.finishOn) })}
       </>
     );
   } else if (toGo !== null && toGo > 0 && date && date > today) {
     const months = Math.max(1, (Date.parse(date) - Date.parse(today)) / 86_400_000 / 30.4375);
-    hint = <>That’s about <b>{formatMoney(Math.min(toGo, Math.ceil(toGo / months / 100) * 100), currency)} a month</b> until {formatDay(date)}.</>;
-  } else if (toGo !== null && toGo <= 0) hint = <>You already have enough for this one.</>;
+    hint = trx("That’s about <b>{amount} a month</b> until {date}.", { b: (s) => <b>{s}</b> }, { amount: formatMoney(Math.min(toGo, Math.ceil(toGo / months / 100) * 100), currency), date: formatDay(date) });
+  } else if (toGo !== null && toGo <= 0) hint = <>{tr("You already have enough for this one.")}</>;
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return setError("Give the goal a name.");
-    if (targetMinor === null) return setError("Enter how much you need, with at most 2 decimals.");
-    if (date && date <= today && date !== goal?.date) return setError("Pick a day after today.");
-    if (!goal && already.trim() && !parseAmount(already) && Number(already) !== 0) return setError("Enter what you’ve already saved as an amount, or leave it empty.");
-    if (auto && autoMinor === null) return setError("Enter how much to set aside each time.");
+    if (!name.trim()) return setError(tr("Give the goal a name."));
+    if (targetMinor === null) return setError(tr("Enter how much you need, with at most 2 decimals."));
+    if (date && date <= today && date !== goal?.date) return setError(tr("Pick a day after today."));
+    if (!goal && already.trim() && !parseAmount(already) && Number(already) !== 0) return setError(tr("Enter what you’ve already saved as an amount, or leave it empty."));
+    if (auto && autoMinor === null) return setError(tr("Enter how much to set aside each time."));
     setBusy(true);
     setError(undefined);
     const schedule = auto ? { amount: autoMinor!, rule } : null;
@@ -121,7 +127,7 @@ function GoalForm({ goal, today, currency, onClose, onSaved }: Omit<GoalDialogPr
       onSaved?.(view);
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn’t save the goal. Try again.");
+      setError(err instanceof Error ? err.message : tr("Couldn’t save the goal. Try again."));
       setBusy(false);
     }
   };
@@ -129,34 +135,34 @@ function GoalForm({ goal, today, currency, onClose, onSaved }: Omit<GoalDialogPr
   return (
     <form onSubmit={save} noValidate>
       <DialogHeader>
-        <DialogTitle>{goal ? "Edit goal" : "New goal"}</DialogTitle>
-        <DialogDescription>{goal ? "What’s already saved stays as it is." : "What are you saving for?"}</DialogDescription>
+        <DialogTitle>{goal ? tr("Edit goal") : tr("New goal")}</DialogTitle>
+        <DialogDescription>{goal ? tr("What’s already saved stays as it is.") : tr("What are you saving for?")}</DialogDescription>
       </DialogHeader>
       <div className="flex flex-col gap-4">
-        <Field label="Name" htmlFor="goal-name">
-          <Input id="goal-name" autoFocus={!goal} maxLength={60} placeholder="e.g. Goa trip" value={name} onChange={(e) => (setName(e.target.value), setError(undefined))} />
+        <Field label={tr("Name")} htmlFor="goal-name">
+          <Input id="goal-name" autoFocus={!goal} maxLength={60} placeholder={tr("e.g. Goa trip")} value={name} onChange={(e) => (setName(e.target.value), setError(undefined))} />
         </Field>
 
         <div className="flex flex-col gap-2">
-          <span className="text-sm font-semibold" id="goal-icon-label">Icon and colour</span>
-          <div role="radiogroup" aria-label="Icon" className="grid grid-cols-6 gap-1.5 min-[400px]:grid-cols-8">
+          <span className="text-sm font-semibold" id="goal-icon-label">{tr("Icon and colour")}</span>
+          <div role="radiogroup" aria-label={tr("Icon")} className="grid grid-cols-6 gap-1.5 min-[400px]:grid-cols-8">
             {iconKeys.map((k) => {
               const { Icon, label } = GOAL_ICONS[k];
               const on = icon === k;
               return (
-                <button key={k} type="button" role="radio" aria-checked={on} aria-label={label} title={label} onClick={() => setIcon(k)} className={cn(OPTION, "h-11", on ? cn(HABIT_COLORS[color].badge, "ring-2 ring-primary ring-offset-2 ring-offset-card") : "border text-muted-foreground hover:bg-muted hover:text-foreground")}>
+                <button key={k} type="button" role="radio" aria-checked={on} aria-label={tr(label)} title={tr(label)} onClick={() => setIcon(k)} className={cn(OPTION, "h-11", on ? cn(HABIT_COLORS[color].badge, "ring-2 ring-primary ring-offset-2 ring-offset-card") : "border text-muted-foreground hover:bg-muted hover:text-foreground")}>
                   <Icon className="h-5 w-5" aria-hidden />
                 </button>
               );
             })}
-            <button type="button" aria-expanded={allIcons} aria-label={allIcons ? "Fewer icons" : "More icons"} onClick={() => setAllIcons((a) => !a)} className={cn(OPTION, "h-11 border text-muted-foreground hover:bg-muted")}>
+            <button type="button" aria-expanded={allIcons} aria-label={allIcons ? tr("Fewer icons") : tr("More icons")} onClick={() => setAllIcons((a) => !a)} className={cn(OPTION, "h-11 border text-muted-foreground hover:bg-muted")}>
               <ChevronDown className={cn("h-4 w-4 transition-transform", allIcons && "rotate-180")} aria-hidden />
             </button>
           </div>
           {allIcons && (
-            <div role="radiogroup" aria-label="Colour" className="flex flex-wrap gap-1.5">
+            <div role="radiogroup" aria-label={tr("Colour")} className="flex flex-wrap gap-1.5">
               {HABIT_COLOR_KEYS.map((c) => (
-                <button key={c} type="button" role="radio" aria-checked={color === c} aria-label={HABIT_COLORS[c].label} title={HABIT_COLORS[c].label} onClick={() => setColor(c)} className={cn(OPTION, "h-9 w-9 rounded-full", HABIT_COLORS[c].swatch, color === c && "ring-2 ring-foreground ring-offset-2 ring-offset-card")}>
+                <button key={c} type="button" role="radio" aria-checked={color === c} aria-label={tr(HABIT_COLORS[c].label)} title={tr(HABIT_COLORS[c].label)} onClick={() => setColor(c)} className={cn(OPTION, "h-9 w-9 rounded-full", HABIT_COLORS[c].swatch, color === c && "ring-2 ring-foreground ring-offset-2 ring-offset-card")}>
                   {color === c && <Check className="h-4 w-4 text-white" strokeWidth={3} aria-hidden />}
                 </button>
               ))}
@@ -164,16 +170,16 @@ function GoalForm({ goal, today, currency, onClose, onSaved }: Omit<GoalDialogPr
           )}
         </div>
 
-        <Field label="How much do you need?" htmlFor="goal-target">
+        <Field label={tr("How much do you need?")} htmlFor="goal-target">
           <AmountBox id="goal-target" symbol={symbol} value={target} onChange={(v) => (setTarget(v), setError(undefined))} />
         </Field>
 
         <div className={cn("grid gap-3", goal ? "grid-cols-1" : "grid-cols-1 min-[400px]:grid-cols-2")}>
-          <Field label="By when (optional)" htmlFor="goal-date">
+          <Field label={tr("By when (optional)")} htmlFor="goal-date">
             <Input id="goal-date" type="date" min={addDay(today)} value={date} onChange={(e) => setDate(e.target.value)} />
           </Field>
           {!goal && (
-            <Field label="Already saved (optional)" htmlFor="goal-already">
+            <Field label={tr("Already saved (optional)")} htmlFor="goal-already">
               <Input id="goal-already" inputMode="decimal" autoComplete="off" placeholder={`${symbol} 0`} value={already} onChange={(e) => setAlready(e.target.value)} />
             </Field>
           )}
@@ -181,42 +187,42 @@ function GoalForm({ goal, today, currency, onClose, onSaved }: Omit<GoalDialogPr
 
         <div className="flex items-center justify-between gap-4">
           <div>
-            <p className="text-sm font-semibold">Set aside automatically</p>
-            <p className="text-sm text-muted-foreground">Record an amount on a schedule until you get there.</p>
+            <p className="text-sm font-semibold">{tr("Set aside automatically")}</p>
+            <p className="text-sm text-muted-foreground">{tr("Record an amount on a schedule until you get there.")}</p>
           </div>
-          <Switch label="Set aside automatically" checked={auto} onCheckedChange={setAuto} />
+          <Switch label={tr("Set aside automatically")} checked={auto} onCheckedChange={setAuto} />
         </div>
 
         {auto && (
-          <div className="flex flex-col gap-3 rounded-2xl border p-4" role="group" aria-label="Schedule">
+          <div className="flex flex-col gap-3 rounded-2xl border p-4" role="group" aria-label={tr("Schedule")}>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Amount each time" htmlFor="goal-auto-amount">
+              <Field label={tr("Amount each time")} htmlFor="goal-auto-amount">
                 <Input id="goal-auto-amount" inputMode="decimal" autoComplete="off" placeholder={`${symbol} 0`} value={autoAmount} onChange={(e) => (setAutoAmount(e.target.value), setError(undefined))} />
               </Field>
-              <Field label="How often" htmlFor="goal-when">
+              <Field label={tr("How often")} htmlFor="goal-when">
                 <select id="goal-when" value={when} onChange={(e) => setWhen(e.target.value as When)} className={selectClass}>
-                  <option value="monthly">Every month</option>
-                  <option value="weekly">Every week</option>
-                  <option value="custom">Custom…</option>
+                  <option value="monthly">{tr("Every month")}</option>
+                  <option value="weekly">{tr("Every week")}</option>
+                  <option value="custom">{tr("Custom…")}</option>
                 </select>
               </Field>
             </div>
             {when === "monthly" && (
-              <Field label="Day of the month" htmlFor="goal-day">
+              <Field label={tr("Day of the month")} htmlFor="goal-day">
                 <select id="goal-day" value={day} onChange={(e) => setDay(Number(e.target.value))} className={selectClass}>
-                  {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => <option key={d} value={d}>{`The ${ordinal(d)}${d > 28 ? " (or the last day)" : ""}`}</option>)}
+                  {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => <option key={d} value={d}>{d > 28 ? tr("The {day} (or the last day)", { day: ordinal(d) }) : tr("The {day}", { day: ordinal(d) })}</option>)}
                 </select>
               </Field>
             )}
             {when === "weekly" && (
-              <Field label="Day of the week" htmlFor="goal-weekday">
+              <Field label={tr("Day of the week")} htmlFor="goal-weekday">
                 <select id="goal-weekday" value={weekday} onChange={(e) => setWeekday(Number(e.target.value))} className={selectClass}>
-                  {Array.from({ length: 7 }, (_, i) => (weekStartsOn + i) % 7).map((d) => <option key={d} value={d}>{WEEKDAY_LONG[d]}</option>)}
+                  {Array.from({ length: 7 }, (_, i) => (weekStartsOn + i) % 7).map((d) => <option key={d} value={d}>{weekdayName(d)}</option>)}
                 </select>
               </Field>
             )}
             {when === "custom" && <RepeatFields idPrefix="goal-repeat" value={custom} onChange={setCustom} weekStartsOn={weekStartsOn} from={today} />}
-            <p className="text-[13px] text-muted-foreground">Loop records it on the day. You move the money in your bank.</p>
+            <p className="text-[13px] text-muted-foreground">{tr("Loop records it on the day. You move the money in your bank.")}</p>
           </div>
         )}
 
@@ -224,8 +230,8 @@ function GoalForm({ goal, today, currency, onClose, onSaved }: Omit<GoalDialogPr
         {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       </div>
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-        <Button type="submit" disabled={busy}>{busy ? "Saving…" : goal ? "Save changes" : "Create goal"}</Button>
+        <Button type="button" variant="outline" onClick={onClose}>{tr("Cancel")}</Button>
+        <Button type="submit" disabled={busy}>{busy ? tr("Saving…") : goal ? tr("Save changes") : tr("Create goal")}</Button>
       </DialogFooter>
     </form>
   );

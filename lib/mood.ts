@@ -1,27 +1,28 @@
 import type { HabitRef } from "@/lib/api-types";
 import { formatNumber } from "@/lib/format";
+import { msg, msgs, tr } from "@/lib/i18n";
 
 /** The five levels, 1 to 5. Keep in step with MOOD_LEVELS in the API (src/lib/mood.ts). */
-export const MOOD_LEVELS = ["Awful", "Low", "Okay", "Good", "Great"] as const;
+export const MOOD_LEVELS = msgs("Awful", "Low", "Okay", "Good", "Great");
 /** What a mood can be about, by the key the API stores. Keep in step with MOOD_TAGS in the API. */
 export const MOOD_TAGS = {
-  work: "Work",
-  study: "Study",
-  family: "Family",
-  friends: "Friends",
-  partner: "Partner",
-  health: "Health",
-  exercise: "Exercise",
-  sleep: "Sleep",
-  money: "Money",
-  food: "Food",
-  weather: "Weather",
-  alone: "Time alone",
+  work: msg("Work"),
+  study: msg("Study"),
+  family: msg("Family"),
+  friends: msg("Friends"),
+  partner: msg("Partner"),
+  health: msg("Health"),
+  exercise: msg("Exercise"),
+  sleep: msg("Sleep"),
+  money: msg("Money"),
+  food: msg("Food"),
+  weather: msg("Weather"),
+  alone: msg("Time alone"),
 } as const;
 export type MoodTag = keyof typeof MOOD_TAGS;
 export const MOOD_TAG_KEYS = Object.keys(MOOD_TAGS) as MoodTag[];
 /** A tag this version doesn't know (a newer API, say) is left out. */
-export const tagLabel = (tag: string): string | null => (tag in MOOD_TAGS ? MOOD_TAGS[tag as MoodTag] : null);
+export const tagLabel = (tag: string): string | null => (tag in MOOD_TAGS ? tr(MOOD_TAGS[tag as MoodTag]) : null);
 
 export const MAX_MOOD_TAGS = 5;
 export const MAX_MOOD_NOTE = 200;
@@ -84,7 +85,7 @@ export interface MoodStats {
 }
 
 /** The name nearest to a level or an average: 3.6 is "Good". */
-export const moodName = (mood: number) => MOOD_LEVELS[Math.min(5, Math.max(1, Math.round(mood))) - 1]!;
+export const moodName = (mood: number) => tr(MOOD_LEVELS[Math.min(5, Math.max(1, Math.round(mood))) - 1]!);
 
 /** 3.6666 → "3.7" */
 export const moodNumber = (n: number) => formatNumber(n, { minimumFractionDigits: 1, maximumFractionDigits: 1 });

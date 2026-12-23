@@ -27,6 +27,22 @@
   <button type="button" id="retry">Try again</button>
 </main>
 <script>
+  // the same words as the app would use; this page has to work with nothing else loaded
+  const TEXTS = {
+    hi: ["आप ऑफ़लाइन हैं", "आपकी आदतें लोड करने के लिए Loop को इंटरनेट चाहिए। आपके चेक-इन सुरक्षित हैं और इंटरनेट लौटते ही यहीं मिलेंगे।", "फिर कोशिश करें"],
+    te: ["మీరు ఆఫ్‌లైన్‌లో ఉన్నారు", "మీ అలవాట్లను లోడ్ చేయడానికి Loop కు ఇంటర్నెట్ కావాలి. మీ చెక్-ఇన్‌లు భద్రంగా ఉన్నాయి, ఇంటర్నెట్ తిరిగి రాగానే ఇక్కడే కనిపిస్తాయి.", "మళ్లీ ప్రయత్నించండి"],
+  };
+  try {
+    const language = localStorage.getItem("loop-language") || (navigator.language || "").toLowerCase().split("-")[0];
+    const t = TEXTS[language];
+    if (t) {
+      document.documentElement.lang = language;
+      document.title = "Loop – " + t[0];
+      document.querySelector("h1").textContent = t[0];
+      document.querySelector("p").textContent = t[1];
+      document.querySelector("button").textContent = t[2];
+    }
+  } catch {}
   document.getElementById("retry").addEventListener("click", () => location.reload());
   window.addEventListener("online", () => location.reload());
 </script>

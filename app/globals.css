@@ -55,6 +55,14 @@
   h1, h2, h3 { @apply font-display tracking-tight; }
 }
 
+/* Hindi and Telugu: their own letters after the usual fonts, and no letter spacing, which pulls joined letters apart. */
+:root { --font-indic: system-ui; }
+html:lang(hi) { --font-indic: var(--font-devanagari); }
+html:lang(te) { --font-indic: var(--font-telugu); }
+html:is(:lang(hi), :lang(te)) * { letter-spacing: normal !important; }
+/* set by the script in app/layout.tsx until the language is in */
+html[data-language-pending] body { visibility: hidden; }
+
 /* Loading placeholders: a soft band of light sweeps across each block. The colours come from the theme, so they work in
    light and dark mode; with reduced motion the sweep is gone and the blocks simply sit still. */
 @layer components {

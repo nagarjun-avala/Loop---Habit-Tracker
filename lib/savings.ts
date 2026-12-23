@@ -9,33 +9,34 @@ import { formatDay } from "./format";
 import type { HabitColor } from "./habit-look";
 import { formatMoney } from "./money";
 import { daysBetween, nextOn, type RepeatRule } from "./repeat";
+import { countOf, msg, tr } from "@/lib/i18n";
 
 /** Icons a goal can wear, by the key the API stores. Keep in step with GOAL_ICONS in the API (src/lib/savings.ts). */
 export const GOAL_ICONS = {
-  plane: { Icon: Plane, label: "Trip" },
-  laptop: { Icon: Laptop, label: "Laptop" },
-  smartphone: { Icon: Smartphone, label: "Phone" },
-  headphones: { Icon: Headphones, label: "Headphones" },
-  camera: { Icon: Camera, label: "Camera" },
-  "gamepad-2": { Icon: Gamepad2, label: "Games" },
-  shield: { Icon: Shield, label: "Emergency fund" },
-  home: { Icon: House, label: "Home" },
-  sofa: { Icon: Sofa, label: "Furniture" },
-  car: { Icon: Car, label: "Car" },
-  bike: { Icon: Bike, label: "Bike" },
-  "graduation-cap": { Icon: GraduationCap, label: "Studies" },
-  "book-open": { Icon: BookOpen, label: "Books" },
-  gem: { Icon: Gem, label: "Jewellery" },
-  baby: { Icon: Baby, label: "Baby" },
-  "paw-print": { Icon: PawPrint, label: "Pet" },
-  "heart-pulse": { Icon: HeartPulse, label: "Health" },
-  gift: { Icon: Gift, label: "Gift" },
-  "party-popper": { Icon: PartyPopper, label: "Celebration" },
-  music: { Icon: Music, label: "Music" },
-  dumbbell: { Icon: Dumbbell, label: "Fitness" },
-  wrench: { Icon: Wrench, label: "Repairs" },
-  landmark: { Icon: Landmark, label: "Deposit" },
-  "piggy-bank": { Icon: PiggyBank, label: "Savings" },
+  plane: { Icon: Plane, label: msg("Trip") },
+  laptop: { Icon: Laptop, label: msg("Laptop") },
+  smartphone: { Icon: Smartphone, label: msg("Phone") },
+  headphones: { Icon: Headphones, label: msg("Headphones") },
+  camera: { Icon: Camera, label: msg("Camera") },
+  "gamepad-2": { Icon: Gamepad2, label: msg("Games") },
+  shield: { Icon: Shield, label: msg("Emergency fund") },
+  home: { Icon: House, label: msg("Home") },
+  sofa: { Icon: Sofa, label: msg("Furniture") },
+  car: { Icon: Car, label: msg("Car") },
+  bike: { Icon: Bike, label: msg("Bike") },
+  "graduation-cap": { Icon: GraduationCap, label: msg("Studies") },
+  "book-open": { Icon: BookOpen, label: msg("Books") },
+  gem: { Icon: Gem, label: msg("Jewellery") },
+  baby: { Icon: Baby, label: msg("Baby") },
+  "paw-print": { Icon: PawPrint, label: msg("Pet") },
+  "heart-pulse": { Icon: HeartPulse, label: msg("Health") },
+  gift: { Icon: Gift, label: msg("Gift") },
+  "party-popper": { Icon: PartyPopper, label: msg("Celebration") },
+  music: { Icon: Music, label: msg("Music") },
+  dumbbell: { Icon: Dumbbell, label: msg("Fitness") },
+  wrench: { Icon: Wrench, label: msg("Repairs") },
+  landmark: { Icon: Landmark, label: msg("Deposit") },
+  "piggy-bank": { Icon: PiggyBank, label: msg("Savings") },
 } satisfies Record<string, { Icon: LucideIcon; label: string }>;
 export type GoalIcon = keyof typeof GOAL_ICONS;
 export const GOAL_ICON_KEYS = Object.keys(GOAL_ICONS) as GoalIcon[];
@@ -110,30 +111,29 @@ export interface GoalView {
   days: { date: string; saved: number }[];
 }
 
-export const PACE_LABEL: Record<Pace, string | null> = { reached: "Reached", onTrack: "On track", behind: "Behind", late: "Date passed", noDate: null, unknown: null };
+export const PACE_LABEL: Record<Pace, string | null> = { reached: msg("Reached"), onTrack: msg("On track"), behind: msg("Behind"), late: msg("Date passed"), noDate: null, unknown: null };
 
 /** "two weeks early", "3 months late", or "" on (or within a few days of) the day. */
 export function gapText(finish: string, date: string): string {
   const days = daysBetween(finish, date);
   const n = Math.abs(days);
   if (n < 7) return "";
-  const count = n < 60 ? Math.round(n / 7) : Math.round(n / 30.44);
-  const unit = n < 60 ? "week" : "month";
-  return `${count} ${unit}${count === 1 ? "" : "s"} ${days > 0 ? "early" : "late"}`;
+  const count = n < 60 ? countOf(Math.round(n / 7), "week") : countOf(Math.round(n / 30.44), "month");
+  return days > 0 ? tr("{count} early", { count }) : tr("{count} late", { count });
 }
 
 /** One line on where a goal is heading: when it's done, and what would make the date when it won't. */
 export function paceText(goal: Pick<Goal, "date" | "status" | "schedule">, currency: string): string {
   const { status: s, date } = goal;
   const money = (n: number) => formatMoney(n, currency);
-  if (s.pace === "reached") return s.extra ? `${money(s.extra)} more than you needed` : "You have what you need";
-  if (s.pace === "late") return `${money(s.toGo)} still to go`;
-  const need = s.needPerMonth === null ? "" : s.needPerMonth >= s.toGo ? `${money(s.toGo)} more would make it` : `${money(s.needPerMonth)} a month would make it`;
+  if (s.pace === "reached") return s.extra ? tr("{amount} more than you needed", { amount: money(s.extra) }) : tr("You have what you need");
+  if (s.pace === "late") return tr("{amount} still to go", { amount: money(s.toGo) });
+  const need = s.needPerMonth === null ? "" : s.needPerMonth >= s.toGo ? tr("{amount} more would make it", { amount: money(s.toGo) }) : tr("{amount} a month would make it", { amount: money(s.needPerMonth) });
   if (s.pace === "unknown") return need;
-  if (s.pace === "behind") return s.finishOn ? `At this pace: ${formatDay(s.finishOn)}. ${need}` : need;
-  if (!s.finishOn) return `${money(s.toGo)} to go`;
+  if (s.pace === "behind") return s.finishOn ? `${tr("At this pace: {date}.", { date: formatDay(s.finishOn) })} ${need}` : need;
+  if (!s.finishOn) return tr("{amount} to go", { amount: money(s.toGo) });
   const gap = date ? gapText(s.finishOn, date) : "";
-  return `Done by ${formatDay(s.finishOn)}${gap ? `, ${gap}` : ""}`;
+  return `${tr("Done by {date}", { date: formatDay(s.finishOn) })}${gap ? `, ${gap}` : ""}`;
 }
 
 const MAX_STEPS = 1000;
@@ -158,17 +158,17 @@ export function planPreview(toGo: number, amount: number, rule: RepeatRule, toda
 
 /** "a month" / "a week" for a rule that lands once in each, else "each time". */
 export function everyText(rule: RepeatRule): string {
-  if (rule.every !== 1) return "each time";
-  if (rule.unit === "month") return rule.monthly?.kind === "days" && rule.monthly.days.length > 1 ? "each time" : "a month";
-  if (rule.unit === "week") return (rule.weekdays?.length ?? 1) > 1 ? "each time" : "a week";
-  return rule.unit === "day" ? "a day" : "a year";
+  if (rule.every !== 1) return tr("each time");
+  if (rule.unit === "month") return rule.monthly?.kind === "days" && rule.monthly.days.length > 1 ? tr("each time") : tr("a month");
+  if (rule.unit === "week") return (rule.weekdays?.length ?? 1) > 1 ? tr("each time") : tr("a week");
+  return rule.unit === "day" ? tr("a day") : tr("a year");
 }
 
 /** What a line in a goal's history is called. */
 export function moveLabel(m: SavingsMove): string {
-  if (m.kind === "Finish") return "Goal finished";
+  if (m.kind === "Finish") return tr("Goal finished");
   if (m.note) return m.note;
-  if (m.kind === "Opening") return "Already saved";
-  if (m.kind === "Auto") return "Set aside automatically";
-  return m.amount < 0 ? "Taken out" : "Added";
+  if (m.kind === "Opening") return tr("Already saved");
+  if (m.kind === "Auto") return tr("Set aside automatically");
+  return m.amount < 0 ? tr("Taken out") : tr("Added");
 }

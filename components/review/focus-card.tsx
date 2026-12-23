@@ -8,6 +8,7 @@ import { addDaysISO } from "@/lib/calendar";
 import { formatWeekdayLong } from "@/lib/format";
 import { MAX_FOCUS, type ReviewFocus } from "@/lib/review";
 import { cn } from "@/lib/utils";
+import { tr } from "@/lib/i18n";
 
 /** One thing to focus on this week. It can be written from last week's review or this week's; older reviews show what it was. */
 export function FocusCard({ focus, className }: { focus: ReviewFocus; className?: string }) {
@@ -22,7 +23,7 @@ export function FocusCard({ focus, className }: { focus: ReviewFocus; className?
     if (!focus.text) return null;
     return (
       <Card id="focus" className={shell}>
-        <h2 className="text-xl font-semibold">Focus that week</h2>
+        <h2 className="text-xl font-semibold">{tr("Focus that week")}</h2>
         <p className="mt-2 whitespace-pre-line break-words">{focus.text}</p>
       </Card>
     );
@@ -37,7 +38,7 @@ export function FocusCard({ focus, className }: { focus: ReviewFocus; className?
       setSaved(value);
       setState("saved");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn’t save your focus. Try again.");
+      setError(e instanceof Error ? e.message : tr("Couldn’t save your focus. Try again."));
       setState("idle");
     }
   };
@@ -45,8 +46,8 @@ export function FocusCard({ focus, className }: { focus: ReviewFocus; className?
   const lastDay = formatWeekdayLong(addDaysISO(focus.week, 6));
   return (
     <Card id="focus" className={shell}>
-      <h2 className="text-xl font-semibold"><label htmlFor={id}>One focus for this week</label></h2>
-      <p className="mt-1 break-words text-sm text-accent-foreground">{focus.before ? `Last week you wrote: “${focus.before}”` : "Small and specific works best."}</p>
+      <h2 className="text-xl font-semibold"><label htmlFor={id}>{tr("One focus for this week")}</label></h2>
+      <p className="mt-1 break-words text-sm text-accent-foreground">{focus.before ? tr("Last week you wrote: “{text}”", { text: focus.before }) : tr("Small and specific works best.")}</p>
       <form
         className="mt-3"
         onSubmit={(e) => {
@@ -59,7 +60,7 @@ export function FocusCard({ focus, className }: { focus: ReviewFocus; className?
           value={text}
           rows={3}
           maxLength={MAX_FOCUS}
-          placeholder="e.g. Meditate right after brushing"
+          placeholder={tr("e.g. Meditate right after brushing")}
           aria-invalid={!!error}
           onChange={(e) => {
             setText(e.target.value);
@@ -70,9 +71,9 @@ export function FocusCard({ focus, className }: { focus: ReviewFocus; className?
         {error && <p role="alert" className="mt-1 text-sm text-red-700 dark:text-red-400">{error}</p>}
         <div className="mt-2 flex items-center justify-between gap-3">
           <p className="text-sm text-accent-foreground" aria-live="polite">
-            {state === "saved" ? (saved ? `Saved. It’s on Today until ${lastDay}.` : "Removed from Today.") : `Shows on Today until ${lastDay}`}
+            {state === "saved" ? (saved ? tr("Saved. It’s on Today until {weekday}.", { weekday: lastDay }) : tr("Removed from Today.")) : tr("Shows on Today until {weekday}", { weekday: lastDay })}
           </p>
-          <Button type="submit" disabled={state === "saving" || value === saved}>{state === "saving" ? "Saving…" : "Save"}</Button>
+          <Button type="submit" disabled={state === "saving" || value === saved}>{state === "saving" ? tr("Saving…") : tr("Save")}</Button>
         </div>
       </form>
     </Card>

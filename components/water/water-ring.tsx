@@ -1,3 +1,5 @@
+import { tr } from "@/lib/i18n";
+
 interface WaterRingProps {
   totalMl: number;
   targetMl: number | null;
@@ -9,7 +11,7 @@ export function WaterRing({ totalMl, targetMl, size = 120 }: WaterRingProps) {
   const r = 56;
   const c = 2 * Math.PI * r;
   const ratio = targetMl ? Math.min(1, totalMl / targetMl) : 0;
-  const label = targetMl ? `${(totalMl / 1000).toFixed(2)} of ${(targetMl / 1000).toFixed(2)} litres` : `${(totalMl / 1000).toFixed(2)} litres`;
+  const label = targetMl ? tr("{total} of {target} litres", { total: (totalMl / 1000).toFixed(2), target: (targetMl / 1000).toFixed(2) }) : tr("{total} litres", { total: (totalMl / 1000).toFixed(2) });
 
   return (
     <svg width={size} height={size} viewBox="0 0 140 140" role="img" aria-label={label} className="shrink-0">
@@ -20,7 +22,7 @@ export function WaterRing({ totalMl, targetMl, size = 120 }: WaterRingProps) {
         className="stroke-sky-500 transition-[stroke-dasharray] duration-500"
       />}
       <text x="70" y="72" textAnchor="middle" fontSize="32" fontWeight="700" className="fill-foreground font-display">{(totalMl / 1000).toFixed(2)}</text>
-      <text x="70" y="94" textAnchor="middle" fontSize="15" className="fill-muted-foreground">{targetMl ? `of ${(targetMl / 1000).toFixed(2)} L` : "litres"}</text>
+      <text x="70" y="94" textAnchor="middle" fontSize="15" className="fill-muted-foreground">{targetMl ? tr("of {target} L", { target: (targetMl / 1000).toFixed(2) }) : tr("litres")}</text>
     </svg>
   );
 }

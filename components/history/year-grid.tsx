@@ -2,6 +2,7 @@ import type { DayStatus, HabitHistory } from "@/lib/api-types";
 import { formatMonth, formatMonthShort, monthGrid } from "@/lib/calendar";
 import { cn } from "@/lib/utils";
 import { STATUS_CLASS } from "./day-status";
+import { tr } from "@/lib/i18n";
 
 interface YearGridProps {
   months: HabitHistory["months"];
@@ -20,7 +21,7 @@ export function YearGrid({ months, days, weekStartsOn, onPickMonth }: YearGridPr
           <button
             type="button"
             onClick={() => onPickMonth(m.month)}
-            aria-label={`${formatMonth(m.month)}: ${m.rate === null ? "nothing expected" : `${m.rate}%, ${m.done} of ${m.expected} days done`}. Open month`}
+            aria-label={m.rate === null ? tr("{month}: nothing expected. Open month", { month: formatMonth(m.month) }) : tr("{month}: {rate}%, {done} of {total} days done. Open month", { month: formatMonth(m.month), rate: m.rate, done: m.done, total: m.expected })}
             className="w-full rounded-lg p-1 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <span className="mb-1.5 flex items-baseline justify-between text-sm">

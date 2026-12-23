@@ -1,3 +1,5 @@
+import { currentLanguage, tr } from "@/lib/i18n";
+
 const BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api/v1";
 
 // A very common deployment mistake: the host never got NEXT_PUBLIC_API_URL, so the built app still calls localhost.
@@ -14,6 +16,9 @@ export class ApiError extends Error {
     super(message);
   }
 }
+
+/** The API writes its messages in the language the app is showing. */
+const languageHeader = () => ({ "X-Loop-Language": currentLanguage() });
 
 let onUnauthorized: (() => void) | undefined;
 
@@ -34,11 +39,11 @@ async function request<T>(method: string, path: string, body?: unknown, options:
       method,
       credentials: "include", // send the session cookie to the API
       keepalive: options.keepalive,
-      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+      headers: body === undefined ? languageHeader() : { "Content-Type": "application/json", ...languageHeader() },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
-    throw new ApiError(0, "NETWORK", "Can’t reach the server.");
+    throw new ApiError(0, "NETWORK", tr("Can’t reach the server."));
   }
   if (res.status === 204) return undefined as T;
   const json = await res.json().catch(() => null);
@@ -51,9 +56,9 @@ async function request<T>(method: string, path: string, body?: unknown, options:
 async function download(path: string, fallbackName: string): Promise<{ blob: Blob; filename: string }> {
   let res: Response;
   try {
-    res = await fetch(`${BASE}${path}`, { credentials: "include" });
+    res = await fetch(`${BASE}${path}`, { credentials: "include", headers: languageHeader() });
   } catch {
-    throw new ApiError(0, "NETWORK", "Can’t reach the server.");
+    throw new ApiError(0, "NETWORK", tr("Can’t reach the server."));
   }
   if (!res.ok) {
     const json = await res.json().catch(() => null);
@@ -68,13 +73,13 @@ async function download(path: string, fallbackName: string): Promise<{ blob: Blo
 async function upload<T>(path: string, file: Blob, headers: Record<string, string> = {}): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`${BASE}${path}`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/octet-stream", ...headers }, body: file });
+    res = await fetch(`${BASE}${path}`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/octet-stream", ...languageHeader(), ...headers }, body: file });
   } catch {
-    throw new ApiError(0, "NETWORK", "Can’t reach the server.");
+    throw new ApiError(0, "NETWORK", tr("Can’t reach the server."));
   }
   const json = await res.json().catch(() => null);
   if (res.status === 401) onUnauthorized?.();
-  if (res.status === 413) throw new ApiError(413, "TOO_LARGE", "That file is larger than 10 MB.");
+  if (res.status === 413) throw new ApiError(413, "TOO_LARGE", tr("That file is larger than 10 MB."));
   if (!res.ok) throw new ApiError(res.status, json?.error?.code ?? "ERROR", json?.error?.message ?? res.statusText);
   return json as T;
 }

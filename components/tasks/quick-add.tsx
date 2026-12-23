@@ -4,9 +4,10 @@ import * as React from "react";
 import { Plus } from "lucide-react";
 import { notify } from "@/lib/notify";
 import { useTasks } from "@/lib/tasks-context";
+import { tr } from "@/lib/i18n";
 
 /** "+ Add a task for today": type and press Enter. */
-export function QuickAddTask({ date, label = "Add a task for today" }: { date: string; label?: string }) {
+export function QuickAddTask({ date, label = tr("Add a task for today") }: { date: string; label?: string }) {
   const { addTask } = useTasks();
   const [title, setTitle] = React.useState("");
   const [saving, setSaving] = React.useState(false);
@@ -20,7 +21,7 @@ export function QuickAddTask({ date, label = "Add a task for today" }: { date: s
       await addTask({ title: t, date, time: null, repeat: null });
       setTitle("");
     } catch (err) {
-      notify(err instanceof Error ? err.message : "Couldn’t add that task. Try again.");
+      notify(err instanceof Error ? err.message : tr("Couldn’t add that task. Try again."));
     } finally {
       setSaving(false);
     }

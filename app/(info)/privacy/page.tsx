@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Loop – Privacy policy" };
 
 export default function PrivacyPage() {
   return (
-    <InfoPage title="Privacy policy" intro="What Loop keeps about you, why, and what you can do about it." updated>
+    <InfoPage title="Privacy policy" intro="What Loop keeps about you, why, and what you can do about it." updated englishOnly>
       <p>
         Loop is run by {SITE.operator ?? "its maker"} (“we”). We collect only what Loop needs to work, we don’t show ads, and we never sell
         your data.

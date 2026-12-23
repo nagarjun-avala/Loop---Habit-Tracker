@@ -2,6 +2,7 @@ import { formatNumber, formatRangeLong, formatWeekdayLong, formatWeekdayShort } 
 import { formatMoney } from "./money";
 import { hm } from "./sleep";
 import { litres } from "./water";
+import { tr, trn } from "@/lib/i18n";
 
 // The weekly review: the shapes the API sends (loop-server src/lib/review.ts) and how its highlights are worded.
 
@@ -114,7 +115,7 @@ export const reviewTitle = (r: { week: string; to: string }) => formatRangeLong(
 
 /** "Wed, Sat and Sun" */
 export function listOf(items: string[]): string {
-  return items.length < 2 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+  return items.length < 2 ? (items[0] ?? "") : tr("{list} and {last}", { list: items.slice(0, -1).join(", "), last: items[items.length - 1]! });
 }
 
 /** "Goal of 2.5 L" when every day had the same goal; a hot or active day has its own. */
@@ -125,37 +126,46 @@ export function waterGoal(w: ReviewWater): number | null {
 
 /** A highlight as a headline and a line of detail. */
 export function describeHighlight(h: ReviewHighlight, r: Review): { title: string; detail: string } {
-  const before = r.current ? "the same days last week" : "the week before";
   switch (h.area) {
     case "habits": {
       const up = h.done * h.beforeCounted > h.beforeDone * h.counted;
       const same = h.counted === h.beforeCounted;
-      const compared = same ? `${up ? "up" : "down"} from ${h.beforeDone} ${before}` : `after ${h.beforeDone} of ${h.beforeCounted} ${before}`;
+      const v = { before: h.beforeDone, total: h.beforeCounted };
+      // a week still going on is compared with the same days of the week before
+      const compared = !same
+        ? r.current ? tr("after {before} of {total} the same days last week", v) : tr("after {before} of {total} the week before", v)
+        : up
+          ? r.current ? tr("up from {before} the same days last week", v) : tr("up from {before} the week before", v)
+          : r.current ? tr("down from {before} the same days last week", v) : tr("down from {before} the week before", v);
       return {
-        title: !up ? `${h.name} slipped` : h.done < h.counted ? `${h.name} went up` : h.counted === 7 ? `${h.name}, every day` : `${h.name}, every time`,
-        detail: `${h.done} of ${h.counted} days, ${compared}`,
+        title: !up ? tr("{name} slipped", { name: h.name }) : h.done < h.counted ? tr("{name} went up", { name: h.name }) : h.counted === 7 ? tr("{name}, every day", { name: h.name }) : tr("{name}, every time", { name: h.name }),
+        detail: `${tr("{done} of {total} days", { done: h.done, total: h.counted })}, ${compared}`,
       };
     }
     case "sleep":
-      return { title: `${hm(Math.abs(h.change))} ${h.change > 0 ? "more" : "less"} sleep a day`, detail: `${hm(h.averageMinutes)} on average, your goal is ${hm(h.goalMinutes)}` };
+      return { title: h.change > 0 ? tr("{time} more sleep a day", { time: hm(h.change) }) : tr("{time} less sleep a day", { time: hm(-h.change) }), detail: tr("{average} on average, your goal is {goal}", { average: hm(h.averageMinutes), goal: hm(h.goalMinutes) }) };
     case "water": {
-      if (h.missed.length === 0) return { title: "Water goal met every day", detail: `${h.countedDays} of ${h.countedDays} days` };
+      if (h.missed.length === 0) return { title: tr("Water goal met every day"), detail: tr("{done} of {total} days", { done: h.countedDays, total: h.countedDays }) };
       const goal = r.water && waterGoal(r.water);
-      const days = h.missed.length > 4 ? `Met on ${h.countedDays - h.missed.length} of ${h.countedDays} days` : `${listOf(h.missed.map(formatWeekdayShort))} were under ${goal ? litres(goal) : "your goal"}`;
-      return { title: `Water goal missed on ${h.missed.length} days`, detail: days };
+      const days = h.missed.length > 4 ? tr("Met on {done} of {total} days", { done: h.countedDays - h.missed.length, total: h.countedDays }) : goal ? tr("{days} were under {goal}", { days: listOf(h.missed.map(formatWeekdayShort)), goal: litres(goal) }) : tr("{days} were under your goal", { days: listOf(h.missed.map(formatWeekdayShort)) });
+      return { title: tr("Water goal missed on {n} days", { n: h.missed.length }), detail: days };
     }
     case "tasks": {
-      if (h.openCount === 0) return { title: "Every task done", detail: `${h.done} done, nothing left open` };
+      if (h.openCount === 0) return { title: tr("Every task done"), detail: tr("{done} done, nothing left open", { done: h.done }) };
       const more = h.openCount - h.open.length;
       const names = h.open.map((t) => `${t.title} (${formatWeekdayShort(t.date)})`).join(", ");
-      return { title: h.openCount === 1 ? "1 task is still open" : `${h.openCount} tasks are still open`, detail: more > 0 ? `${names} and ${more} more` : names };
+      return { title: trn(h.openCount, "{n} task is still open", "{n} tasks are still open"), detail: more > 0 ? tr("{names} and {more} more", { names, more }) : names };
     }
     case "money": {
       const currency = r.money?.currency ?? "INR";
       const less = h.change < 0;
+      const amount = formatMoney(Math.abs(h.change), currency, { whole: true });
+      const v = { spent: formatMoney(h.spent, currency, { whole: true }), percent: Math.abs(h.percent) };
       return {
-        title: `Spent ${formatMoney(Math.abs(h.change), currency, { whole: true })} ${less ? "less" : "more"}`,
-        detail: `${formatMoney(h.spent, currency, { whole: true })}, ${less ? "down" : "up"} ${Math.abs(h.percent)}% on ${before}`,
+        title: less ? tr("Spent {amount} less", { amount }) : tr("Spent {amount} more", { amount }),
+        detail: less
+          ? r.current ? tr("{spent}, down {percent}% on the same days last week", v) : tr("{spent}, down {percent}% on the week before", v)
+          : r.current ? tr("{spent}, up {percent}% on the same days last week", v) : tr("{spent}, up {percent}% on the week before", v),
       };
     }
   }
@@ -163,15 +173,15 @@ export function describeHighlight(h: ReviewHighlight, r: Review): { title: strin
 
 /** "2 perfect days: Tuesday and Friday" */
 export function perfectDaysLine(days: string[]): string {
-  if (days.length === 0) return "No perfect days, and that’s fine";
-  if (days.length === 7) return "Perfect every day";
-  const names = days.length > 4 ? "" : `: ${listOf(days.map(formatWeekdayLong))}`;
-  return days.length === 1 ? `1 perfect day${names}` : `${days.length} perfect days${names}`;
+  if (days.length === 0) return tr("No perfect days, and that’s fine");
+  if (days.length === 7) return tr("Perfect every day");
+  const count = trn(days.length, "{n} perfect day", "{n} perfect days");
+  return days.length > 4 ? count : `${count}: ${listOf(days.map(formatWeekdayLong))}`;
 }
 
 /** "14 done: 10 on time, 2 late, 2 with no date" */
 export function tasksLine(t: ReviewTasks): string {
-  if (t.done === 0) return "None done";
-  const parts = [t.onTime && `${t.onTime} on time`, t.late && `${t.late} late`, t.undated && `${t.undated} with no date`].filter(Boolean);
-  return `${t.done} done: ${parts.join(", ")}`;
+  if (t.done === 0) return tr("None done");
+  const parts = [t.onTime && tr("{n} on time", { n: t.onTime }), t.late && tr("{n} late", { n: t.late }), t.undated && tr("{n} with no date", { n: t.undated })].filter(Boolean);
+  return `${tr("{n} done", { n: t.done })}: ${parts.join(", ")}`;
 }
