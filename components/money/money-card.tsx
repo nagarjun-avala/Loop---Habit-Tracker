@@ -2,12 +2,13 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Plus, Wallet } from "lucide-react";
+import { ChevronRight, Plus, Wallet } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { formatMoney, useMoneyMeta, type MoneyKind, type TodayMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
+import { GoalBadge } from "@/components/savings/parts";
 import { EntryDialog, type EntryDialogTarget } from "./entry-dialog";
 
 export function MoneyIcon() {
@@ -73,6 +74,16 @@ export function MoneyCard() {
         </div>
       ) : (
         !day.started && <p className="text-sm text-muted-foreground">Track what you spend and earn, and see where it goes.</p>
+      )}
+      {day.goal && (
+        <Link href={day.goal.pace === "reached" ? "/money/goals" : `/money/goals/${day.goal.id}`} className="flex items-center gap-2.5 border-t pt-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <GoalBadge icon={day.goal.icon} color={day.goal.color} size="sm" />
+          <span className="min-w-0 flex-1 text-sm">
+            <span className="block truncate">{day.goal.pace === "reached" ? `${day.goal.name}: you have enough` : `${day.goal.name} is ${day.goal.percent}% there`}</span>
+            <span className="block text-muted-foreground">{day.goal.pace === "reached" ? "Finish the goal" : `${formatMoney(day.goal.toGo, day.currency)} to go${day.goal.pace === "behind" ? " · behind" : ""}`}</span>
+          </span>
+          <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden />
+        </Link>
       )}
       <div className="grid grid-cols-2 gap-2">
         <button type="button" onClick={() => add("Expense")} className="flex min-h-10 items-center justify-center gap-1.5 rounded-xl border bg-secondary text-sm font-semibold hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">

@@ -8,6 +8,8 @@ import {
   Laptop, PawPrint, Percent, Plane, Receipt, Repeat, Shirt, ShoppingBag, ShoppingBasket, Smartphone, Sparkles, Store, Undo2, Users, Utensils,
   Wallet, Wrench, type LucideIcon,
 } from "lucide-react";
+import type { HabitColor } from "./habit-look";
+import type { GoalIcon, Pace } from "./savings";
 import { api } from "./api";
 import { formatRegion } from "./format";
 import type { RepeatEnds, RepeatRule } from "./repeat";
@@ -111,6 +113,8 @@ export interface BudgetStatus {
 }
 
 export interface MonthView {
+  /** Savings goals this month: added minus taken out, what finished goals gave back, and what's left after both. */
+  goals?: { setAside: number; released: number; free: number };
   today: string;
   currency: string;
   month: string;
@@ -138,6 +142,8 @@ export interface TodayMoney {
   earnedToday: number;
   spentMonth: number;
   budget: { amount: number; left: number; percent: number } | null;
+  /** One savings goal to show; null without any open. */
+  goal: { id: string; name: string; icon: GoalIcon; color: HabitColor; percent: number; toGo: number; pace: Pace; others: number } | null;
 }
 
 export interface MoneyStats {
@@ -161,6 +167,7 @@ export interface MoneyStats {
   movers: { key: string; parent: string | null; amount: number; previous: number }[];
   byWeekday: (number | null)[];
   largest: { date: string; amount: number; category: string; subcategory: string | null; note: string | null }[];
+  goals?: { total: number; byGoal: { id: string; name: string; icon: GoalIcon; color: HabitColor; amount: number }[] };
   habits: { goodDays: number; otherDays: number; goodAverage: number; otherAverage: number } | null;
 }
 

@@ -302,7 +302,7 @@ function readImport(raw) {
     for (const c of data.checkIns ?? []) { const h = byId.get(c.habitId), d = ok(c.date); if (h && d) h.done.add(d); }
     for (const c of data.skips ?? []) { const h = byId.get(c.habitId), d = ok(c.date); if (h && d) h.skips.add(d); }
     for (const c of data.slips ?? []) { const h = byId.get(c.habitId), d = ok(c.date); if (h && d) h.slips.add(d); }
-    return { source: "loop-json", habits, dropped, extras: { pauses: (data.pauses ?? []).length, tasks: (data.tasks ?? []).length, waterEntries: (data.water?.entries ?? []).length, sleepEntries: (data.sleep?.entries ?? []).length, moodEntries: (data.mood?.entries ?? []).length, moneyEntries: (data.money?.entries ?? []).length } };
+    return { source: "loop-json", habits, dropped, extras: { pauses: (data.pauses ?? []).length, tasks: (data.tasks ?? []).length, waterEntries: (data.water?.entries ?? []).length, sleepEntries: (data.sleep?.entries ?? []).length, moodEntries: (data.mood?.entries ?? []).length, moneyEntries: (data.money?.entries ?? []).length, goals: (data.goals ?? []).length } };
   }
   const [head, ...lines] = text.split(/\r?\n/).filter((l) => l.trim());
   const cols = (head ?? "").toLowerCase().split(",").map((c) => c.trim());
@@ -767,7 +767,7 @@ const MONEY_BUILTINS = [
   ["Income", "freelance", "Freelance", "laptop", "teal", []],
   ["Income", "other-in", "Other income", "circle-dot", "slate", []],
 ].map(([kind, key, name, icon, color, subs]) => ({ kind, key, name, icon, color, subs: subs.map((s) => ({ key: `${key}.${s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`, name: s })) }));
-const moneyOf = (u) => (u.money ??= { currency: null, own: [], hidden: new Set(), entries: [], repeats: [], budgets: new Map() });
+const moneyOf = (u) => (u.money ??= { currency: null, own: [], hidden: new Set(), entries: [], repeats: [], budgets: new Map(), goals: [] });
 const currencyOfUser = (u) => moneyOf(u).currency ?? "INR";
 function moneyTree(u) {
   const mo = moneyOf(u);
@@ -830,7 +830,7 @@ function moneyMonth(u, month) {
     averagePerDay: Math.round(spent / (inProgress ? Number(TODAY.slice(8)) : days.length)),
     expenseCategories: totalsBy(exp), incomeCategories: totalsBy(inc), days, budgets,
     pace: overall && inProgress && overall > spent ? { left: overall - spent, daysLeft, perDay: Math.floor((overall - spent) / daysLeft) } : null,
-    firstMonth: first ? first.slice(0, 7) : null, entries: inMonth, comingUp,
+    firstMonth: first ? first.slice(0, 7) : null, entries: inMonth, comingUp, goals: goalsMonth(u, month, income - spent),
   };
 }
 function moneyToday(u) {
@@ -838,7 +838,7 @@ function moneyToday(u) {
   const mo = moneyOf(u);
   const spentMonth = sumOf(mo.entries.filter((e) => e.kind === "Expense" && e.date.startsWith(TODAY.slice(0, 7)) && e.date <= TODAY));
   const overall = mo.budgets.get("all");
-  return { today: TODAY, currency: currencyOfUser(u), started: mo.entries.length > 0, spentToday: sumOf(mo.entries.filter((e) => e.kind === "Expense" && e.date === TODAY)), earnedToday: sumOf(mo.entries.filter((e) => e.kind === "Income" && e.date === TODAY)), spentMonth, budget: overall ? { amount: overall, left: overall - spentMonth, percent: Math.round((spentMonth / overall) * 100) } : null };
+  return { today: TODAY, currency: currencyOfUser(u), started: mo.entries.length > 0, spentToday: sumOf(mo.entries.filter((e) => e.kind === "Expense" && e.date === TODAY)), earnedToday: sumOf(mo.entries.filter((e) => e.kind === "Income" && e.date === TODAY)), spentMonth, budget: overall ? { amount: overall, left: overall - spentMonth, percent: Math.round((spentMonth / overall) * 100) } : null, goal: goalToday(u) };
 }
 function moneyStatsOf(u, range) {
   if (range > 90 && !proOf(u)) throw new HttpError(402, "PRO_REQUIRED", "A year of money needs Loop Plus.");
@@ -856,7 +856,7 @@ function moneyStatsOf(u, range) {
     pro: proOf(u), currency: currencyOfUser(u), started: mo.entries.length > 0, categories: moneyTree(u), rangeDays: range, from, to: TODAY,
     income, spent, saved: income - spent, savingsRate: rateOf(income, spent), previous: null, entryCount: cur.length, averagePerDay: Math.round(spent / range),
     bucket: step === 1 ? "day" : step === 7 ? "week" : "month", buckets, topCategories: totalsBy(exp).slice(0, 5).map((c) => ({ ...c, previous: null })), movers: [], byWeekday,
-    largest: [...exp].sort((a, b) => b.amount - a.amount).slice(0, 5).map((e) => ({ date: e.date, amount: e.amount, category: e.category, subcategory: e.subcategory, note: e.note })), habits: null,
+    largest: [...exp].sort((a, b) => b.amount - a.amount).slice(0, 5).map((e) => ({ date: e.date, amount: e.amount, category: e.category, subcategory: e.subcategory, note: e.note })), habits: null, goals: goalsRange(u, from),
   };
 }
 function checkMoneyCategory(u, kind, category, subcategory) {
@@ -919,8 +919,123 @@ function moneyRoute(m, path, q, body, u) {
       return [200, moneyMetaOf(u)];
     }
   }
+  if (path.startsWith("/api/v1/money/goals")) return goalRoute(m, path, body, u);
   if (path === "/api/v1/analytics/money" && m === "GET") return [200, moneyStatsOf(u, Number(q.get("range") ?? 30))];
   return null;
+}
+// ---------- savings goals (mirrors loop-server src/services/savings.ts; the rules are tested there, these are close enough to draw) ----------
+const savedIn = (g) => sumOf(g.moves);
+function goalCatchUp(u) {
+  for (const g of moneyOf(u).goals) {
+    const s = g.schedule;
+    while (s?.next && !g.finished && s.next <= TODAY && savedIn(g) < g.target) {
+      g.moves.push({ id: `sm${S.nextId++}`, amount: Math.min(s.amount, g.target - savedIn(g)), kind: "Auto", date: s.next, note: null, createdAt: new Date().toISOString() });
+      s.next = nextOn(s.rule, addDays(s.next, 1));
+    }
+    if (s) s.next = savedIn(g) >= g.target || g.finished ? null : (s.next ?? nextOn(s.rule, addDays(TODAY, 1)));
+  }
+}
+function goalStatusOf(g) {
+  const saved = savedIn(g), toGo = Math.max(0, g.target - saved), s = g.schedule;
+  const base = { saved, percent: Math.min(100, Math.floor((saved * 100) / g.target)), toGo, extra: Math.max(0, saved - g.target), finishOn: null, perMonth: null, needEach: null, needPerMonth: null };
+  if (!toGo) return { ...base, pace: "reached" };
+  if (s?.next) {
+    let have = saved, before = 0;
+    for (let d = s.next, i = 0; i < 400 && (have < g.target || (g.date && d <= g.date)); i++, d = nextOn(s.rule, addDays(d, 1))) {
+      if (g.date && d <= g.date) before++;
+      if (have < g.target) { have += s.amount; if (have >= g.target) base.finishOn = d; }
+    }
+    base.perMonth = s.rule.unit === "month" ? s.amount : Math.round((s.amount * 52) / 12);
+    if (before) base.needEach = Math.ceil(toGo / before / 100) * 100;
+  }
+  if (g.date && g.date > TODAY) base.needPerMonth = base.needEach ?? Math.min(toGo, Math.ceil(toGo / Math.max(1, daysBetween(TODAY, g.date) / 30.44) / 100) * 100);
+  return { ...base, pace: !g.date ? "noDate" : g.date < TODAY ? "late" : !base.finishOn ? "unknown" : base.finishOn <= g.date ? "onTrack" : "behind" };
+}
+const goalDays = (g) => { let saved = 0; const by = new Map(); for (const m of [...g.moves].sort((a, b) => a.date.localeCompare(b.date))) by.set(m.date, (saved += m.amount)); return [...by].map(([date, n]) => ({ date, saved: n })); };
+const goalDto = (g) => ({ id: g.id, name: g.name, icon: g.icon, color: g.color, target: g.target, date: g.date, schedule: g.schedule && { ...g.schedule, label: describeRule(g.schedule.rule) }, startedOn: g.startedOn, reachedOn: goalDays(g).find((d) => d.saved >= g.target)?.date ?? null, finished: g.finished, createdAt: g.createdAt, status: goalStatusOf(g) });
+const goalRank = (g) => (g.status.pace === "reached" ? 2 : g.date ? 0 : 1);
+const openGoals = (u) => { goalCatchUp(u); return moneyOf(u).goals.filter((g) => !g.finished).map(goalDto).sort((a, b) => goalRank(a) - goalRank(b) || (a.date ?? "").localeCompare(b.date ?? "") || a.createdAt.localeCompare(b.createdAt)); };
+function goalsMonth(u, month, left) {
+  goalCatchUp(u);
+  const moves = moneyOf(u).goals.flatMap((g) => g.moves).filter((m) => m.date.startsWith(month) && m.kind !== "Opening");
+  const setAside = sumOf(moves.filter((m) => m.kind !== "Finish")), released = -sumOf(moves.filter((m) => m.kind === "Finish")) || 0;
+  return { setAside, released, free: left - setAside + released };
+}
+function goalsRange(u, from) {
+  goalCatchUp(u);
+  const byGoal = moneyOf(u).goals.map((g) => ({ id: g.id, name: g.name, icon: g.icon, color: g.color, amount: sumOf(g.moves.filter((m) => m.date >= from && ["Manual", "Auto"].includes(m.kind))) })).filter((g) => g.amount).sort((a, b) => b.amount - a.amount);
+  return { total: sumOf(byGoal), byGoal };
+}
+function goalToday(u) {
+  const open = openGoals(u);
+  const g = open.find((x) => x.date && x.status.pace !== "reached") ?? open.filter((x) => x.status.pace !== "reached").sort((a, b) => b.status.percent - a.status.percent)[0] ?? open[0];
+  return g ? { id: g.id, name: g.name, icon: g.icon, color: g.color, percent: g.status.percent, toGo: g.status.toGo, pace: g.status.pace, others: open.length - 1 } : null;
+}
+const scheduleFrom = (s) => s && { amount: s.amount, rule: { ...s.rule, start: s.rule.start ?? TODAY }, next: nextOn({ ...s.rule, start: s.rule.start ?? TODAY }, TODAY) };
+function goalRoute(m, path, body, u) {
+  const mo = moneyOf(u);
+  const move = (g, b) => ({ id: `sm${S.nextId++}`, amount: b.amount, kind: b.kind ?? "Manual", date: b.date ?? TODAY, note: b.note || null, createdAt: new Date().toISOString() });
+  const answer = (g) => { goalCatchUp(u); return { today: TODAY, currency: currencyOfUser(u), goal: goalDto(g), moves: [...g.moves].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)), days: goalDays(g) }; };
+  const check = (g, change) => { if (g.finished) throw new HttpError(409, "FINISHED", "This goal is finished. Reopen it to change it."); if (savedIn(g) + change < 0) throw bad("There isn’t that much in this goal."); };
+  let r;
+  if (path === "/api/v1/money/goals" && m === "GET") {
+    const goals = openGoals(u), entries = mo.entries.filter((e) => e.date.startsWith(TODAY.slice(0, 7)) && e.date <= TODAY);
+    const income = sumOf(entries.filter((e) => e.kind === "Income")), left = income - sumOf(entries.filter((e) => e.kind === "Expense"));
+    return [200, {
+      today: TODAY, currency: currencyOfUser(u), saved: goals.reduce((a, g) => a + g.status.saved, 0), target: goals.reduce((a, g) => a + g.target, 0),
+      month: { income, left, ...goalsMonth(u, TODAY.slice(0, 7), left), tracked: entries.length > 0 }, goals, finished: mo.goals.filter((g) => g.finished).map(goalDto),
+      next: goals.filter((g) => g.schedule?.next).map((g) => ({ goalId: g.id, name: g.name, date: g.schedule.next, amount: Math.min(g.schedule.amount, g.status.toGo), label: g.schedule.label })).sort((a, b) => a.date.localeCompare(b.date)), limits: { maxOpen: 20, max: 100 },
+    }];
+  }
+  if (path === "/api/v1/money/goals" && m === "POST") {
+    if (!body.name?.trim()) throw bad("Give it a name");
+    const g = { id: `6c${String(S.nextId++).padStart(22, "0")}`, name: body.name.trim(), icon: body.icon, color: body.color, target: body.target, date: body.date ?? null, startedOn: TODAY, schedule: scheduleFrom(body.schedule) ?? null, finished: null, createdAt: new Date().toISOString(), moves: [] };
+    if (body.alreadySaved) g.moves.push(move(g, { amount: body.alreadySaved, kind: "Opening" }));
+    mo.goals.push(g); return [201, answer(g)];
+  }
+  if ((r = /^\/api\/v1\/money\/goals\/moves\/([^/]+)$/.exec(path))) {
+    const g = mo.goals.find((x) => x.moves.some((v) => v.id === r[1])), v = g?.moves.find((x) => x.id === r[1]);
+    if (!v) throw new HttpError(404, "NOT_FOUND", "Entry not found");
+    if (m === "PATCH") { check(g, (body.amount ?? v.amount) - v.amount); Object.assign(v, body); return [200, answer(g)]; }
+    if (m === "DELETE") { check(g, -v.amount); g.moves = g.moves.filter((x) => x !== v); return [200, v]; }
+  }
+  if ((r = /^\/api\/v1\/money\/goals\/([^/]+)(?:\/(moves|finish|reopen))?$/.exec(path))) {
+    const g = mo.goals.find((x) => x.id === r[1]);
+    if (!g) throw new HttpError(404, "NOT_FOUND", "Goal not found");
+    if (!r[2] && m === "GET") return [200, answer(g)];
+    if (!r[2] && m === "DELETE") { mo.goals = mo.goals.filter((x) => x !== g); return [204]; }
+    if (!r[2] && m === "PATCH") {
+      for (const k of ["name", "icon", "color", "target", "date"]) if (k in body) g[k] = body[k];
+      if ("schedule" in body) g.schedule = !body.schedule ? null : g.schedule && JSON.stringify(g.schedule.rule) === JSON.stringify(body.schedule.rule) ? { ...g.schedule, amount: body.schedule.amount } : scheduleFrom(body.schedule);
+      return [200, answer(g)];
+    }
+    if (r[2] === "moves" && m === "POST") { check(g, body.amount); g.moves.push(move(g, body)); return [201, answer(g)]; }
+    if (r[2] === "finish" && m === "POST") {
+      check(g, 0);
+      const amount = savedIn(g);
+      if (body.how === "bought") mo.entries.push(moneyEntryFrom(u, { kind: "Expense", amount: body.cost, category: body.category, subcategory: body.subcategory, date: TODAY, note: g.name }));
+      if (amount) g.moves.push(move(g, { amount: -amount, kind: "Finish" }));
+      g.finished = { on: TODAY, amount, cost: body.how === "bought" ? body.cost : null };
+      return [200, answer(g)];
+    }
+    if (r[2] === "reopen" && m === "POST") { g.moves = g.moves.filter((x) => x.kind !== "Finish"); g.finished = null; return [200, answer(g)]; }
+  }
+  return null;
+}
+/** Test control: a goal on track, one behind, one without a date, one reached and one finished. */
+function seedGoals(u) {
+  const mo = moneyOf(u);
+  const at = (n) => addUnits(`${TODAY.slice(0, 7)}-01`, n, "month");
+  const add = (name, icon, color, target, date, amount, day, moves, finished = null) => mo.goals.push({
+    id: `6c${String(S.nextId++).padStart(22, "0")}`, name, icon, color, target, date, startedOn: moves[0][0], finished, createdAt: `${moves[0][0]}T0${mo.goals.length}:00:00.000Z`,
+    schedule: amount ? { amount, rule: { unit: "month", every: 1, start: at(-6), monthly: { kind: "days", days: [day] } }, next: nextOn({ unit: "month", every: 1, start: at(-6), monthly: { kind: "days", days: [day] } }, addDays(TODAY, 1)) } : null,
+    moves: moves.map(([d, n, kind = "Manual", note = null]) => ({ id: `sm${S.nextId++}`, amount: n, kind, date: d, note, createdAt: `${d}T10:00:00.000Z` })),
+  });
+  add("Goa trip", "plane", "teal", 4_000_000, addDays(at(5), 14), 400_000, 1, [[addDays(at(-5), 14), 300_000, "Opening"], ...[-4, -3, -2, -1, 0].map((n) => [at(n), 400_000, "Auto"]), [addDays(at(-2), 11), 500_000, "Manual", "Bonus"], [addDays(at(-1), 19), -200_000, "Manual", "Train tickets"]]);
+  add("New laptop", "laptop", "blue", 8_000_000, addDays(at(4), -1), 500_000, 5, [[at(-5), 1_900_000, "Opening"], ...[-4, -3, -2, -1, 0].map((n) => [addDays(at(n), 4), 500_000, "Auto"])]);
+  add("Emergency fund", "shield", "red", 15_000_000, null, 600_000, 1, [[at(-6), 2_100_000, "Opening"], ...[-6, -5, -4, -3, -2, -1, 0].map((n) => [at(n), 600_000, "Auto"])]);
+  add("Headphones", "headphones", "violet", 1_200_000, null, null, 1, [[at(-3), 1_000_000], [addDays(at(0), 4), 200_000]]);
+  add("Bike service", "bike", "green", 650_000, null, null, 1, [[at(-6), 650_000], [addDays(at(-4), 10), -650_000, "Finish"]], { on: addDays(at(-4), 10), amount: 650_000, cost: 650_000 });
 }
 function seedMoney(u) {
   const mo = moneyOf(u);
@@ -1315,6 +1430,7 @@ async function route(req, res, url, user) {
 
   // --- money ---
   if (path === "/__test/money-seed") { seedMoney(S.users.get("demo@loop.local")); return [200, { ok: true }]; }
+  if (path === "/__test/goals-seed") { seedGoals(S.users.get("demo@loop.local")); return [200, { ok: true }]; }
   if (path.startsWith("/api/v1/money") || path === "/api/v1/analytics/money") { const out = moneyRoute(m, path, q, body, need()); if (out) return out; }
 
   // --- sleep ---
