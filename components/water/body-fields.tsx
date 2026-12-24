@@ -5,6 +5,7 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { CLIMATE_OPTIONS, SEX_OPTIONS, type Climate, type Sex, type WaterSettings } from "@/lib/water";
+import { msg, tr } from "@/lib/i18n";
 
 export interface BodyForm {
   heightCm: string;
@@ -30,12 +31,12 @@ export function bodyPayload(f: BodyForm, thisYear: number): { body?: Record<stri
   const height = num(f.heightCm);
   const weight = num(f.weight);
   const year = num(f.birthYear);
-  if (weight === null || Number.isNaN(weight)) return { error: "Enter your weight." };
-  if (year === null || !Number.isInteger(year) || year < 1900 || year > thisYear) return { error: "Enter your birth year, e.g. 1998." };
-  if (!f.sex) return { error: "Choose your sex. Water needs differ by sex." };
-  if (height !== null && (Number.isNaN(height) || height < 100 || height > 250)) return { error: "Height should be between 100 and 250 cm." };
+  if (weight === null || Number.isNaN(weight)) return { error: tr("Enter your weight.") };
+  if (year === null || !Number.isInteger(year) || year < 1900 || year > thisYear) return { error: tr("Enter your birth year, e.g. 1998.") };
+  if (!f.sex) return { error: tr("Choose your sex. Water needs differ by sex.") };
+  if (height !== null && (Number.isNaN(height) || height < 100 || height > 250)) return { error: tr("Height should be between 100 and 250 cm.") };
   const kg = f.weightUnit === "lb" ? weight * 0.45359237 : weight;
-  if (kg < 25 || kg > 300) return { error: "That weight looks wrong. Check it and the kg / lb switch." };
+  if (kg < 25 || kg > 300) return { error: tr("That weight looks wrong. Check it and the kg / lb switch.") };
   return { body: { heightCm: height === null ? null : Math.round(height), weight, weightUnit: f.weightUnit, birthYear: year, sex: f.sex, climate: f.climate } };
 }
 
@@ -54,7 +55,7 @@ function Choice<T extends string>({ label, value, options, onChange }: { label: 
             value === o.value ? "bg-card font-semibold text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
           )}
         >
-          {o.label}
+          {tr(o.label)}
         </button>
       ))}
     </div>
@@ -68,26 +69,26 @@ export function BodyFields({ form, onChange, idPrefix }: { form: BodyForm; onCha
   const set = (patch: Partial<BodyForm>) => onChange({ ...form, ...patch });
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-      <Field label="Height (cm)" htmlFor={`${idPrefix}-height`}>
-        <Input id={`${idPrefix}-height`} inputMode="numeric" placeholder="e.g. 170" value={form.heightCm} onChange={(e) => set({ heightCm: e.target.value })} />
+      <Field label={tr("Height (cm)")} htmlFor={`${idPrefix}-height`}>
+        <Input id={`${idPrefix}-height`} inputMode="numeric" placeholder={tr("e.g. 170")} value={form.heightCm} onChange={(e) => set({ heightCm: e.target.value })} />
       </Field>
-      <Field label="Weight" htmlFor={`${idPrefix}-weight`}>
+      <Field label={tr("Weight")} htmlFor={`${idPrefix}-weight`}>
         <div className="flex gap-2">
-          <Input id={`${idPrefix}-weight`} inputMode="decimal" placeholder={form.weightUnit === "kg" ? "e.g. 68" : "e.g. 150"} value={form.weight} onChange={(e) => set({ weight: e.target.value })} />
+          <Input id={`${idPrefix}-weight`} inputMode="decimal" placeholder={form.weightUnit === "kg" ? tr("e.g. 68") : tr("e.g. 150")} value={form.weight} onChange={(e) => set({ weight: e.target.value })} />
           <div className="w-28 shrink-0">
-            <Choice label="Weight unit" value={form.weightUnit} options={[{ value: "kg", label: "kg" }, { value: "lb", label: "lb" }]} onChange={(weightUnit) => set({ weightUnit })} />
+            <Choice label={tr("Weight unit")} value={form.weightUnit} options={[{ value: "kg", label: msg("kg") }, { value: "lb", label: msg("lb") }]} onChange={(weightUnit) => set({ weightUnit })} />
           </div>
         </div>
       </Field>
-      <Field label="Birth year" htmlFor={`${idPrefix}-year`}>
-        <Input id={`${idPrefix}-year`} inputMode="numeric" placeholder="e.g. 1998" value={form.birthYear} onChange={(e) => set({ birthYear: e.target.value })} />
+      <Field label={tr("Birth year")} htmlFor={`${idPrefix}-year`}>
+        <Input id={`${idPrefix}-year`} inputMode="numeric" placeholder={tr("e.g. 1998")} value={form.birthYear} onChange={(e) => set({ birthYear: e.target.value })} />
       </Field>
-      <Field label="Where you live is usually" htmlFor={`${idPrefix}-climate`}>
-        <Choice label="Climate" value={form.climate} options={CLIMATE_OPTIONS} onChange={(climate) => set({ climate })} />
+      <Field label={tr("Where you live is usually")} htmlFor={`${idPrefix}-climate`}>
+        <Choice label={tr("Climate")} value={form.climate} options={CLIMATE_OPTIONS} onChange={(climate) => set({ climate })} />
       </Field>
       <div className="flex flex-col gap-1.5 sm:col-span-2">
-        <span className="text-sm font-semibold">Sex</span>
-        <Choice label="Sex" value={form.sex} options={SEX_OPTIONS} onChange={(sex) => set({ sex })} />
+        <span className="text-sm font-semibold">{tr("Sex")}</span>
+        <Choice label={tr("Sex")} value={form.sex} options={SEX_OPTIONS} onChange={(sex) => set({ sex })} />
       </div>
     </div>
   );

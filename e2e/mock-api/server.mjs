@@ -281,7 +281,7 @@ function billingRoute(m, path, body, u) {
   return null;
 }
 
-const userDto = (u) => ({ id: u.id, email: u.email, emailVerified: u.emailVerified, pendingEmail: u.pendingEmail, name: u.name, timezone: u.timezone, locale: u.locale, weekStartsOn: u.weekStartsOn, reminderEnabled: u.reminderEnabled, reminderTime: u.reminderTime, timeFormat: u.timeFormat ?? null, twoStepEnabled: !!u.twoStep });
+const userDto = (u) => ({ id: u.id, email: u.email, emailVerified: u.emailVerified, pendingEmail: u.pendingEmail, name: u.name, timezone: u.timezone, locale: u.locale, language: u.language ?? null, weekStartsOn: u.weekStartsOn, reminderEnabled: u.reminderEnabled, reminderTime: u.reminderTime, timeFormat: u.timeFormat ?? null, moodEnabled: u.moodEnabled !== false, reviewOnToday: u.reviewOnToday !== false, reviewEmail: !!u.reviewEmail, twoStepEnabled: !!u.twoStep });
 
 // the parsed JSON body; the raw text rides along (not enumerable) for file uploads like import
 function readBody(req) { return new Promise((resolve) => { let b = ""; req.on("data", (c) => (b += c)); req.on("end", () => { let o = {}; try { o = b ? JSON.parse(b) : {}; } catch { o = {}; } if (!o || typeof o !== "object") o = {}; Object.defineProperty(o, "__raw", { value: b }); resolve(o); }); }); }
@@ -302,7 +302,7 @@ function readImport(raw) {
     for (const c of data.checkIns ?? []) { const h = byId.get(c.habitId), d = ok(c.date); if (h && d) h.done.add(d); }
     for (const c of data.skips ?? []) { const h = byId.get(c.habitId), d = ok(c.date); if (h && d) h.skips.add(d); }
     for (const c of data.slips ?? []) { const h = byId.get(c.habitId), d = ok(c.date); if (h && d) h.slips.add(d); }
-    return { source: "loop-json", habits, dropped, extras: { pauses: (data.pauses ?? []).length, tasks: (data.tasks ?? []).length, waterEntries: (data.water?.entries ?? []).length, sleepEntries: (data.sleep?.entries ?? []).length } };
+    return { source: "loop-json", habits, dropped, extras: { pauses: (data.pauses ?? []).length, tasks: (data.tasks ?? []).length, waterEntries: (data.water?.entries ?? []).length, sleepEntries: (data.sleep?.entries ?? []).length, moodEntries: (data.mood?.entries ?? []).length, moneyEntries: (data.money?.entries ?? []).length, goals: (data.goals ?? []).length } };
   }
   const [head, ...lines] = text.split(/\r?\n/).filter((l) => l.trim());
   const cols = (head ?? "").toLowerCase().split(",").map((c) => c.trim());
@@ -517,6 +517,115 @@ function seedHabits(u) {
   S.pauses = [{ id: "p1", from: addDays(TODAY, -9), to: addDays(TODAY, -8) }];
 }
 
+// ---------- shared habits (mirrors loop-server src/lib/shared.ts and services/shared.ts) ----------
+// S.shares: { id, weekly, since, members: [{ email, habitId }, { email, habitId }] }. S.invites: { id, token, email, habitId, expiresAt }.
+const sharesOf = (u) => (S.shares ??= []).filter((s) => s.members.some((x) => x.email === u.email));
+const invitesOf = (u) => (S.invites ??= []).filter((i) => i.email === u.email);
+const owner = (x) => { const u = S.users.get(x.email); return { u, h: u?.habits.find((h) => h.id === x.habitId) }; };
+const sideOf = (s, u) => ({ me: owner(s.members.find((x) => x.email === u.email)), friend: owner(s.members.find((x) => x.email !== u.email)) });
+function sharedDay(h, d, since, today) {
+  if (d < since) return "none";
+  if (h.dates.has(d)) return "done";
+  if (d > today) return "open";
+  const due = dueOn(h.schedule, d, h.dates, h.skips ?? NONE);
+  if (d === today && !(h.skips ?? NONE).has(d) && (due || h.schedule.type === "weekly")) return "open";
+  return due ? "missed" : "off";
+}
+function sharedWeek(h, d, since, today) {
+  const ws = startOfWeek(d); let done = 0;
+  for (let i = 0; i < 7; i++) { const x = addDays(ws, i); if (x >= since && x <= today && h.dates.has(x)) done++; }
+  return { done, target: weekTarget(h.schedule, h.skips ?? NONE, ws) };
+}
+function sharedStreak(a, b, s, today) {
+  const out = { unit: s.weekly ? "week" : "day", current: 0, best: 0, together: 0, counted: 0 };
+  const week = (h, ws) => { const { done, target } = sharedWeek(h, ws, s.since, today); return target === 0 && done === 0 ? "off" : done >= target ? "done" : addDays(ws, 6) >= today ? "open" : s.since > ws ? "off" : "missed"; };
+  for (let d = s.weekly ? startOfWeek(s.since) : s.since; d <= today; d = addDays(d, s.weekly ? 7 : 1)) {
+    const [x, y] = [a, b].map((h) => (s.weekly ? week(h, d) : sharedDay(h, d, s.since, today)));
+    if (x === "done" && y === "done") { out.current++; out.together++; out.counted++; out.best = Math.max(out.best, out.current); continue; }
+    if (x === "open" || y === "open" || (x === "off" && y === "off")) continue;
+    out.counted++;
+    if (x === "missed" || y === "missed") out.current = 0;
+  }
+  return out;
+}
+function shareDto(s, u, date = TODAY) {
+  const { me, friend } = sideOf(s, u);
+  return { id: s.id, habitId: me.h.id, habitName: me.h.name, since: s.since, friend: { name: friend.u.name, status: sharedDay(friend.h, date, s.since, TODAY), ...(s.weekly ? { week: sharedWeek(friend.h, date, s.since, TODAY) } : {}) }, streak: sharedStreak(me.h, friend.h, s, date) };
+}
+const inviteDto = (i) => ({ id: i.id, habitId: i.habitId, habitName: owner(i).h.name, expiresAt: i.expiresAt });
+const endSharing = (habitId) => { S.shares = (S.shares ?? []).filter((s) => !s.members.some((x) => x.habitId === habitId)); S.invites = (S.invites ?? []).filter((i) => i.habitId !== habitId); };
+const inWeek = () => new Date(Date.parse(`${TODAY}T06:30:00Z`) + 7 * 86400000).toISOString();
+function canShare(u) {
+  if (!u.emailVerified) throw new HttpError(403, "EMAIL_NOT_VERIFIED", "Verify your email first, then you can share habits.");
+  if (!(u.name ?? "").trim()) throw new HttpError(400, "NAME_REQUIRED", "Add your name first, so your friend knows who you are.");
+}
+const openInvite = (token) => { const i = (S.invites ?? []).find((x) => x.token === token); if (!i || !owner(i).h) throw new HttpError(404, "INVITE_GONE", "This invite has been used, was cancelled or has expired. Ask your friend for a new link."); return i; };
+function sharedRoute(m, path, q, body, need) {
+  let r;
+  if (path === "/api/v1/share-invites/preview" && m === "POST") {
+    const i = openInvite(body.token), { u, h } = owner(i);
+    return [200, { from: u.name, habit: { name: h.name, icon: h.icon ?? null, color: h.color ?? null, schedule: h.schedule, goal: h.goal ?? null }, expiresAt: i.expiresAt }];
+  }
+  const u = need();
+  if (path === "/api/v1/shared" && m === "GET") { const date = q.get("date") ?? TODAY; return [200, { shares: sharesOf(u).filter((s) => date === TODAY || s.since <= date).map((s) => shareDto(s, u, date)), invites: invitesOf(u).map(inviteDto) }]; }
+  if (path === "/api/v1/shared/invites" && m === "POST") {
+    canShare(u);
+    const h = u.habits.find((x) => x.id === body.habitId);
+    if (!h) throw new HttpError(404, "NOT_FOUND", "Habit not found");
+    if (isBreak(h)) throw bad("Habits to break can't be shared");
+    if (sharesOf(u).some((s) => s.members.some((x) => x.habitId === h.id))) throw new HttpError(409, "ALREADY_SHARED", "You already share this habit with a friend.");
+    S.invites = (S.invites ?? []).filter((i) => i.habitId !== h.id);
+    const i = { id: `i${S.nextId++}`, token: randomBytes(24).toString("hex"), email: u.email, habitId: h.id, expiresAt: inWeek() };
+    S.invites.push(i);
+    return [201, { ...inviteDto(i), token: i.token }];
+  }
+  if ((r = /^\/api\/v1\/shared\/invites\/([^/]+)$/.exec(path)) && m === "DELETE") {
+    if (!invitesOf(u).some((i) => i.id === r[1])) throw new HttpError(404, "NOT_FOUND", "Invite not found");
+    S.invites = S.invites.filter((i) => i.id !== r[1]); return [204];
+  }
+  if (path === "/api/v1/shared/join" && m === "POST") {
+    canShare(u);
+    const i = openInvite(body.token), from = owner(i);
+    if (i.email === u.email) throw new HttpError(409, "OWN_INVITE", "This is your own invite. Send it to a friend.");
+    let h = body.habitId && u.habits.find((x) => x.id === body.habitId);
+    if (body.habitId && !h) throw new HttpError(404, "NOT_FOUND", "Habit not found");
+    if (!h) u.habits.push((h = { id: `h${S.nextId++}`, name: from.h.name, group: body.group ?? "Anytime", time: body.time ?? null, schedule: from.h.schedule, goal: from.h.goal ?? null, icon: from.h.icon ?? null, color: from.h.color ?? null, reminders: [], amounts: new Map(), created: TODAY, dates: new Set() }));
+    S.invites = S.invites.filter((x) => x !== i);
+    const s = { id: `s${S.nextId++}`, weekly: h.schedule.type === "weekly", since: TODAY, members: [{ email: i.email, habitId: i.habitId }, { email: u.email, habitId: h.id }] };
+    (S.shares ??= []).push(s);
+    return [201, shareDto(s, u)];
+  }
+  if ((r = /^\/api\/v1\/shared\/([^/]+)$/.exec(path))) {
+    const s = sharesOf(u).find((x) => x.id === r[1]);
+    if (!s) throw new HttpError(404, "NOT_FOUND", "Shared habit not found");
+    if (m === "DELETE") { S.shares = S.shares.filter((x) => x !== s); return [204]; }
+    const { me, friend } = sideOf(s, u), days = [];
+    for (let n = 14; n >= 0; n--) { const date = addDays(TODAY, -n); if (date >= s.since) days.push({ date, me: sharedDay(me.h, date, s.since, TODAY), friend: sharedDay(friend.h, date, s.since, TODAY) }); }
+    return [200, { ...shareDto(s, u), days }];
+  }
+  return null;
+}
+/** Demo shares "Morning walk" with Ravi and "Gym" (3 a week) with Meera, has a link out for "Read 20 pages", and an invite from Kiran (token GOOD_TOKEN). */
+function seedShared(u, { invite = true } = {}) {
+  const friend = (email, name, h) => { S.users.set(email, { id: `u-${name}`, email, password: "password123", name, emailVerified: true, pendingEmail: null, timezone: "Asia/Kolkata", locale: "en", weekStartsOn: 1, reminderEnabled: true, reminderTime: "20:00", habits: [{ group: "Morning", time: "07:00", created: "2026-01-01", ...h }] }); };
+  u.name = "Asha";
+  const walk = u.habits.find((h) => h.id === "h1"), gym = u.habits.find((h) => h.id === "h3"), read = u.habits.find((h) => h.id === "h5");
+  Object.assign(walk, { name: "Morning walk", time: "07:00", icon: "footprints", dates: new Set(run(addDays(TODAY, -1), 21)) });
+  Object.assign(gym, { name: "Gym", group: "Evening", time: "18:00", icon: "dumbbell", dates: new Set([...Array(5)].flatMap((_, w) => [0, 2, 4].map((n) => addDays(TODAY, -n - 7 * w)))) });
+  gym.dates.delete(addDays(TODAY, -4));
+  read.icon = "book-open";
+  const ravi = new Set(run(TODAY, 15)); ravi.delete(addDays(TODAY, -10)); ravi.delete(addDays(TODAY, -6));
+  friend("ravi@loop.local", "Ravi", { id: "f1", name: "Walk", schedule: { type: "daily" }, dates: ravi, skips: new Set([addDays(TODAY, -6)]) });
+  friend("meera@loop.local", "Meera", { id: "f2", name: "Gym", schedule: { type: "weekly", times: 3 }, dates: new Set([1, 8, 10, 12, 15, 17, 19, 22, 24, 26].map((n) => addDays(TODAY, -n))) });
+  friend("kiran@loop.local", "Kiran", { id: "f3", name: "Stretch for 5 minutes", icon: "sun", color: "amber", schedule: { type: "daily" }, dates: new Set() });
+  S.shares = [
+    { id: "s1", weekly: false, since: addDays(TODAY, -14), members: [{ email: u.email, habitId: "h1" }, { email: "ravi@loop.local", habitId: "f1" }] },
+    { id: "s2", weekly: true, since: addDays(startOfWeek(TODAY), -21), members: [{ email: "meera@loop.local", habitId: "f2" }, { email: u.email, habitId: "h3" }] },
+  ];
+  S.invites = [{ id: "i2", token: GOOD_TOKEN, email: "kiran@loop.local", habitId: "f3", expiresAt: inWeek() }];
+  if (invite) S.invites.push({ id: "i1", token: "unused", email: u.email, habitId: "h5", expiresAt: inWeek() });
+}
+
 // ---------- sleep (a simpler copy of loop-server src/lib/sleep.ts: limits, goal, the main stats) ----------
 const SLEEP_MAX = 4;
 const t12 = (v) => { const h = Number(v.slice(0, 2)); return `${h % 12 || 12}:${v.slice(3, 5)} ${h < 12 ? "AM" : "PM"}`; };
@@ -587,6 +696,76 @@ function seedSleep(u) {
   }
   sl.entries.push({ id: `s${S.nextId++}`, date: TODAY, kind: "Night", minutes: 450, start: "23:15", end: "06:45" });
   sl.entries.push({ id: `s${S.nextId++}`, date: TODAY, kind: "Nap", minutes: 45, start: null, end: null });
+}
+
+// ---------- mood (a copy of loop-server src/lib/mood.ts) ----------
+const MOOD_MAX = 5;
+const moodsOf = (u) => (u.moods ??= []);
+const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
+const mood2 = (xs) => (xs.length ? Math.round(mean(xs) * 100) / 100 : null);
+function dayMoods(u) {
+  const by = new Map(); for (const e of moodsOf(u)) (by.get(e.date) ?? by.set(e.date, []).get(e.date)).push(e.level);
+  return new Map([...by].map(([d, xs]) => [d, mean(xs)]));
+}
+function moodDay(u, date) {
+  const moods = dayMoods(u), week = []; for (let i = 0; i < 7; i++) { const v = moods.get(addDays(TODAY, -i)); if (v !== undefined) week.push(v); }
+  return { date, isToday: date === TODAY, entries: moodsOf(u).filter((e) => e.date === date).reverse().map(({ id, level, tags, note, time }) => ({ id, level, tags, note, time })), mood: moods.get(date) ?? null, maxEntries: MOOD_MAX, lowStretch: date === TODAY && week.length >= 5 && mean(week) <= 2 };
+}
+function checkMood(body, date) {
+  if (date > TODAY) throw new HttpError(400, "FUTURE_DATE", "You can’t log a mood for a day that hasn’t happened yet.");
+  if (date < addDays(TODAY, -30)) throw new HttpError(400, "TOO_OLD", "Moods can be logged up to 30 days back.");
+  if ("level" in body && !(Number.isInteger(body.level) && body.level >= 1 && body.level <= 5)) throw bad("Pick a mood");
+  if ((body.tags?.length ?? 0) > 5) throw bad("Pick up to 5");
+  if ((body.note?.length ?? 0) > 200) throw bad("Use up to 200 characters");
+}
+function compareMood(a, b) {
+  const base = { withAverage: mood2(a), withDays: a.length, withoutAverage: mood2(b), withoutDays: b.length };
+  if (a.length < 7 || b.length < 7) return { ...base, result: "waiting" };
+  const va = (xs) => { const m = mean(xs); return xs.reduce((t, x) => t + (x - m) ** 2, 0) / (xs.length - 1); };
+  const gap = Math.abs(mean(a) - mean(b)) + 1e-9;
+  return { ...base, result: gap >= 0.3 && gap >= 2.5 * Math.sqrt(va(a) / a.length + va(b) / b.length) ? "clear" : "unclear" };
+}
+function moodStatsFor(u, rangeDays) {
+  const moods = dayMoods(u), all = [...moods], first = addDays(TODAY, -(rangeDays - 1)), from = addDays(TODAY, -90);
+  const between = (a, b) => all.filter(([d]) => d >= a && d <= b);
+  const days = []; for (let d = first; d <= TODAY; d = addDays(d, 1)) days.push({ date: d, mood: moods.has(d) ? Math.round(moods.get(d) * 100) / 100 : null });
+  const firstDate = all.map(([d]) => d).sort()[0] ?? null, inRange = between(first, TODAY).map(([, m]) => m), finished = between(from, addDays(TODAY, -1)), recent = between(addDays(from, 1), TODAY);
+  const order = { clear: 0, unclear: 1, waiting: 2 }, gap = (c) => Math.abs((c.withAverage ?? 0) - (c.withoutAverage ?? 0));
+  const habits = u.habits.map((h) => {
+    const sk = skipsOf(h), done = [], missed = [], start = isBreak(h) ? h.cleanSince : h.created;
+    for (const [d, m] of finished) { if (d < start) continue; if (h.dates.has(d)) done.push(m); else if (dueOn(h.schedule, d, h.dates, sk)) missed.push(m); }
+    return { id: h.id, name: h.name, icon: h.icon ?? null, color: h.color ?? null, kind: isBreak(h) ? "break" : "build", ...compareMood(done, missed) };
+  }).sort((a, b) => order[a.result] - order[b.result] || (a.result === "clear" ? gap(b) - gap(a) : 0));
+  let sleep = null;
+  if (proOf(u)) {
+    const { goalMinutes } = sleepGoal(u), slept = new Map(); for (const e of sleepOf(u).entries) slept.set(e.date, (slept.get(e.date) ?? 0) + e.minutes);
+    const nights = recent.filter(([d]) => slept.has(d)), side = (full) => nights.filter(([d]) => slept.get(d) >= goalMinutes === full).map(([, m]) => m);
+    if (nights.length) sleep = { goalMinutes, ...compareMood(side(true), side(false)) };
+  }
+  const tags = new Map(); for (const e of moodsOf(u)) if (e.date > from) for (const t of e.tags) (tags.get(t) ?? tags.set(t, []).get(t)).push(e.level);
+  return { pro: proOf(u), rangeDays, days, average: mood2(inRange), previousAverage: mood2(between(addDays(first, -rangeDays), addDays(first, -1)).map(([, m]) => m)), loggedDays: inRange.length, possibleDays: firstDate ? days.filter((d) => d.date >= firstDate).length : 0,
+    byWeekday: firstDate && firstDate <= addDays(TODAY, -27) ? [0, 1, 2, 3, 4, 5, 6].map((w) => mood2(recent.filter(([d]) => weekday(d) === w).map(([, m]) => m))) : null,
+    tags: [...tags].filter(([, xs]) => xs.length >= 3).map(([tag, xs]) => ({ tag, average: mood2(xs), times: xs.length })).sort((a, b) => b.average - a.average || b.times - a.times), habits, sleep };
+}
+/**
+ * Test control: `days` days of moods (default 100) that go up with some of the habits in seedHabits, the same every run. Run it after
+ * the habits and sleep seeds.
+ */
+function seedMood(u, { days = 100, low = false } = {}) {
+  let seed = 21; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const lift = { h3: 0.9, h4: 0.55, h8: 0.75 }, slept = new Map(); for (const e of sleepOf(u).entries) slept.set(e.date, (slept.get(e.date) ?? 0) + e.minutes);
+  const push = (date, level, tags, note, time) => moodsOf(u).push({ id: `md${S.nextId++}`, date, level, tags, note, time });
+  u.moods = [];
+  for (let i = days - 1; i >= 1; i--) {
+    const date = addDays(TODAY, -i);
+    if (rnd() < 0.08 && !low) continue; // a day with nothing logged
+    let m = 2.55 + (rnd() + rnd() - 1) * 1.3 + ([0, 6].includes(weekday(date)) ? 0.3 : 0) + (slept.has(date) ? (slept.get(date) >= 480 ? 0.35 : -0.35) : 0);
+    for (const h of u.habits) if (h.dates.has(date)) m += lift[h.id] ?? 0;
+    const level = low ? 1 + (i % 2) : Math.max(1, Math.min(5, Math.round(m)));
+    const good = ["friends", "family", "exercise"], hard = ["work", "money", "sleep"];
+    push(date, level, rnd() < 0.55 ? [(level >= 4 ? good : level <= 2 ? hard : [...good, ...hard])[Math.floor(rnd() * (level === 3 ? 6 : 3))]] : [], null, "09:10");
+    if (!low && rnd() < 0.4) push(date, Math.max(1, Math.min(5, level + (rnd() < 0.5 ? 1 : -1))), [], null, "20:30");
+  }
 }
 
 // a custom schedule starts today unless it says otherwise
@@ -685,6 +864,366 @@ async function taskRoute(m, path, q, body, user) {
 }
 
 // ---------- routes ----------
+// ---------- money (mirrors loop-server src/services/money.ts, simplified: no habit link, no movers) ----------
+const MONEY_BUILTINS = [
+  ["Expense", "food", "Food and dining", "utensils", "orange", ["Restaurants", "Coffee and snacks", "Food delivery"]],
+  ["Expense", "groceries", "Groceries", "shopping-basket", "green", ["Vegetables and fruit", "Online grocery"]],
+  ["Expense", "transport", "Transport", "bus", "blue", ["Metro and bus", "Cab and auto"]],
+  ["Expense", "housing", "Rent and housing", "home", "indigo", ["Rent", "Maintenance"]],
+  ["Expense", "shopping", "Shopping", "shopping-bag", "pink", ["Clothes", "Electronics"]],
+  ["Expense", "other", "Other", "circle-dot", "slate", []],
+  ["Income", "salary", "Salary", "briefcase", "green", ["Base pay", "Bonus"]],
+  ["Income", "freelance", "Freelance", "laptop", "teal", []],
+  ["Income", "other-in", "Other income", "circle-dot", "slate", []],
+].map(([kind, key, name, icon, color, subs]) => ({ kind, key, name, icon, color, subs: subs.map((s) => ({ key: `${key}.${s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`, name: s })) }));
+const moneyOf = (u) => (u.money ??= { currency: null, own: [], hidden: new Set(), entries: [], repeats: [], budgets: new Map(), goals: [] });
+const currencyOfUser = (u) => moneyOf(u).currency ?? "INR";
+function moneyTree(u) {
+  const mo = moneyOf(u);
+  const tree = MONEY_BUILTINS.map((c) => ({ key: c.key, kind: c.kind, name: c.name, icon: c.icon, color: c.color, builtin: true, hidden: mo.hidden.has(c.key), subcategories: c.subs.map((s) => ({ key: s.key, name: s.name, builtin: true, hidden: mo.hidden.has(s.key) })) }));
+  for (const c of mo.own.filter((x) => !x.parent)) tree.push({ key: c.id, kind: c.kind, name: c.name, icon: c.icon ?? "circle-dot", color: c.color ?? "slate", builtin: false, hidden: c.hidden, subcategories: [] });
+  for (const s of mo.own.filter((x) => x.parent)) tree.find((c) => c.key === s.parent)?.subcategories.push({ key: s.id, name: s.name, builtin: false, hidden: s.hidden });
+  return tree;
+}
+const repeatLabelOf = (r) => describeRule(r.repeat.rule);
+const endsLabelOf = (r) => (r.repeat.ends.type === "after" ? `${Math.max(0, r.repeat.ends.count - r.count)} of ${r.repeat.ends.count} left` : r.repeat.ends.type === "on" ? `Until ${r.repeat.ends.date}` : null);
+const repeatDto = (r) => ({ id: r.id, kind: r.kind, amount: r.amount, category: r.category, subcategory: r.subcategory, paidWith: r.paidWith, note: r.note, repeat: r.repeat, repeatLabel: repeatLabelOf(r), endsLabel: endsLabelOf(r), nextDate: r.nextDate, count: r.count });
+const repeatEnded = (r, d) => (r.repeat.ends.type === "after" && r.count >= r.repeat.ends.count) || (r.repeat.ends.type === "on" && d > r.repeat.ends.date);
+function repeatNext(r, after) {
+  const rule = r.repeat.rule;
+  for (let i = 0, d = rule.start; i < 5000; i++, d = addUnits(rule.start, i * rule.every, rule.unit)) if (d > after) return d;
+  return null;
+}
+function moneyCatchUp(u) {
+  const mo = moneyOf(u);
+  for (const r of mo.repeats) {
+    while (r.nextDate && r.nextDate <= TODAY && !repeatEnded(r, r.nextDate)) {
+      mo.entries.push({ id: `me${S.nextId++}`, kind: r.kind, amount: r.amount, category: r.category, subcategory: r.subcategory, date: r.nextDate, paidWith: r.paidWith, note: r.note, repeatId: r.id, createdAt: new Date().toISOString() });
+      r.count++;
+      r.nextDate = repeatNext(r, r.nextDate);
+    }
+    if (r.nextDate && repeatEnded(r, r.nextDate)) r.nextDate = null;
+  }
+}
+const moneyMetaOf = (u) => ({ currency: currencyOfUser(u), customCurrency: moneyOf(u).currency, currencies: ["INR", "USD", "GBP", "CAD", "AUD", "EUR", "NZD", "SGD", "ZAR"], pro: proOf(u), categories: moneyTree(u), budgets: [...moneyOf(u).budgets].map(([category, amount]) => ({ category, amount })), repeats: moneyOf(u).repeats.map(repeatDto), limits: { maxEntriesPerDay: 200, maxOwnCategories: 30, maxOwnSubcategories: 20, maxRepeats: 50 } });
+const sumOf = (xs) => xs.reduce((s, e) => s + e.amount, 0);
+const rateOf = (inc, sp) => (inc > 0 ? Math.round(((inc - sp) / inc) * 100) : null);
+function totalsBy(xs) {
+  const total = sumOf(xs) || 1;
+  const map = new Map();
+  for (const e of xs) { const c = map.get(e.category) ?? { key: e.category, amount: 0, subs: new Map() }; c.amount += e.amount; c.subs.set(e.subcategory, (c.subs.get(e.subcategory) ?? 0) + e.amount); map.set(e.category, c); }
+  return [...map.values()].sort((a, b) => b.amount - a.amount).map((c) => ({ key: c.key, amount: c.amount, percent: Math.round((c.amount / total) * 100), subcategories: [...c.subs.keys()].every((k) => k === null) ? [] : [...c.subs].map(([key, amount]) => ({ key, amount })).sort((a, b) => b.amount - a.amount) }));
+}
+function moneyMonth(u, month) {
+  moneyCatchUp(u);
+  const mo = moneyOf(u);
+  const [y, mm] = parts(`${month}-01`);
+  const last = `${month}-${String(dim(y, mm)).padStart(2, "0")}`;
+  const inMonth = mo.entries.filter((e) => e.date.startsWith(month) && e.date <= TODAY).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
+  const exp = inMonth.filter((e) => e.kind === "Expense"), inc = inMonth.filter((e) => e.kind === "Income");
+  const prevMonth = addUnits(`${month}-01`, -1, "month").slice(0, 7);
+  const prev = mo.entries.filter((e) => e.date.startsWith(prevMonth));
+  const spent = sumOf(exp), income = sumOf(inc);
+  const days = [];
+  for (let d = `${month}-01`; d <= last; d = addDays(d, 1)) days.push({ date: d, spent: sumOf(exp.filter((e) => e.date === d)), earned: sumOf(inc.filter((e) => e.date === d)) });
+  const budgets = [...mo.budgets].map(([category, amount]) => { const s = category === "all" ? spent : sumOf(exp.filter((e) => e.category === category)); const percent = Math.round((s / amount) * 100); return { category, amount, spent: s, percent, level: percent >= 100 ? "over" : percent >= 80 ? "warn" : "ok" }; });
+  const overall = mo.budgets.get("all");
+  const inProgress = month === TODAY.slice(0, 7);
+  const daysLeft = inProgress ? daysBetween(TODAY, last) + 1 : 0;
+  const comingUp = mo.repeats.filter((r) => r.nextDate && r.nextDate <= addDays(TODAY, 30)).map((r) => ({ repeatId: r.id, date: r.nextDate, kind: r.kind, amount: r.amount, category: r.category, subcategory: r.subcategory, note: r.note, repeatLabel: repeatLabelOf(r), endsLabel: endsLabelOf(r) })).sort((a, b) => a.date.localeCompare(b.date));
+  const first = mo.entries.map((e) => e.date).sort()[0];
+  const prevSpent = sumOf(prev.filter((e) => e.kind === "Expense")), prevIncome = sumOf(prev.filter((e) => e.kind === "Income"));
+  return {
+    today: TODAY, currency: currencyOfUser(u), month, income, spent, left: income - spent, savingsRate: rateOf(income, spent),
+    previous: { income: prevIncome, spent: prevSpent, spentSoFar: prevSpent, savingsRate: rateOf(prevIncome, prevSpent), hasData: prev.length > 0 },
+    averagePerDay: Math.round(spent / (inProgress ? Number(TODAY.slice(8)) : days.length)),
+    expenseCategories: totalsBy(exp), incomeCategories: totalsBy(inc), days, budgets,
+    pace: overall && inProgress && overall > spent ? { left: overall - spent, daysLeft, perDay: Math.floor((overall - spent) / daysLeft) } : null,
+    firstMonth: first ? first.slice(0, 7) : null, entries: inMonth, comingUp, goals: goalsMonth(u, month, income - spent),
+  };
+}
+function moneyToday(u) {
+  moneyCatchUp(u);
+  const mo = moneyOf(u);
+  const spentMonth = sumOf(mo.entries.filter((e) => e.kind === "Expense" && e.date.startsWith(TODAY.slice(0, 7)) && e.date <= TODAY));
+  const overall = mo.budgets.get("all");
+  return { today: TODAY, currency: currencyOfUser(u), started: mo.entries.length > 0, spentToday: sumOf(mo.entries.filter((e) => e.kind === "Expense" && e.date === TODAY)), earnedToday: sumOf(mo.entries.filter((e) => e.kind === "Income" && e.date === TODAY)), spentMonth, budget: overall ? { amount: overall, left: overall - spentMonth, percent: Math.round((spentMonth / overall) * 100) } : null, goal: goalToday(u) };
+}
+function moneyStatsOf(u, range) {
+  if (range > 90 && !proOf(u)) throw new HttpError(402, "PRO_REQUIRED", "A year of money needs Loop Plus.");
+  moneyCatchUp(u);
+  const mo = moneyOf(u);
+  const from = addDays(TODAY, -(range - 1));
+  const cur = mo.entries.filter((e) => e.date >= from && e.date <= TODAY);
+  const exp = cur.filter((e) => e.kind === "Expense"), inc = cur.filter((e) => e.kind === "Income");
+  const spent = sumOf(exp), income = sumOf(inc);
+  const step = range <= 30 ? 1 : range <= 90 ? 7 : 30;
+  const buckets = [];
+  for (let end = TODAY; end >= from; end = addDays(end, -step)) { const s = addDays(end, -(step - 1)) < from ? from : addDays(end, -(step - 1)); buckets.unshift({ from: s, to: end, spent: sumOf(exp.filter((e) => e.date >= s && e.date <= end)), earned: sumOf(inc.filter((e) => e.date >= s && e.date <= end)) }); }
+  const byWeekday = [0, 1, 2, 3, 4, 5, 6].map((w) => { const n = buckets.length && step === 1 ? buckets.filter((b) => weekday(b.from) === w).length : Math.max(1, Math.round(range / 7)); return n ? Math.round(sumOf(exp.filter((e) => weekday(e.date) === w)) / n) : null; });
+  return {
+    pro: proOf(u), currency: currencyOfUser(u), started: mo.entries.length > 0, categories: moneyTree(u), rangeDays: range, from, to: TODAY,
+    income, spent, saved: income - spent, savingsRate: rateOf(income, spent), previous: null, entryCount: cur.length, averagePerDay: Math.round(spent / range),
+    bucket: step === 1 ? "day" : step === 7 ? "week" : "month", buckets, topCategories: totalsBy(exp).slice(0, 5).map((c) => ({ ...c, previous: null })), movers: [], byWeekday,
+    largest: [...exp].sort((a, b) => b.amount - a.amount).slice(0, 5).map((e) => ({ date: e.date, amount: e.amount, category: e.category, subcategory: e.subcategory, note: e.note })), habits: null, goals: goalsRange(u, from),
+  };
+}
+function checkMoneyCategory(u, kind, category, subcategory) {
+  const c = moneyTree(u).find((x) => x.key === category);
+  if (!c || c.kind !== kind) throw bad("Pick a category for this kind of entry");
+  if (subcategory && !c.subcategories.some((s) => s.key === subcategory)) throw bad("That subcategory isn’t under this category");
+}
+function moneyEntryFrom(u, b, old = {}) {
+  const e = { ...old, ...b };
+  if (!Number.isInteger(e.amount) || e.amount < 1 || e.amount > 1e9) throw bad("Enter an amount");
+  if (e.date > TODAY) throw bad("Entries can’t be in the future");
+  checkMoneyCategory(u, e.kind, e.category, e.subcategory ?? null);
+  return { id: old.id ?? `me${S.nextId++}`, kind: e.kind, amount: e.amount, category: e.category, subcategory: e.subcategory ?? null, date: e.date ?? TODAY, paidWith: e.kind === "Income" ? null : (e.paidWith ?? null), note: e.note?.trim() || null, repeatId: old.repeatId ?? null, createdAt: old.createdAt ?? new Date().toISOString() };
+}
+function moneyRoute(m, path, q, body, u) {
+  const mo = moneyOf(u);
+  let r;
+  if (path === "/api/v1/money/meta" && m === "GET") { moneyCatchUp(u); return [200, moneyMetaOf(u)]; }
+  if (path === "/api/v1/money/month" && m === "GET") return [200, moneyMonth(u, q.get("month") ?? TODAY.slice(0, 7))];
+  if (path === "/api/v1/money/today" && m === "GET") return [200, moneyToday(u)];
+  if (path === "/api/v1/money/currency" && m === "PUT") { mo.currency = body.currency ?? null; return [200, moneyMetaOf(u)]; }
+  if (path === "/api/v1/money/budgets" && m === "PUT") { if (body.amount == null) mo.budgets.delete(body.category); else mo.budgets.set(body.category, body.amount); return [200, moneyMetaOf(u)]; }
+  if (path === "/api/v1/money/entries" && m === "POST") { const e = moneyEntryFrom(u, body); mo.entries.push(e); return [201, e]; }
+  if ((r = /^\/api\/v1\/money\/entries\/([^/]+)$/.exec(path))) {
+    const e = mo.entries.find((x) => x.id === r[1]);
+    if (!e) throw new HttpError(404, "NOT_FOUND", "Entry not found");
+    if (m === "PATCH") { Object.assign(e, moneyEntryFrom(u, body, e)); return [200, e]; }
+    if (m === "DELETE") { mo.entries = mo.entries.filter((x) => x !== e); return [200, e]; }
+  }
+  if (path === "/api/v1/money/repeats" && m === "POST") {
+    checkMoneyCategory(u, body.kind, body.category, body.subcategory ?? null);
+    const rep = { id: `mr${S.nextId++}`, kind: body.kind, amount: body.amount, category: body.category, subcategory: body.subcategory ?? null, paidWith: body.kind === "Income" ? null : (body.paidWith ?? null), note: body.note?.trim() || null, repeat: { rule: body.repeat.rule, ends: body.repeat.ends ?? { type: "never" } }, nextDate: body.repeat.rule.start, count: 0 };
+    mo.repeats.push(rep); moneyCatchUp(u); return [201, repeatDto(rep)];
+  }
+  if ((r = /^\/api\/v1\/money\/repeats\/([^/]+)$/.exec(path))) {
+    const rep = mo.repeats.find((x) => x.id === r[1]);
+    if (!rep) throw new HttpError(404, "NOT_FOUND", "Repeating entry not found");
+    if (m === "DELETE") { mo.repeats = mo.repeats.filter((x) => x !== rep); return [200, { ok: true }]; }
+    if (m === "PATCH") { for (const k of ["amount", "category", "subcategory", "paidWith", "note"]) if (k in body) rep[k] = body[k]; if (body.repeat) { rep.repeat = { rule: body.repeat.rule, ends: body.repeat.ends ?? { type: "never" } }; rep.nextDate = repeatNext(rep, addDays(TODAY, -1)); } return [200, repeatDto(rep)]; }
+  }
+  if (path === "/api/v1/money/categories" && m === "POST") {
+    const parent = body.parent ? moneyTree(u).find((c) => c.key === body.parent) : null;
+    if (body.parent && !parent) throw bad("Pick a category");
+    const c = { id: `6b${String(S.nextId++).padStart(22, "0")}`, kind: parent?.kind ?? body.kind, parent: body.parent ?? null, name: body.name.trim(), icon: body.icon ?? null, color: body.color ?? null, hidden: false };
+    mo.own.push(c); return [201, moneyMetaOf(u)];
+  }
+  if ((r = /^\/api\/v1\/money\/categories\/([^/]+)$/.exec(path))) {
+    const key = decodeURIComponent(r[1]);
+    const own = mo.own.find((x) => x.id === key);
+    if (m === "PATCH") {
+      if (own) { for (const k of ["name", "icon", "color", "hidden"]) if (k in body) own[k] = body[k]; }
+      else if ("name" in body) throw bad("Built-in categories can only be hidden");
+      else if (body.hidden) mo.hidden.add(key); else mo.hidden.delete(key);
+      return [200, moneyMetaOf(u)];
+    }
+    if (m === "DELETE" && own) {
+      const to = own.parent ?? (own.kind === "Income" ? "other-in" : "other");
+      for (const e of mo.entries) { if (e.subcategory === key) e.subcategory = null; if (e.category === key) { e.category = to; e.subcategory = null; } }
+      mo.own = mo.own.filter((x) => x !== own && x.parent !== key); mo.budgets.delete(key);
+      return [200, moneyMetaOf(u)];
+    }
+  }
+  if (path.startsWith("/api/v1/money/goals")) return goalRoute(m, path, body, u);
+  if (path === "/api/v1/analytics/money" && m === "GET") return [200, moneyStatsOf(u, Number(q.get("range") ?? 30))];
+  return null;
+}
+// ---------- savings goals (mirrors loop-server src/services/savings.ts; the rules are tested there, these are close enough to draw) ----------
+const savedIn = (g) => sumOf(g.moves);
+function goalCatchUp(u) {
+  for (const g of moneyOf(u).goals) {
+    const s = g.schedule;
+    while (s?.next && !g.finished && s.next <= TODAY && savedIn(g) < g.target) {
+      g.moves.push({ id: `sm${S.nextId++}`, amount: Math.min(s.amount, g.target - savedIn(g)), kind: "Auto", date: s.next, note: null, createdAt: new Date().toISOString() });
+      s.next = nextOn(s.rule, addDays(s.next, 1));
+    }
+    if (s) s.next = savedIn(g) >= g.target || g.finished ? null : (s.next ?? nextOn(s.rule, addDays(TODAY, 1)));
+  }
+}
+function goalStatusOf(g) {
+  const saved = savedIn(g), toGo = Math.max(0, g.target - saved), s = g.schedule;
+  const base = { saved, percent: Math.min(100, Math.floor((saved * 100) / g.target)), toGo, extra: Math.max(0, saved - g.target), finishOn: null, perMonth: null, needEach: null, needPerMonth: null };
+  if (!toGo) return { ...base, pace: "reached" };
+  if (s?.next) {
+    let have = saved, before = 0;
+    for (let d = s.next, i = 0; i < 400 && (have < g.target || (g.date && d <= g.date)); i++, d = nextOn(s.rule, addDays(d, 1))) {
+      if (g.date && d <= g.date) before++;
+      if (have < g.target) { have += s.amount; if (have >= g.target) base.finishOn = d; }
+    }
+    base.perMonth = s.rule.unit === "month" ? s.amount : Math.round((s.amount * 52) / 12);
+    if (before) base.needEach = Math.ceil(toGo / before / 100) * 100;
+  }
+  if (g.date && g.date > TODAY) base.needPerMonth = base.needEach ?? Math.min(toGo, Math.ceil(toGo / Math.max(1, daysBetween(TODAY, g.date) / 30.44) / 100) * 100);
+  return { ...base, pace: !g.date ? "noDate" : g.date < TODAY ? "late" : !base.finishOn ? "unknown" : base.finishOn <= g.date ? "onTrack" : "behind" };
+}
+const goalDays = (g) => { let saved = 0; const by = new Map(); for (const m of [...g.moves].sort((a, b) => a.date.localeCompare(b.date))) by.set(m.date, (saved += m.amount)); return [...by].map(([date, n]) => ({ date, saved: n })); };
+const goalDto = (g) => ({ id: g.id, name: g.name, icon: g.icon, color: g.color, target: g.target, date: g.date, schedule: g.schedule && { ...g.schedule, label: describeRule(g.schedule.rule) }, startedOn: g.startedOn, reachedOn: goalDays(g).find((d) => d.saved >= g.target)?.date ?? null, finished: g.finished, createdAt: g.createdAt, status: goalStatusOf(g) });
+const goalRank = (g) => (g.status.pace === "reached" ? 2 : g.date ? 0 : 1);
+const openGoals = (u) => { goalCatchUp(u); return moneyOf(u).goals.filter((g) => !g.finished).map(goalDto).sort((a, b) => goalRank(a) - goalRank(b) || (a.date ?? "").localeCompare(b.date ?? "") || a.createdAt.localeCompare(b.createdAt)); };
+function goalsMonth(u, month, left) {
+  goalCatchUp(u);
+  const moves = moneyOf(u).goals.flatMap((g) => g.moves).filter((m) => m.date.startsWith(month) && m.kind !== "Opening");
+  const setAside = sumOf(moves.filter((m) => m.kind !== "Finish")), released = -sumOf(moves.filter((m) => m.kind === "Finish")) || 0;
+  return { setAside, released, free: left - setAside + released };
+}
+function goalsRange(u, from) {
+  goalCatchUp(u);
+  const byGoal = moneyOf(u).goals.map((g) => ({ id: g.id, name: g.name, icon: g.icon, color: g.color, amount: sumOf(g.moves.filter((m) => m.date >= from && ["Manual", "Auto"].includes(m.kind))) })).filter((g) => g.amount).sort((a, b) => b.amount - a.amount);
+  return { total: sumOf(byGoal), byGoal };
+}
+function goalToday(u) {
+  const open = openGoals(u);
+  const g = open.find((x) => x.date && x.status.pace !== "reached") ?? open.filter((x) => x.status.pace !== "reached").sort((a, b) => b.status.percent - a.status.percent)[0] ?? open[0];
+  return g ? { id: g.id, name: g.name, icon: g.icon, color: g.color, percent: g.status.percent, toGo: g.status.toGo, pace: g.status.pace, others: open.length - 1 } : null;
+}
+const scheduleFrom = (s) => s && { amount: s.amount, rule: { ...s.rule, start: s.rule.start ?? TODAY }, next: nextOn({ ...s.rule, start: s.rule.start ?? TODAY }, TODAY) };
+function goalRoute(m, path, body, u) {
+  const mo = moneyOf(u);
+  const move = (g, b) => ({ id: `sm${S.nextId++}`, amount: b.amount, kind: b.kind ?? "Manual", date: b.date ?? TODAY, note: b.note || null, createdAt: new Date().toISOString() });
+  const answer = (g) => { goalCatchUp(u); return { today: TODAY, currency: currencyOfUser(u), goal: goalDto(g), moves: [...g.moves].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)), days: goalDays(g) }; };
+  const check = (g, change) => { if (g.finished) throw new HttpError(409, "FINISHED", "This goal is finished. Reopen it to change it."); if (savedIn(g) + change < 0) throw bad("There isn’t that much in this goal."); };
+  let r;
+  if (path === "/api/v1/money/goals" && m === "GET") {
+    const goals = openGoals(u), entries = mo.entries.filter((e) => e.date.startsWith(TODAY.slice(0, 7)) && e.date <= TODAY);
+    const income = sumOf(entries.filter((e) => e.kind === "Income")), left = income - sumOf(entries.filter((e) => e.kind === "Expense"));
+    return [200, {
+      today: TODAY, currency: currencyOfUser(u), saved: goals.reduce((a, g) => a + g.status.saved, 0), target: goals.reduce((a, g) => a + g.target, 0),
+      month: { income, left, ...goalsMonth(u, TODAY.slice(0, 7), left), tracked: entries.length > 0 }, goals, finished: mo.goals.filter((g) => g.finished).map(goalDto),
+      next: goals.filter((g) => g.schedule?.next).map((g) => ({ goalId: g.id, name: g.name, date: g.schedule.next, amount: Math.min(g.schedule.amount, g.status.toGo), label: g.schedule.label })).sort((a, b) => a.date.localeCompare(b.date)), limits: { maxOpen: 20, max: 100 },
+    }];
+  }
+  if (path === "/api/v1/money/goals" && m === "POST") {
+    if (!body.name?.trim()) throw bad("Give it a name");
+    const g = { id: `6c${String(S.nextId++).padStart(22, "0")}`, name: body.name.trim(), icon: body.icon, color: body.color, target: body.target, date: body.date ?? null, startedOn: TODAY, schedule: scheduleFrom(body.schedule) ?? null, finished: null, createdAt: new Date().toISOString(), moves: [] };
+    if (body.alreadySaved) g.moves.push(move(g, { amount: body.alreadySaved, kind: "Opening" }));
+    mo.goals.push(g); return [201, answer(g)];
+  }
+  if ((r = /^\/api\/v1\/money\/goals\/moves\/([^/]+)$/.exec(path))) {
+    const g = mo.goals.find((x) => x.moves.some((v) => v.id === r[1])), v = g?.moves.find((x) => x.id === r[1]);
+    if (!v) throw new HttpError(404, "NOT_FOUND", "Entry not found");
+    if (m === "PATCH") { check(g, (body.amount ?? v.amount) - v.amount); Object.assign(v, body); return [200, answer(g)]; }
+    if (m === "DELETE") { check(g, -v.amount); g.moves = g.moves.filter((x) => x !== v); return [200, v]; }
+  }
+  if ((r = /^\/api\/v1\/money\/goals\/([^/]+)(?:\/(moves|finish|reopen))?$/.exec(path))) {
+    const g = mo.goals.find((x) => x.id === r[1]);
+    if (!g) throw new HttpError(404, "NOT_FOUND", "Goal not found");
+    if (!r[2] && m === "GET") return [200, answer(g)];
+    if (!r[2] && m === "DELETE") { mo.goals = mo.goals.filter((x) => x !== g); return [204]; }
+    if (!r[2] && m === "PATCH") {
+      for (const k of ["name", "icon", "color", "target", "date"]) if (k in body) g[k] = body[k];
+      if ("schedule" in body) g.schedule = !body.schedule ? null : g.schedule && JSON.stringify(g.schedule.rule) === JSON.stringify(body.schedule.rule) ? { ...g.schedule, amount: body.schedule.amount } : scheduleFrom(body.schedule);
+      return [200, answer(g)];
+    }
+    if (r[2] === "moves" && m === "POST") { check(g, body.amount); g.moves.push(move(g, body)); return [201, answer(g)]; }
+    if (r[2] === "finish" && m === "POST") {
+      check(g, 0);
+      const amount = savedIn(g);
+      if (body.how === "bought") mo.entries.push(moneyEntryFrom(u, { kind: "Expense", amount: body.cost, category: body.category, subcategory: body.subcategory, date: TODAY, note: g.name }));
+      if (amount) g.moves.push(move(g, { amount: -amount, kind: "Finish" }));
+      g.finished = { on: TODAY, amount, cost: body.how === "bought" ? body.cost : null };
+      return [200, answer(g)];
+    }
+    if (r[2] === "reopen" && m === "POST") { g.moves = g.moves.filter((x) => x.kind !== "Finish"); g.finished = null; return [200, answer(g)]; }
+  }
+  return null;
+}
+/** Test control: a goal on track, one behind, one without a date, one reached and one finished. */
+function seedGoals(u) {
+  const mo = moneyOf(u);
+  const at = (n) => addUnits(`${TODAY.slice(0, 7)}-01`, n, "month");
+  const add = (name, icon, color, target, date, amount, day, moves, finished = null) => mo.goals.push({
+    id: `6c${String(S.nextId++).padStart(22, "0")}`, name, icon, color, target, date, startedOn: moves[0][0], finished, createdAt: `${moves[0][0]}T0${mo.goals.length}:00:00.000Z`,
+    schedule: amount ? { amount, rule: { unit: "month", every: 1, start: at(-6), monthly: { kind: "days", days: [day] } }, next: nextOn({ unit: "month", every: 1, start: at(-6), monthly: { kind: "days", days: [day] } }, addDays(TODAY, 1)) } : null,
+    moves: moves.map(([d, n, kind = "Manual", note = null]) => ({ id: `sm${S.nextId++}`, amount: n, kind, date: d, note, createdAt: `${d}T10:00:00.000Z` })),
+  });
+  add("Goa trip", "plane", "teal", 4_000_000, addDays(at(5), 14), 400_000, 1, [[addDays(at(-5), 14), 300_000, "Opening"], ...[-4, -3, -2, -1, 0].map((n) => [at(n), 400_000, "Auto"]), [addDays(at(-2), 11), 500_000, "Manual", "Bonus"], [addDays(at(-1), 19), -200_000, "Manual", "Train tickets"]]);
+  add("New laptop", "laptop", "blue", 8_000_000, addDays(at(4), -1), 500_000, 5, [[at(-5), 1_900_000, "Opening"], ...[-4, -3, -2, -1, 0].map((n) => [addDays(at(n), 4), 500_000, "Auto"])]);
+  add("Emergency fund", "shield", "red", 15_000_000, null, 600_000, 1, [[at(-6), 2_100_000, "Opening"], ...[-6, -5, -4, -3, -2, -1, 0].map((n) => [at(n), 600_000, "Auto"])]);
+  add("Headphones", "headphones", "violet", 1_200_000, null, null, 1, [[at(-3), 1_000_000], [addDays(at(0), 4), 200_000]]);
+  add("Bike service", "bike", "green", 650_000, null, null, 1, [[at(-6), 650_000], [addDays(at(-4), 10), -650_000, "Finish"]], { on: addDays(at(-4), 10), amount: 650_000, cost: 650_000 });
+}
+function seedMoney(u) {
+  const mo = moneyOf(u);
+  const add = (date, kind, amount, category, subcategory, note, paidWith = "UPI") => mo.entries.push({ id: `me${S.nextId++}`, kind, amount, category, subcategory, date, paidWith: kind === "Income" ? null : paidWith, note, repeatId: null, createdAt: `${date}T10:00:00.000Z` });
+  const month = TODAY.slice(0, 7);
+  add(`${month}-01`, "Income", 8_000_000, "salary", "salary.base-pay", "Salary");
+  add(`${month}-01`, "Expense", 1_800_000, "housing", "housing.rent", "Rent", "Bank");
+  add(addDays(TODAY, -3), "Expense", 64_000, "food", "food.restaurants", "Dinner out");
+  add(addDays(TODAY, -2), "Expense", 120_000, "groceries", "groceries.online-grocery", "BigBasket order");
+  add(addDays(TODAY, -1), "Expense", 25_000, "transport", "transport.cab-and-auto", "Auto", "Cash");
+  add(TODAY, "Expense", 18_000, "food", "food.coffee-and-snacks", "Coffee");
+  mo.budgets.set("all", 4_000_000);
+  mo.budgets.set("food", 300_000);
+}
+
+// ---------- weekly review ----------
+// The figures are fixed (the sums are tested in loop-server, tests/review.test.ts); the focus, "seen" and open tasks are live.
+const THIS_WEEK = startOfWeek(TODAY), LAST_WEEK = addDays(THIS_WEEK, -7);
+const reviewOf = (u) => (u.review ??= { seeded: false, focus: new Map(), seen: new Set() });
+const EMPTY_REVIEW = { habits: null, sleep: null, water: null, mood: null, tasks: null, money: null, good: [], watch: [] };
+/** Test control: last week and this week so far have figures, and two of last week's tasks are still open. */
+function seedReview(u, { focus } = {}) {
+  const r = reviewOf(u); r.seeded = true;
+  if (focus) r.focus.set(LAST_WEEK, focus);
+  for (const [title, n] of [["Book dentist", 4], ["Renew bike insurance", 6]]) tasksOf(u).push({ id: `t${S.nextId++}`, title, date: addDays(LAST_WEEK, n), time: null, repeat: null, doneCount: 0, doneAt: null, createdAt: "2026-11-01T00:00:00.000Z" });
+}
+function reviewFigures(u, week) {
+  const day = (n) => addDays(week, n);
+  const rows = (list) => list.map(([id, name, marks]) => { const days = [...marks].map((c) => (c === "x" ? "done" : c === "." ? "missed" : null)); return { id, name, icon: null, color: null, days, done: days.filter((d) => d === "done").length, counted: days.filter(Boolean).length }; });
+  const openTasks = tasksOf(u).filter((t) => !t.doneAt && t.date && t.date >= week && t.date <= day(6) && t.date < TODAY).sort((a, b) => a.date.localeCompare(b.date)).map(({ id, title, date }) => ({ id, title, date }));
+  if (week === THIS_WEEK) {
+    const list = rows([["h1", "Wake up at 6:30", "xxxxxxx"], ["h3", "20-minute workout", "x x   x"], ["h4", "Meditate for 10 minutes", "xxxx.xx"]]);
+    return { ...EMPTY_REVIEW, habits: { percent: 92, delta: 13, done: list.reduce((n, x) => n + x.done, 0), counted: list.reduce((n, x) => n + x.counted, 0), perfectDays: [0, 1, 2, 3, 5, 6].map(day), rows: list } };
+  }
+  const list = rows([["h1", "Wake up at 6:30", "xxxxx.x"], ["h4", "Meditate for 10 minutes", "xx..x.."], ["h5", "Read 20 pages", "xxxxxxx"], ["h3", "20-minute workout", "x x x  "], ["h7", "Write a journal entry", "xxxxx.x"], ["h6", "Two-hour deep work block", "xx.xx  "], ["h8", "No screens after 10 PM", ".xxxxxx"]]);
+  const sleep = [430, 450, 400, 440, 485, 510, 495], water = [2600, 2500, 2100, 2700, 2500, 1800, 2200], spent = [62_000, 48_000, 91_000, 54_000, 115_000, 264_000, 108_000];
+  const openCount = openTasks.length, doneNow = 2 - openCount;
+  return {
+    habits: { percent: 80, delta: 6, done: list.reduce((n, x) => n + x.done, 0), counted: list.reduce((n, x) => n + x.counted, 0), perfectDays: [day(1), day(4)], rows: list },
+    sleep: { goalMinutes: 480, averageMinutes: 459, delta: 25, loggedDays: 7, goalMet: 3, days: sleep },
+    water: { averageMl: 2340, delta: -120, countedDays: 7, goalMet: 4, days: water.map((totalMl) => ({ totalMl, targetMl: 2500 })) },
+    mood: u.moodEnabled === false ? null : { average: 3.8, delta: 0.3, loggedDays: 6, days: [4, 3.5, null, 3, 4, 5, 3.5] },
+    tasks: { done: 14, delta: 3, onTime: 10, late: 2, undated: 2, open: openTasks.slice(0, 5), openCount },
+    money: { currency: currencyOfUser(u), spent: 742_000, income: 500_000, previousSpent: 865_000, days: spent, top: [{ key: "groceries", amount: 231_000 }, { key: "food", amount: 196_000 }, { key: "shopping", amount: 187_000 }, { key: "transport", amount: 76_000 }], otherAmount: 52_000 },
+    good: [{ area: "habits", id: "h5", name: "Read 20 pages", done: 7, counted: 7, beforeDone: 4, beforeCounted: 7 }, { area: "sleep", averageMinutes: 459, change: 25, goalMinutes: 480 }, { area: "money", spent: 742_000, change: -123_000, percent: -14 }],
+    watch: [{ area: "habits", id: "h4", name: "Meditate for 10 minutes", done: 3, counted: 7, beforeDone: 6, beforeCounted: 7 }, { area: "water", countedDays: 7, missed: [day(2), day(5), day(6)] }, ...(doneNow < 2 ? [{ area: "tasks", done: 14, open: openTasks.slice(0, 2).map(({ title, date }) => ({ title, date })), openCount }] : [])],
+  };
+}
+function reviewRoute(m, path, q, body, u) {
+  const saved = reviewOf(u);
+  if (path === "/api/v1/review" && m === "GET") {
+    const week = startOfWeek(q.get("week") ?? LAST_WEEK);
+    if (week > THIS_WEEK) throw bad("That week hasn’t started yet");
+    const hasData = saved.seeded && week >= LAST_WEEK, editable = week >= LAST_WEEK, forWeek = editable ? THIS_WEEK : week;
+    return [200, {
+      week, to: addDays(week, 6), current: week === THIS_WEEK, days: [0, 1, 2, 3, 4, 5, 6].map((n) => addDays(week, n)), ...(hasData ? reviewFigures(u, week) : EMPTY_REVIEW), hasData,
+      previousWeek: week > addDays(LAST_WEEK, -14) ? addDays(week, -7) : null, nextWeek: week < THIS_WEEK ? addDays(week, 7) : null,
+      focus: { week: forWeek, editable, text: saved.focus.get(forWeek) ?? null, before: editable ? (saved.focus.get(LAST_WEEK) ?? null) : null },
+    }];
+  }
+  if (path === "/api/v1/review/today" && m === "GET") {
+    // the real API only sends the card on a week's first three days; here a seeded week is always one of them
+    const f = saved.seeded && u.reviewOnToday !== false && !saved.seen.has(LAST_WEEK) ? reviewFigures(u, LAST_WEEK) : null, text = saved.focus.get(THIS_WEEK);
+    return [200, {
+      card: f && { week: LAST_WEEK, to: addDays(LAST_WEEK, 6), habits: { percent: f.habits.percent, delta: f.habits.delta }, sleep: { averageMinutes: f.sleep.averageMinutes, delta: f.sleep.delta }, tasks: { done: f.tasks.done, delta: f.tasks.delta } },
+      focus: text ? { week: THIS_WEEK, text } : null,
+    }];
+  }
+  const r = /^\/api\/v1\/review\/(\d{4}-\d{2}-\d{2})$/.exec(path);
+  if (r && m === "PUT") {
+    if (body.focus !== undefined && r[1] !== THIS_WEEK) throw bad("A new week has started. Refresh to set its focus.");
+    if (body.seen && r[1] >= THIS_WEEK) throw bad("That week isn’t over yet");
+    if (body.focus) saved.focus.set(r[1], body.focus.trim()); else if (body.focus === "") saved.focus.delete(r[1]);
+    if (body.seen) saved.seen.add(r[1]);
+    return [204];
+  }
+  return null;
+}
+
 async function route(req, res, url, user) {
   const { pathname: path, searchParams: q } = url;
   const m = req.method;
@@ -705,7 +1244,7 @@ async function route(req, res, url, user) {
     if ((body.password ?? "").length < 8) throw bad("Use at least 8 characters");
     const email = body.email.trim().toLowerCase();
     if (S.users.has(email)) throw new HttpError(409, "EMAIL_TAKEN", "An account with that email already exists");
-    const u = { habits: [], id: `u${S.users.size + 1}`, email, password: body.password, name: body.name || null, emailVerified: false, pendingEmail: null, timezone: body.timezone ?? "Asia/Kolkata", locale: "en", weekStartsOn: WEEK_STARTS_ON, reminderEnabled: true, reminderTime: "20:00" };
+    const u = { habits: [], id: `u${S.users.size + 1}`, email, password: body.password, name: body.name || null, emailVerified: false, pendingEmail: null, timezone: body.timezone ?? "Asia/Kolkata", locale: "en", language: body.language ?? null, weekStartsOn: WEEK_STARTS_ON, reminderEnabled: true, reminderTime: "20:00" };
     S.users.set(email, u); newSession(res, email, req.headers["user-agent"] ?? null);
     return [201, userDto(u)];
   }
@@ -745,9 +1284,10 @@ async function route(req, res, url, user) {
   if (m === "POST" && path === "/api/v1/auth/logout") { S.sessions.delete(cookieOf(req) ?? ""); res.setHeader("Set-Cookie", "loop_session=; Path=/; Max-Age=0"); return [204];
   }
   if (m === "POST" && path === "/api/v1/auth/forgot-password") return [204];
-  for (const p of ["reset-password", "verify-email", "confirm-email-change", "unsubscribe-reminders"]) {
+  for (const p of ["reset-password", "verify-email", "confirm-email-change", "unsubscribe-reminders", "unsubscribe-weekly"]) {
     if (m === "POST" && path === `/api/v1/auth/${p}`) {
-      if (body.token !== GOOD_TOKEN) throw new HttpError(400, "INVALID_TOKEN", p === "unsubscribe-reminders" ? "This unsubscribe link is invalid." : "This link is invalid or has expired.");
+      if (body.token !== GOOD_TOKEN) throw new HttpError(400, "INVALID_TOKEN", p.startsWith("unsubscribe") ? "This unsubscribe link is invalid." : "This link is invalid or has expired.");
+      if (p === "verify-email" && user) user.emailVerified = true;
       if (p === "reset-password" && (body.password ?? "").length < 8) throw bad("Use at least 8 characters");
       return [204];
     }
@@ -808,7 +1348,7 @@ async function route(req, res, url, user) {
   if (path === "/api/v1/me") {
     const u = need();
     if (m === "GET") return [200, userDto(u)];
-    if (m === "PATCH") { for (const k of ["name", "timezone", "reminderEnabled", "reminderTime", "locale", "timeFormat", "weekStartsOn"]) if (k in body) u[k] = body[k]; return [200, userDto(u)]; }
+    if (m === "PATCH") { for (const k of ["name", "timezone", "reminderEnabled", "reminderTime", "locale", "timeFormat", "weekStartsOn", "moodEnabled", "reviewOnToday", "reviewEmail", "language"]) if (k in body) u[k] = body[k]; return [200, userDto(u)]; }
     if (m === "DELETE") { if (body.password !== u.password) throw new HttpError(403, "WRONG_PASSWORD", "Password is incorrect"); S.users.delete(u.email); res.setHeader("Set-Cookie", "loop_session=; Path=/; Max-Age=0"); return [204]; }
   }
   if (path.startsWith("/api/v1/me/two-step")) {
@@ -903,7 +1443,7 @@ async function route(req, res, url, user) {
       else if (!h.time) throw bad("Pick a time, or choose Anytime");
       return [200, dto(h)];
     }
-    if (m === "DELETE") { user.habits = user.habits.filter((x) => x !== h); (user.archived ??= []).unshift(Object.assign(h, { archivedAt: new Date().toISOString() })); return [204]; }
+    if (m === "DELETE") { endSharing(h.id); user.habits = user.habits.filter((x) => x !== h); (user.archived ??= []).unshift(Object.assign(h, { archivedAt: new Date().toISOString() })); return [204]; }
   }
   if ((r = /^\/api\/v1\/habits\/([^/]+)\/history$/.exec(path)) && m === "GET") {
     need(); const h = habitById(r[1]); const year = Number(q.get("year") ?? TODAY.slice(0, 4));
@@ -998,12 +1538,42 @@ async function route(req, res, url, user) {
     return [200, waterDay(u, e.date)];
   }
 
+  // --- money ---
+  if (path === "/__test/money-seed") { seedMoney(S.users.get("demo@loop.local")); return [200, { ok: true }]; }
+  if (path === "/__test/goals-seed") { seedGoals(S.users.get("demo@loop.local")); return [200, { ok: true }]; }
+  if (path.startsWith("/api/v1/money") || path === "/api/v1/analytics/money") { const out = moneyRoute(m, path, q, body, need()); if (out) return out; }
+
   // --- sleep ---
+  if (path === "/__test/review-seed") { seedReview(S.users.get("demo@loop.local"), body); return [200, { ok: true }]; }
+  if (path.startsWith("/api/v1/review")) { const out = reviewRoute(m, path, q, body, need()); if (out) return out; }
   if (path === "/__test/tasks-seed") { seedTasks(S.users.get("demo@loop.local")); return [200, { ok: true }]; }
   if (path.startsWith("/api/v1/tasks")) { const out = await taskRoute(m, path, q, body, need()); if (out) return out; }
   if (path === "/__test/break-seed") { const u = S.users.get("demo@loop.local"); seedBreak(u); return [200, { ok: true }]; }
+  // body.unverified: the demo account hasn't confirmed its email. body.noName: it has no name yet.
+  if (path === "/__test/shared-seed") { const u = S.users.get("demo@loop.local"); seedShared(u, body); if (body.unverified) u.emailVerified = false; if (body.noName) u.name = null; return [200, { ok: true }]; }
+  if (path.startsWith("/api/v1/shared") || path.startsWith("/api/v1/share-invites")) { const out = sharedRoute(m, path, q, body, need); if (out) return out; }
   if (path === "/__test/habits-seed") { const u = S.users.get("demo@loop.local"); seedHabits(u); return [200, { ok: true }]; }
   if (path === "/__test/sleep-seed") { const u = S.users.get("demo@loop.local"); seedSleep(u); return [200, { ok: true }]; }
+  if (path === "/__test/mood-seed") { seedMood(S.users.get("demo@loop.local"), body); return [200, { ok: true }]; }
+  if (path === "/api/v1/mood" && m === "GET") return [200, moodDay(need(), q.get("date") ?? TODAY)];
+  if (path === "/api/v1/mood/entries" && m === "POST") {
+    const u = need(), date = body.date ?? TODAY; checkMood({ level: null, ...body }, date);
+    if (moodsOf(u).filter((e) => e.date === date).length >= MOOD_MAX) throw new HttpError(400, "TOO_MANY_MOODS", "5 moods are already logged on this day. Change one instead.");
+    const now = istMinute(new Date().toISOString());
+    u.moods.push({ id: `md${S.nextId++}`, date, level: body.level, tags: body.tags ?? [], note: body.note || null, time: date === TODAY ? `${String(Math.floor(now / 60)).padStart(2, "0")}:${String(now % 60).padStart(2, "0")}` : null });
+    return [201, moodDay(u, date)];
+  }
+  if ((r = /^\/api\/v1\/mood\/entries\/([^/]+)$/.exec(path))) {
+    const u = need(); const e = moodsOf(u).find((x) => x.id === r[1]);
+    if (!e) throw new HttpError(404, "NOT_FOUND", "Mood not found");
+    if (m === "PATCH") { checkMood(body, e.date); for (const k of ["level", "tags", "note"]) if (k in body) e[k] = body[k]; return [200, moodDay(u, e.date)]; }
+    if (m === "DELETE") { u.moods = u.moods.filter((x) => x !== e); return [200, moodDay(u, e.date)]; }
+  }
+  if (path === "/api/v1/mood/stats" && m === "GET") {
+    const u = need(), range = Number(q.get("range") ?? 30);
+    if (range > 90 && !proOf(u)) throw new HttpError(402, "PRO_REQUIRED", "A year of moods needs Loop Plus.");
+    return [200, moodStatsFor(u, range)];
+  }
   if (path === "/api/v1/sleep" && m === "GET") return [200, sleepDay(need(), q.get("date") ?? TODAY)];
   if (path === "/api/v1/sleep/entries" && m === "POST") { const u = need(); return [201, sleepDay(u, saveSleep(u, null, body))]; }
   if ((r = /^\/api\/v1\/sleep\/entries\/([^/]+)$/.exec(path))) {

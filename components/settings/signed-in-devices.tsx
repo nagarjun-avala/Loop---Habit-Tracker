@@ -9,6 +9,7 @@ import { api } from "@/lib/api";
 import type { SessionDto } from "@/lib/api-types";
 import { notify } from "@/lib/notify";
 import { describeUserAgent } from "@/lib/user-agent";
+import { tr } from "@/lib/i18n";
 
 const MOBILE = /iPhone|iPad|Android|Mobile/;
 const when = (iso: string) => formatInstantDay(iso);
@@ -36,7 +37,7 @@ export function SignedInDevices() {
       await api.del(id === "others" ? "/me/sessions" : `/me/sessions/${id}`);
       setSessions((xs) => (xs ?? []).filter((s) => (id === "others" ? s.current : s.id !== id)));
     } catch {
-      notify("Couldn’t sign that device out. Try again.");
+      notify(tr("Couldn’t sign that device out. Try again."));
     } finally {
       setBusy(null);
     }
@@ -45,7 +46,7 @@ export function SignedInDevices() {
   if (sessions === null) {
     return (
       <div aria-busy="true">
-        <span className="sr-only" role="status">Loading devices…</span>
+        <span className="sr-only" role="status">{tr("Loading devices…")}</span>
         <DeviceRowsSkeleton />
       </div>
     );
@@ -54,7 +55,7 @@ export function SignedInDevices() {
 
   return (
     <>
-      <ul aria-label="Signed-in devices">
+      <ul aria-label={tr("Signed-in devices")}>
         {sessions.map((s) => {
           const name = describeUserAgent(s.userAgent);
           const Icon = s.userAgent && MOBILE.test(s.userAgent) ? Smartphone : Laptop;
@@ -64,15 +65,15 @@ export function SignedInDevices() {
               <div className="min-w-0 flex-1">
                 <p className="text-base font-medium">
                   {name}
-                  {s.current && <span className="ml-2 rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-accent-foreground">This device</span>}
+                  {s.current && <span className="ml-2 rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-accent-foreground">{tr("This device")}</span>}
                 </p>
                 <p className="text-sm text-muted-foreground">
-                  Signed in {when(s.createdAt)} · Last active {when(s.lastUsedAt)}
+                  {tr("Signed in {when} · Last active {when2}", { when: when(s.createdAt), when2: when(s.lastUsedAt) })}
                 </p>
               </div>
               {!s.current && (
-                <Button variant="outline" className="min-h-9 shrink-0 px-4 text-sm" disabled={busy !== null} onClick={() => void signOut(s.id)} aria-label={`Sign out ${name}`}>
-                  Sign out
+                <Button variant="outline" className="min-h-9 shrink-0 px-4 text-sm" disabled={busy !== null} onClick={() => void signOut(s.id)} aria-label={tr("Sign out {name}", { name })}>
+                  {tr("Sign out")}
                 </Button>
               )}
             </li>
@@ -81,7 +82,7 @@ export function SignedInDevices() {
       </ul>
       {others.length > 0 && (
         <Button variant="outline" className="mt-4" disabled={busy !== null} onClick={() => void signOut("others")}>
-          Sign out all other devices
+          {tr("Sign out all other devices")}
         </Button>
       )}
     </>

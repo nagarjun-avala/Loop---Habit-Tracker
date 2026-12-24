@@ -1,3 +1,5 @@
+"use client";
+
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { HABIT_COLUMNS } from "@/components/habits/habit-columns";
@@ -25,12 +27,18 @@ export function TodayHabitsSkeleton() {
   );
 }
 
+/** The row of tabs on Today and Analytics. */
+function TabsSkeleton() {
+  return <Skeleton className="h-[52px] rounded-xl md:h-12" />;
+}
+
 export function TodaySkeleton() {
   return (
     <>
       <LoadingAnnouncement what="today’s habits" />
       <HeaderSkeleton />
       <WeekStripSkeleton />
+      <TabsSkeleton />
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <Card className="px-5 pb-5 pt-3 md:px-7">
           <div className="flex items-center justify-between pt-3.5">
@@ -111,6 +119,7 @@ export function AnalyticsSkeleton() {
     <>
       <LoadingAnnouncement what="analytics" />
       <HeaderSkeleton titleWidth="w-48 md:w-60" />
+      <TabsSkeleton />
       <StatGridSkeleton />
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <SectionCardSkeleton titleWidth="w-28">
@@ -266,5 +275,93 @@ export function PageSkeleton({ pathname }: { pathname: string }) {
   if (pathname === "/analytics") return <AnalyticsSkeleton />;
   if (pathname === "/settings") return <SettingsSkeleton />;
   if (pathname === "/tasks") return <TasksSkeleton />;
+  if (pathname === "/money") return <MoneySkeleton />;
+  if (pathname === "/money/goals") return <GoalsSkeleton />;
+  if (pathname.startsWith("/money/goals/")) return <GoalSkeleton />;
+  if (pathname === "/review") return <ReviewSkeleton />;
   return <TodaySkeleton />;
+}
+
+/** The Money page: month title with arrows, four figures, the category and daily cards, budgets and coming up. */
+export function MoneySkeleton() {
+  return (
+    <>
+      <LoadingAnnouncement what="your money" />
+      <HeaderSkeleton titleWidth="w-64 md:w-[340px]" />
+      <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[108px] rounded-3xl" />)}</div>
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="flex flex-col gap-6"><Skeleton className="h-80 rounded-3xl" /><Skeleton className="h-56 rounded-3xl" /></div>
+        <div className="flex flex-col gap-6"><Skeleton className="h-64 rounded-3xl" /><Skeleton className="h-48 rounded-3xl" /></div>
+      </div>
+    </>
+  );
+}
+
+/** Money → Goals: title and tabs, three figures, the goals, and the side cards. */
+export function GoalsSkeleton() {
+  return (
+    <>
+      <HeaderSkeleton titleWidth="w-32" />
+      <GoalsSkeletonBody />
+    </>
+  );
+}
+
+export function GoalsSkeletonBody() {
+  return (
+    <>
+      <LoadingAnnouncement what="your goals" />
+      <div className="grid grid-cols-2 gap-3 max-sm:[&>*:first-child]:col-span-2 sm:grid-cols-3 md:gap-4">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-[108px] rounded-3xl" />)}</div>
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="flex flex-col gap-4">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-48 rounded-3xl" />)}</div>
+        <Skeleton className="h-56 rounded-3xl" />
+      </div>
+    </>
+  );
+}
+
+/** One goal: its badge and name, the chart card with the history under it, and the side cards. */
+export function GoalSkeleton() {
+  return (
+    <>
+      <HeaderSkeleton titleWidth="w-56" />
+      <GoalSkeletonBody />
+    </>
+  );
+}
+
+export function GoalSkeletonBody() {
+  return (
+    <>
+      <LoadingAnnouncement what="this goal" />
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="flex flex-col gap-6"><Skeleton className="h-96 rounded-3xl" /><Skeleton className="h-72 rounded-3xl" /></div>
+        <div className="flex flex-col gap-6"><Skeleton className="h-60 rounded-3xl" /><Skeleton className="h-32 rounded-3xl" /></div>
+      </div>
+    </>
+  );
+}
+
+/** The weekly review: the week with its arrows, the figures, two highlight cards, the habit grid and the side column. */
+export function ReviewSkeleton() {
+  return (
+    <>
+      <LoadingAnnouncement what="your week" />
+      <HeaderSkeleton buttons={0} titleWidth="w-64 md:w-[360px]" />
+      <ReviewBodySkeleton />
+    </>
+  );
+}
+
+export function ReviewBodySkeleton() {
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-3">{[0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-[126px] rounded-3xl" />)}</div>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2"><Skeleton className="h-64 rounded-3xl" /><Skeleton className="h-64 rounded-3xl" /></div>
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <Skeleton className="h-96 rounded-3xl" />
+        <div className="flex flex-col gap-6"><Skeleton className="h-60 rounded-3xl" /><Skeleton className="h-40 rounded-3xl" /></div>
+      </div>
+    </>
+  );
 }

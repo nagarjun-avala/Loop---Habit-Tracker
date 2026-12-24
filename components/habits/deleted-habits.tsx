@@ -13,8 +13,8 @@ import { describeSchedule } from "@/lib/schedule";
 import { colorFrom, iconFrom } from "@/lib/habit-look";
 import { formatTimeInput } from "@/lib/time";
 import { HabitBadge } from "./habit-badge";
+import { tr } from "@/lib/i18n";
 
-const deletedOn = (iso: string) => formatInstantDay(iso);
 
 /** Habits you deleted, with a way to bring each one back (history and streak included). Hidden when there are none. */
 export function DeletedHabits() {
@@ -42,14 +42,14 @@ export function DeletedHabits() {
       await restoreHabit(h.id);
       setItems((xs) => xs.filter((x) => x.id !== h.id));
     } catch {
-      notify("Couldn’t restore that habit. Try again.");
+      notify(tr("Couldn’t restore that habit. Try again."));
     } finally {
       setBusy(null);
     }
   };
 
   return (
-    <SectionCard title="Deleted habits" description="Bring one back with its history and streak." className="mt-6">
+    <SectionCard title={tr("Deleted habits")} description={tr("Bring one back with its history and streak.")} className="mt-6">
       <ul>
         {items.map((h) => (
           <li key={h.id} className="flex items-center gap-3 border-b border-muted py-2 last:border-0">
@@ -57,11 +57,11 @@ export function DeletedHabits() {
             <div className="min-w-0 flex-1">
               <p className="text-base font-medium sm:truncate">{h.name}</p>
               <p className="text-sm text-muted-foreground sm:truncate">
-                {h.time ? formatTimeInput(h.time) : "Any time"} · {describeSchedule(h.schedule)} · Deleted {deletedOn(h.archivedAt)}
+                {h.time ? formatTimeInput(h.time) : tr("Any time")} · {describeSchedule(h.schedule)} · {tr("Deleted {date}", { date: formatInstantDay(h.archivedAt) })}
               </p>
             </div>
-            <Button variant="outline" className="min-h-9 shrink-0 px-4 text-sm" disabled={busy !== null} onClick={() => void restore(h)} aria-label={`Restore ${h.name}`}>
-              <RotateCcw className="h-4 w-4" aria-hidden /> Restore
+            <Button variant="outline" className="min-h-9 shrink-0 px-4 text-sm" disabled={busy !== null} onClick={() => void restore(h)} aria-label={tr("Restore {name}", { name: h.name })}>
+              <RotateCcw className="h-4 w-4" aria-hidden /> {tr("Restore")}
             </Button>
           </li>
         ))}

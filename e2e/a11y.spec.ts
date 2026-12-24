@@ -55,5 +55,60 @@ for (const scheme of ["light", "dark"] as const) {
       await dialog.getByRole("switch", { name: "Set a time" }).click(); // the no-time version of the form
       expect(await scan(page)).toEqual([]);
     });
+
+    test("shared habits have no serious accessibility problems: Today, history, Settings, the dialog and an invite", async ({ signedIn: page, request }) => {
+      await request.post("http://localhost:4000/__test/shared-seed", { data: {} });
+      for (const [path, ready] of [["/", "Ravi has done it"], ["/habits/h1", "With Ravi"], ["/settings", "With Ravi since 8 Nov 2026"], ["/join?token=good-token-0123456789abcdef", "Join Kiran"]] as const) {
+        await page.goto(path);
+        await expect(page.getByText(ready)).toBeVisible();
+        if (!path.startsWith("/join")) await fullyShown(page);
+        expect(await scan(page), path).toEqual([]);
+      }
+      await page.goto("/habits");
+      await page.getByRole("button", { name: "Share Read 20 pages with a friend" }).click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog).toHaveCSS("opacity", "1");
+      expect(await scan(page)).toEqual([]);
+      await dialog.getByRole("button", { name: "Make a new link" }).click();
+      await expect(dialog.getByRole("button", { name: "Done" })).toBeVisible();
+      expect(await scan(page)).toEqual([]);
+    });
+
+    test("the weekly review and its cards on Today have no serious accessibility problems", async ({ signedIn: page, request }) => {
+      await request.post("http://localhost:4000/__test/review-seed", { data: { focus: "Read before bed" } });
+      await page.goto("/");
+      await expect(page.getByRole("region", { name: "Your week" })).toBeVisible();
+      await fullyShown(page);
+      expect(await scan(page)).toEqual([]);
+      await page.goto("/review");
+      await expect(page.getByRole("list", { name: "Where it went" })).toBeVisible();
+      await page.getByLabel("One focus for this week").fill("Meditate");
+      await page.getByRole("button", { name: "Save" }).click();
+      await expect(page.getByText("Saved.")).toBeVisible();
+      await fullyShown(page);
+      expect(await scan(page)).toEqual([]);
+      await page.goto("/");
+      await expect(page.getByRole("region", { name: "This week’s focus" })).toBeVisible();
+      await fullyShown(page);
+      expect(await scan(page)).toEqual([]);
+    });
+
+    test("the mood card, its dialog and Analytics with moods have no serious accessibility problems", async ({ signedIn: page, request }) => {
+      for (const seed of ["habits-seed", "sleep-seed", "mood-seed"]) await request.post(`http://localhost:4000/__test/${seed}`);
+      await page.goto("/analytics?tab=mood");
+      await expect(page.getByRole("list", { name: "Habits linked with your mood" })).toBeVisible();
+      await fullyShown(page);
+      expect(await scan(page)).toEqual([]);
+      await page.goto("/?tab=mood");
+      await page.getByTestId("mood-card").getByRole("button", { name: "Good" }).click();
+      await page.getByRole("button", { name: "Add what it’s about" }).click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByRole("button", { name: "Family" }).click();
+      await expect(dialog).toHaveCSS("opacity", "1");
+      expect(await scan(page)).toEqual([]);
+      await dialog.getByRole("button", { name: "Save" }).click();
+      await expect(dialog).toHaveCount(0);
+      expect(await scan(page)).toEqual([]);
+    });
   });
 }

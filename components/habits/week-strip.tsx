@@ -1,9 +1,10 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { WeekStripSkeleton } from "@/components/skeletons/blocks";
-import { formatRange } from "@/lib/calendar";
+import { dayLabel, formatRange } from "@/lib/calendar";
 import { cn } from "@/lib/utils";
 import type { DaySummary } from "@/lib/types";
+import { tr } from "@/lib/i18n";
 
 interface WeekStripProps {
   days: DaySummary[];
@@ -25,16 +26,16 @@ export function WeekStrip({ days, selected, onSelect, onPrev, onNext, nextDisabl
     <div className="flex flex-col gap-2">
       {/* the arrows sit above the days (not beside them) so the seven days can use the whole width of a phone */}
       <div className="flex items-center justify-between">
-        <Button variant="ghost" size="icon" aria-label="Previous week" onClick={onPrev} className="h-9 w-9">
+        <Button variant="ghost" size="icon" aria-label={tr("Previous week")} onClick={onPrev} className="h-9 w-9">
           <ChevronLeft className="h-5 w-5" aria-hidden />
         </Button>
         <p className="text-sm font-semibold text-muted-foreground" aria-live="polite">{first && last ? formatRange(first, last) : ""}</p>
-        <Button variant="ghost" size="icon" aria-label="Next week" onClick={onNext} disabled={nextDisabled} className="h-9 w-9">
+        <Button variant="ghost" size="icon" aria-label={tr("Next week")} onClick={onNext} disabled={nextDisabled} className="h-9 w-9">
           <ChevronRight className="h-5 w-5" aria-hidden />
         </Button>
       </div>
 
-      <ol className="grid grid-cols-7 gap-1 min-[360px]:gap-1.5 md:gap-2.5" aria-label="Week">
+      <ol className="grid grid-cols-7 gap-1 min-[360px]:gap-1.5 md:gap-2.5" aria-label={tr("Week")}>
         {days.map((d) => {
           const future = d.percent === null;
           const rest = !future && d.total === 0; // nothing was expected that day
@@ -46,7 +47,7 @@ export function WeekStrip({ days, selected, onSelect, onPrev, onNext, nextDisabl
                 disabled={future || !d.isoDate}
                 aria-pressed={isSelected}
                 aria-current={d.isToday ? "date" : undefined}
-                aria-label={`${d.label} ${d.date}${d.isToday ? ", today" : ""}${future ? ", not yet" : rest ? ", nothing scheduled" : `, ${d.percent}% done`}`}
+                aria-label={[`${dayLabel(d)} ${d.date}`, d.isToday && tr("today"), future ? tr("not yet") : rest ? tr("nothing scheduled") : tr("{percent}% done", { percent: d.percent! })].filter(Boolean).join(", ")}
                 onClick={() => d.isoDate && onSelect(d.isoDate)}
                 className={cn(
                   "w-full rounded-2xl border px-0.5 py-2.5 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:py-3",
@@ -54,7 +55,7 @@ export function WeekStrip({ days, selected, onSelect, onPrev, onNext, nextDisabl
                   future && "cursor-not-allowed opacity-60"
                 )}
               >
-                <div className="text-xs opacity-80 md:text-[13px]">{d.label}</div>
+                <div className="text-xs opacity-80 md:text-[13px]">{dayLabel(d)}</div>
                 <div className="my-0.5 font-display text-lg font-semibold md:text-xl">{d.date}</div>
                 <div className={cn("whitespace-nowrap text-[11px] tracking-tight md:text-xs md:tracking-normal", future || rest ? "text-muted-foreground" : isSelected ? "font-semibold" : "font-semibold text-success")}>
                   {future || rest ? "–" : `${d.percent}%`}

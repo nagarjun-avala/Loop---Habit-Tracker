@@ -76,8 +76,11 @@ for (const width of [1024, 1280, 1440, 1920]) {
       await page.goto("/analytics");
       await expect(page.getByRole("heading", { name: "Consistency" })).toBeVisible();
       const card = (name: string) => page.getByRole("heading", { name }).locator("xpath=ancestor::div[contains(@class,'rounded-3xl')][1]");
-      const [a, b] = [(await card("This week").boundingBox())!, (await card("Consistency").boundingBox())!];
-      expect(Math.abs(a.height - b.height)).toBeLessThanOrEqual(2);
+      // measured until the page settles: cards further down (Money) load on their own and can move things once
+      await expect.poll(async () => {
+        const [a, b] = [(await card("This week").boundingBox())!, (await card("Consistency").boundingBox())!];
+        return Math.abs(a.height - b.height);
+      }).toBeLessThanOrEqual(2);
     });
   });
 }

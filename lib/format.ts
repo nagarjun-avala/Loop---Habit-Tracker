@@ -1,17 +1,19 @@
 // How dates, times and numbers look, from the account's region and clock (Settings → Language and region).
-// One place for every formatter, so nothing hard-wires "en-GB" or AM/PM. The app is in English for every region.
+// One place for every formatter, so nothing hard-wires "en-GB" or AM/PM. Dates are also in the app's language.
 // The preferences live in this module so plain helpers (not only components) can read them; SettingsProvider sets them.
 
+import { currentLanguage, msg } from "@/lib/i18n";
+
 export const REGIONS = [
-  { tag: "en-IN", name: "India" },
-  { tag: "en-US", name: "United States" },
-  { tag: "en-GB", name: "United Kingdom" },
-  { tag: "en-CA", name: "Canada" },
-  { tag: "en-AU", name: "Australia" },
-  { tag: "en-IE", name: "Ireland" },
-  { tag: "en-NZ", name: "New Zealand" },
-  { tag: "en-SG", name: "Singapore" },
-  { tag: "en-ZA", name: "South Africa" },
+  { tag: "en-IN", name: msg("India") },
+  { tag: "en-US", name: msg("United States") },
+  { tag: "en-GB", name: msg("United Kingdom") },
+  { tag: "en-CA", name: msg("Canada") },
+  { tag: "en-AU", name: msg("Australia") },
+  { tag: "en-IE", name: msg("Ireland") },
+  { tag: "en-NZ", name: msg("New Zealand") },
+  { tag: "en-SG", name: msg("Singapore") },
+  { tag: "en-ZA", name: msg("South Africa") },
 ] as const;
 export type RegionTag = (typeof REGIONS)[number]["tag"];
 export type TimeFormat = "12h" | "24h";
@@ -41,6 +43,9 @@ export function setFormatPrefs(locale: string | null | undefined, timeFormat: Ti
   return true;
 }
 export const formatRegion = () => prefs.region;
+/** The region with the app's language, for names of days and months: "hi-IN". Hindi and Telugu write the day first everywhere. */
+const dateLocale = () => (currentLanguage() === "en" ? prefs.region : `${currentLanguage()}-IN-u-nu-latn`);
+const monthLeads = () => currentLanguage() === "en" && monthFirst(prefs.region);
 export const uses24h = () => prefs.clock24;
 
 /** "19:05" → "7:05 PM", or "19:05" on a 24-hour clock. */
@@ -66,12 +71,12 @@ export const formatInstantTime = (iso: string) => {
 };
 
 const utc = (date: string) => new Date(`${date.length === 7 ? `${date}-01` : date}T00:00:00Z`);
-const fmt = (date: string, opts: Intl.DateTimeFormatOptions) => utc(date).toLocaleDateString(prefs.region, { ...opts, timeZone: "UTC" });
+const fmt = (date: string, opts: Intl.DateTimeFormatOptions) => utc(date).toLocaleDateString(dateLocale(), { ...opts, timeZone: "UTC" });
 
 /** "Sunday 20 December" (day-first regions) or "Sunday, December 20" (US, Canada). */
 export const formatLongDate = (date: string) => {
   const s = fmt(date, { weekday: "long", day: "numeric", month: "long" });
-  return monthFirst(prefs.region) ? s : s.replace(",", "");
+  return monthLeads() ? s : s.replace(",", "");
 };
 /** A real instant's local date, long: "Sunday 20 December". */
 export const formatTodayLabel = (d: Date) => {
@@ -81,7 +86,8 @@ export const formatTodayLabel = (d: Date) => {
 /** "Sun 20 Dec" or "Sun Dec 20" */
 export const formatShortDate = (date: string) => fmt(date, { weekday: "short", day: "numeric", month: "short" }).replace(/,/g, "");
 /** "20 Dec 2026" or "Dec 20, 2026" */
-export const formatDay = (date: string) => fmt(date, { day: "numeric", month: "short", year: "numeric" });
+export const formatDay = (date: string) =>
+  monthLeads() || currentLanguage() === "en" ? fmt(date, { day: "numeric", month: "short", year: "numeric" }) : `${formatDayMonth(date)} ${date.slice(0, 4)}`;
 /** "20 Dec" or "Dec 20" */
 export const formatDayMonth = (date: string) => fmt(date, { day: "numeric", month: "short" });
 /** "December 2026" */
@@ -90,20 +96,41 @@ export const formatMonth = (month: string) => fmt(month, { month: "long", year: 
 export const formatMonthShort = (month: string) => fmt(month, { month: "short" });
 /** "Sun" */
 export const formatWeekdayShort = (date: string) => fmt(date, { weekday: "short" });
+/** "Sunday" */
+export const formatWeekdayLong = (date: string) => fmt(date, { weekday: "long" });
+/** "S", for narrow columns */
+export const formatWeekdayNarrow = (date: string) => fmt(date, { weekday: "narrow" });
 
-/** "16 – 22 Dec", "28 Nov – 4 Dec"; month first in the US: "Dec 16 – 22". */
-export function formatRange(from: string, to: string): string {
+// 1 January 2023 was a Sunday
+const weekdayDate = (weekday: number) => `2023-01-0${(weekday % 7) + 1}`;
+/** 0 → "Sunday" */
+export const weekdayName = (weekday: number) => formatWeekdayLong(weekdayDate(weekday));
+/** 0 → "Sun" */
+export const weekdayShort = (weekday: number) => formatWeekdayShort(weekdayDate(weekday));
+/** 0 → "S" */
+export const weekdayNarrow = (weekday: number) => formatWeekdayNarrow(weekdayDate(weekday));
+/** 0 → "January" */
+export const monthName = (month: number) => fmt(`2023-${String(month + 1).padStart(2, "0")}`, { month: "long" });
+
+function range(from: string, to: string, month: "short" | "long"): string {
   const f = utc(from), t = utc(to);
-  const mon = (d: Date) => d.toLocaleDateString(prefs.region, { month: "short", timeZone: "UTC" });
+  const mon = (d: Date) => d.toLocaleDateString(dateLocale(), { month, timeZone: "UTC" });
   const sameMonth = f.getUTCMonth() === t.getUTCMonth();
-  if (monthFirst(prefs.region)) {
+  if (monthLeads()) {
     return sameMonth ? `${mon(f)} ${f.getUTCDate()} – ${t.getUTCDate()}` : `${mon(f)} ${f.getUTCDate()} – ${mon(t)} ${t.getUTCDate()}`;
   }
   return sameMonth ? `${f.getUTCDate()} – ${t.getUTCDate()} ${mon(t)}` : `${f.getUTCDate()} ${mon(f)} – ${t.getUTCDate()} ${mon(t)}`;
 }
+/** "16 – 22 Dec", "28 Nov – 4 Dec"; month first in the US: "Dec 16 – 22". */
+export const formatRange = (from: string, to: string) => range(from, to, "short");
+/** "16 – 22 December", for headings. */
+export const formatRangeLong = (from: string, to: string) => range(from, to, "long");
 
 /** A real instant's date ("20 Dec 2026"), in this browser's zone: for devices, deleted habits and similar. */
-export const formatInstantDay = (iso: string) => new Date(iso).toLocaleDateString(prefs.region, { day: "numeric", month: "short", year: "numeric" });
+export const formatInstantDay = (iso: string) => {
+  const d = new Date(iso);
+  return formatDay(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`);
+};
 
 /** 100000 → "1,00,000" in India, "100,000" in the US. */
 export const formatNumber = (n: number, opts?: Intl.NumberFormatOptions) => n.toLocaleString(prefs.region, opts);

@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { WifiOff } from "lucide-react";
+import { tr } from "@/lib/i18n";
 
 const subscribe = (l: () => void) => {
   window.addEventListener("online", l);
@@ -22,7 +23,7 @@ export function OfflineBar() {
       className="sticky top-0 z-50 flex items-center justify-center gap-2 border-b border-red-200 bg-red-50 px-4 py-2 text-center text-sm font-semibold text-red-800 dark:border-red-950 dark:bg-[#3A2420] dark:text-[#F08A70]"
     >
       <WifiOff className="h-4 w-4 shrink-0" aria-hidden />
-      Offline. Changes won’t save until you’re back.
+      {tr("Offline. Changes won’t save until you’re back.")}
     </div>
   );
 }

@@ -4,7 +4,7 @@ const MOCK = "http://localhost:4000";
 
 test.describe("sleep", () => {
   test("sleep is logged as a time range or as hours, naps included", async ({ signedIn: page }) => {
-    await openToday(page);
+    await openToday(page, "sleep");
     await expect(page.getByText("No sleep logged yet")).toBeVisible();
 
     await page.getByRole("button", { name: "Log sleep" }).click();
@@ -36,7 +36,7 @@ test.describe("sleep", () => {
   });
 
   test("overlapping sleeps are refused, and the day stops at 4 sleeps", async ({ signedIn: page }) => {
-    await openToday(page);
+    await openToday(page, "sleep");
     const dialog = page.getByRole("dialog");
     const log = async (start: string, end: string) => {
       await page.getByRole("button", { name: "Log sleep" }).click();
@@ -58,7 +58,7 @@ test.describe("sleep", () => {
   });
 
   test("a sleep can be changed from hours to a range", async ({ signedIn: page }) => {
-    await openToday(page);
+    await openToday(page, "sleep");
     await page.getByRole("button", { name: "Log sleep" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("radiogroup", { name: "How to log it" }).getByRole("radio", { name: "Duration" }).click();
@@ -84,14 +84,13 @@ test.describe("sleep", () => {
     await page.getByLabel("Minutes", { exact: true }).fill("30");
     await page.getByRole("button", { name: "Save" }).click();
     await expect(page.getByText("Saved", { exact: true })).toBeVisible();
-    await openToday(page);
+    await openToday(page, "sleep");
     await expect(page.getByText("Goal 7h 30m")).toBeVisible();
   });
 
   test("analytics shows the sleep chart, average and goal days once sleep is logged", async ({ signedIn: page, request }) => {
-    await page.goto("/analytics");
-    await expect(page.getByRole("heading", { name: "By habit" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Sleep", exact: true })).toHaveCount(0);
+    await page.goto("/analytics?tab=sleep");
+    await expect(page.getByRole("link", { name: "Log sleep" })).toHaveAttribute("href", "/?tab=sleep");
 
     await request.post(`${MOCK}/__test/sleep-seed`);
     await page.reload();

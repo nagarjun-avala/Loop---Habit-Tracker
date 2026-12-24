@@ -5,6 +5,7 @@ import { api } from "@/lib/api";
 import type { MeDto } from "@/lib/api-types";
 import { notify } from "@/lib/notify";
 import { regionOf, setFormatPrefs, type RegionTag, type TimeFormat } from "@/lib/format";
+import { tr } from "@/lib/i18n";
 
 export interface Settings {
   name: string;
@@ -16,10 +17,16 @@ export interface Settings {
   locale: RegionTag;
   /** The clock; null follows the region. */
   timeFormat: TimeFormat | null;
+  /** Mood shows on Today and Analytics. */
+  moodEnabled: boolean;
+  /** "Your week" shows on Today at the start of a new week. */
+  reviewOnToday: boolean;
+  /** The weekly review by email. */
+  reviewEmail: boolean;
 }
 
 export type LoadStatus = "loading" | "ready" | "error";
-type Editable = Partial<Pick<Settings, "name" | "reminderEnabled" | "reminderTime" | "locale" | "timeFormat">>;
+type Editable = Partial<Pick<Settings, "name" | "reminderEnabled" | "reminderTime" | "locale" | "timeFormat" | "moodEnabled" | "reviewOnToday" | "reviewEmail">>;
 
 interface SettingsContextValue {
   settings: Settings;
@@ -34,7 +41,7 @@ interface SettingsContextValue {
   adoptDeviceTimezone: () => Promise<void>;
 }
 
-const DEFAULTS: Settings = { name: "", timezone: "Asia/Kolkata", reminderEnabled: true, reminderTime: "20:00", locale: "en-IN", timeFormat: null };
+const DEFAULTS: Settings = { name: "", timezone: "Asia/Kolkata", reminderEnabled: true, reminderTime: "20:00", locale: "en-IN", timeFormat: null, moodEnabled: true, reviewOnToday: true, reviewEmail: false };
 const SettingsContext = React.createContext<SettingsContextValue | null>(null);
 
 const fromMe = (me: MeDto): Settings => ({
@@ -44,6 +51,9 @@ const fromMe = (me: MeDto): Settings => ({
   reminderTime: me.reminderTime,
   locale: regionOf(me.locale),
   timeFormat: me.timeFormat ?? null,
+  moodEnabled: me.moodEnabled !== false,
+  reviewOnToday: me.reviewOnToday !== false,
+  reviewEmail: me.reviewEmail === true,
 });
 
 export function SettingsProvider({ children }: { children: React.ReactNode }) {
@@ -79,7 +89,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     pending.current = {};
     return api.patch("/me", body, { keepalive }).then(
       () => undefined,
-      () => notify("Couldn’t save your settings. Check your connection.")
+      () => notify(tr("Couldn’t save your settings. Check your connection."))
     );
   }, []);
 

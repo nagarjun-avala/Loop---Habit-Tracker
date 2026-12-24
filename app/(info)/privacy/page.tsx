@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Loop – Privacy policy" };
 
 export default function PrivacyPage() {
   return (
-    <InfoPage title="Privacy policy" intro="What Loop keeps about you, why, and what you can do about it." updated>
+    <InfoPage title="Privacy policy" intro="What Loop keeps about you, why, and what you can do about it." updated englishOnly>
       <p>
         Loop is run by {SITE.operator ?? "its maker"} (“we”). We collect only what Loop needs to work, we don’t show ads, and we never sell
         your data.
@@ -16,7 +16,8 @@ export default function PrivacyPage() {
       <h2>What we keep</h2>
       <ul>
         <li><strong>Account:</strong> your email address, name (if you give one), a scrambled form of your password (never the password itself), time zone, region and settings.</li>
-        <li><strong>What you add:</strong> habits, check-ins, notes, skips and breaks, slips, tasks, water and sleep entries.</li>
+        <li><strong>What you add:</strong> habits, check-ins, notes, skips and breaks, slips, tasks, water and sleep entries, moods with their notes, the focus you write for a week, and which habits you share with whom. Moods are never shown to other people or put in emails.</li>
+        <li><strong>Money, if you use it:</strong> the expenses and income you enter (amount, category, date, how it was paid and any note), repeating entries, budgets, savings goals and your currency. Loop doesn’t connect to your bank. Your money entries are never shown to other people or put in emails.</li>
         <li><strong>Body details for the water target:</strong> weight, height, birth year, sex and climate (and, for the fuller calculator, things like usual temperature and altitude), only if you turn water tracking on. They are used only to suggest a target and are shown nowhere else.</li>
         <li><strong>Sign-in:</strong> the browsers you are signed in on (the browser’s own description of itself and when it was last used), and, if you turn on two-step sign-in, an encrypted key for your authenticator app.</li>
         <li><strong>Loop Plus:</strong> your plan, its renewal date and Razorpay’s ids for your subscription. Razorpay handles the payment itself: we never receive your card number, UPI PIN or bank details.</li>
@@ -25,16 +26,29 @@ export default function PrivacyPage() {
 
       <h2>Why we use it</h2>
       <ul>
-        <li>To run Loop for you: show your habits, work out streaks and analytics, and send the reminder emails you ask for.</li>
+        <li>To run Loop for you: show your habits, work out streaks and analytics, and send the reminder and weekly review emails you ask for.</li>
         <li>To keep accounts safe: sign-in, two-step codes, limits on repeated attempts.</li>
         <li>To take payments for Loop Plus and send account emails (verification, password resets and Plus notices).</li>
       </ul>
       <p>We use your data on the basis of your consent when you sign up, and you can withdraw it by deleting your account.</p>
 
+      <h2>Sharing a habit with a friend</h2>
+      <p>
+        Nothing in Loop is shared unless you choose to. If you share a habit, one friend you invite, or whose invite you accept, sees your
+        name and, from the day sharing starts, whether you did that habit each day (done, missed, a day off or not yet) and the streak you
+        build together. You see the same about them. Neither of you sees the other’s email address, notes, amounts, times, earlier history
+        or anything else in Loop.
+      </p>
+      <ul>
+        <li>Anyone holding an invite link can see your name and the habit’s name, icon, goal and how often it’s done. A link works once, for 7 days, and you can cancel it.</li>
+        <li>Reminder emails may say that the other person has already done the habit, with their name.</li>
+        <li>Either of you can stop at any time in Settings → Shared habits, and both stop seeing the other’s days straight away. Deleting the habit or your account also ends it.</li>
+      </ul>
+
       <h2>Cookies</h2>
       <p>
         Loop sets one cookie to keep you signed in, and a short-lived one during two-step sign-in. Your theme choice is saved in your
-        browser. There are no advertising or tracking cookies.
+        browser, as is an invite you were opening when you left to sign in (for a day). There are no advertising or tracking cookies.
       </p>
 
       <h2>Who else handles it</h2>
@@ -60,7 +74,7 @@ export default function PrivacyPage() {
         <li><strong>See and download:</strong> Settings → Your data → Export gives you everything as CSV or JSON.</li>
         <li><strong>Correct:</strong> change your details in Settings at any time.</li>
         <li><strong>Delete:</strong> Settings → Account → Delete account removes your account and all its data.</li>
-        <li><strong>Emails:</strong> turn reminders off in Settings or with the link in any reminder email.</li>
+        <li><strong>Emails:</strong> turn reminders off in Settings or with the link in any reminder email. The weekly review email is off unless you turn it on, and stops the same way.</li>
       </ul>
 
       <h2>Security</h2>

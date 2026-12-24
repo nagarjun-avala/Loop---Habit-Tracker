@@ -77,6 +77,8 @@ export interface MeDto {
   name: string | null;
   timezone: string;
   locale: string;
+  /** The app's language: "en", "hi" or "te". Null or missing (an older account or API) means English. */
+  language?: string | null;
   weekStartsOn: number;
   reminderEnabled: boolean;
   /** 24-hour "HH:mm" */
@@ -85,6 +87,12 @@ export interface MeDto {
   timeFormat?: "12h" | "24h" | null;
   /** Signing in with a password also needs an authenticator app code. */
   twoStepEnabled?: boolean;
+  /** Mood shows on Today and Analytics. Missing (an older API) means on. */
+  moodEnabled?: boolean;
+  /** "Your week" shows on Today at the start of a new week. Missing means on. */
+  reviewOnToday?: boolean;
+  /** The weekly review email. */
+  reviewEmail?: boolean;
 }
 
 export interface TwoStepStatus {
@@ -196,7 +204,7 @@ export interface ImportPreview {
   source: "loop-json" | "loop-csv" | "loop-habit-tracker" | "csv";
   habits: { key: number; name: string; kind: "build" | "break"; checkIns: number; skips: number; slips: number; notes: number; from: string | null; to: string | null; match: { id: string; name: string } | null }[];
   existing: { id: string; name: string; kind: "build" | "break" }[];
-  extras: { pauses: number; tasks: number; waterEntries: number; sleepEntries: number };
+  extras: { pauses: number; tasks: number; waterEntries: number; sleepEntries: number; moodEntries?: number; moneyEntries?: number; goals?: number };
   dropped: { future: number; tooOld: number; unreadable: number };
 }
 
@@ -213,6 +221,60 @@ export interface ImportSummary {
   tasks: number;
   waterEntries: number;
   sleepEntries: number;
+  moodEntries?: number;
+  moneyEntries?: number;
+  goals?: number;
   alreadyThere: number;
   dropped: { future: number; tooOld: number; unreadable: number };
+}
+
+/** A friend's day on a shared habit. "off" covers skips, breaks and unscheduled days alike; "none" is before sharing began. */
+export type SharedDayStatus = "done" | "missed" | "open" | "off" | "none";
+
+export interface SharedFriendDto {
+  name: string;
+  /** On the day asked about. */
+  status: SharedDayStatus;
+  /** "N a week" habits only. */
+  week?: { done: number; target: number };
+}
+
+export interface SharedStreakDto {
+  unit: "day" | "week";
+  current: number;
+  best: number;
+  /** Days (or weeks) you both did it, out of the ones that counted. */
+  together: number;
+  counted: number;
+}
+
+/** One of your habits that you share with a friend. */
+export interface ShareDto {
+  id: string;
+  habitId: string;
+  habitName: string;
+  /** The first shared day, "YYYY-MM-DD". */
+  since: string;
+  friend: SharedFriendDto;
+  streak: SharedStreakDto;
+}
+
+export interface ShareDetailDto extends ShareDto {
+  /** The last 15 days since sharing began, oldest first. */
+  days: { date: string; me: SharedDayStatus; friend: SharedDayStatus }[];
+}
+
+/** An invite link nobody has used yet. The link itself is only given when it is made. */
+export interface ShareInviteDto {
+  id: string;
+  habitId: string;
+  habitName: string;
+  expiresAt: string;
+}
+
+/** What an invite link is for, shown before signing in. */
+export interface InvitePreviewDto {
+  from: string;
+  habit: { name: string; icon: string | null; color: string | null; schedule: Schedule; goal: Goal | null };
+  expiresAt: string;
 }

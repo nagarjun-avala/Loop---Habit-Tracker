@@ -7,8 +7,10 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { dayName, orderedDays, WEEKDAYS, WEEKEND } from "@/lib/schedule";
 import type { Schedule } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { msgs, tr } from "@/lib/i18n";
+import { trx } from "@/lib/i18n-rich";
 
-const MODES = ["Every day", "Some days", "Per week", "Custom"] as const;
+const MODES = msgs("Every day", "Some days", "Per week", "Custom");
 type Mode = (typeof MODES)[number];
 
 const modeOf = (s: Schedule): Mode => (s.type === "daily" ? "Every day" : s.type === "days" ? "Some days" : s.type === "weekly" ? "Per week" : "Custom");
@@ -31,11 +33,11 @@ export function SchedulePicker({ value, onChange, weekStartsOn, today }: Schedul
 
   return (
     <div className="flex flex-col gap-3">
-      <SegmentedControl label="How often" value={modeOf(value)} options={MODES} onChange={setMode} />
+      <SegmentedControl label={tr("How often")} value={modeOf(value)} options={MODES} onChange={setMode} />
 
       {value.type === "days" && (
         <div className="flex flex-col gap-2">
-          <div role="group" aria-label="Days of the week" className="grid grid-cols-7 gap-1">
+          <div role="group" aria-label={tr("Days of the week")} className="grid grid-cols-7 gap-1">
             {orderedDays(weekStartsOn).map((d) => {
               const on = value.days.includes(d);
               return (
@@ -58,8 +60,8 @@ export function SchedulePicker({ value, onChange, weekStartsOn, today }: Schedul
             })}
           </div>
           <div className="flex gap-3 text-sm">
-            <button type="button" className="font-semibold text-success underline-offset-4 hover:underline" onClick={() => onChange({ type: "days", days: WEEKDAYS })}>Weekdays</button>
-            <button type="button" className="font-semibold text-success underline-offset-4 hover:underline" onClick={() => onChange({ type: "days", days: WEEKEND })}>Weekends</button>
+            <button type="button" className="font-semibold text-success underline-offset-4 hover:underline" onClick={() => onChange({ type: "days", days: WEEKDAYS })}>{tr("Weekdays")}</button>
+            <button type="button" className="font-semibold text-success underline-offset-4 hover:underline" onClick={() => onChange({ type: "days", days: WEEKEND })}>{tr("Weekends")}</button>
           </div>
         </div>
       )}
@@ -72,24 +74,24 @@ export function SchedulePicker({ value, onChange, weekStartsOn, today }: Schedul
           weekStartsOn={weekStartsOn}
           showStart
           from={today}
-          note="Only these days count. Days in between never break the streak."
+          note={tr("Only these days count. Days in between never break the streak.")}
         />
       )}
 
       {value.type === "weekly" && (
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-3">
-            <Button type="button" variant="outline" size="icon" aria-label="Fewer times a week" disabled={value.times <= 1} onClick={() => onChange({ type: "weekly", times: value.times - 1 })}>
+            <Button type="button" variant="outline" size="icon" aria-label={tr("Fewer times a week")} disabled={value.times <= 1} onClick={() => onChange({ type: "weekly", times: value.times - 1 })}>
               <Minus className="h-4 w-4" aria-hidden />
             </Button>
             <p className="flex-1 text-center text-[15px]" aria-live="polite">
-              <span className="font-display text-2xl font-semibold">{value.times}</span> {value.times === 1 ? "time" : "times"} a week
+              {trx(value.times === 1 ? tr("<n>{n}</n> time a week") : tr("<n>{n}</n> times a week"), { n: (s) => <span className="font-display text-2xl font-semibold">{s}</span> }, { n: value.times })}
             </p>
-            <Button type="button" variant="outline" size="icon" aria-label="More times a week" disabled={value.times >= 6} onClick={() => onChange({ type: "weekly", times: value.times + 1 })}>
+            <Button type="button" variant="outline" size="icon" aria-label={tr("More times a week")} disabled={value.times >= 6} onClick={() => onChange({ type: "weekly", times: value.times + 1 })}>
               <Plus className="h-4 w-4" aria-hidden />
             </Button>
           </div>
-          <p className="text-sm text-muted-foreground">Any days you like. It only becomes a to-do when you’re running out of days to reach it.</p>
+          <p className="text-sm text-muted-foreground">{tr("Any days you like. It only becomes a to-do when you’re running out of days to reach it.")}</p>
         </div>
       )}
     </div>

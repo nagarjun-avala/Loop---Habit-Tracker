@@ -7,7 +7,8 @@ const day = (page: Page, label: RegExp) => page.getByRole("listitem", { name: la
 
 async function openHistory(page: Page, habit: string) {
   await page.goto("/analytics");
-  await page.getByRole("link", { name: habit }).click();
+  // the Habits card can list the habit too, once it has loaded; both links open its page
+  await page.getByRole("link", { name: habit }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: habit })).toBeVisible();
 }
 

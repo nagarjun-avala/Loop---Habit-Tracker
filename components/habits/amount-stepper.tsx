@@ -1,6 +1,8 @@
+import { goalText } from "@/lib/schedule";
 import { Minus, Plus } from "lucide-react";
 import type { Goal } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { tr } from "@/lib/i18n";
 
 interface AmountStepperProps {
   name: string;
@@ -17,13 +19,13 @@ const STEP_BUTTON =
 export function AmountStepper({ name, goal, amount, onChange, className }: AmountStepperProps) {
   return (
     <div className={cn("flex shrink-0 items-center gap-1.5", className)}>
-      <button type="button" className={STEP_BUTTON} aria-label={`One less for ${name}`} disabled={amount <= 0} onClick={() => onChange(amount - 1)}>
+      <button type="button" className={STEP_BUTTON} aria-label={tr("One less for {name}", { name })} disabled={amount <= 0} onClick={() => onChange(amount - 1)}>
         <Minus className="h-4 w-4" aria-hidden />
       </button>
-      <span className="min-w-[3.5rem] text-center text-sm font-semibold tabular-nums" aria-live="polite" aria-label={`${amount} of ${goal.target}${goal.unit ? ` ${goal.unit}` : ""}`}>
+      <span className="min-w-[3.5rem] text-center text-sm font-semibold tabular-nums" aria-live="polite" aria-label={tr("{amount} of {goal}", { amount, goal: goalText(goal) })}>
         {amount} / {goal.target}
       </span>
-      <button type="button" className={STEP_BUTTON} aria-label={`One more for ${name}`} disabled={amount >= 10_000} onClick={() => onChange(amount + 1)}>
+      <button type="button" className={STEP_BUTTON} aria-label={tr("One more for {name}", { name })} disabled={amount >= 10_000} onClick={() => onChange(amount + 1)}>
         <Plus className="h-4 w-4" aria-hidden />
       </button>
     </div>

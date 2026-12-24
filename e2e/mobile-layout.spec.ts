@@ -41,6 +41,66 @@ for (const width of [320, 360, 390]) {
       }
     }
 
+    test("shared habits fit the screen: Today, history, Settings, the dialog and an invite", async ({ signedIn: page, request }) => {
+      await request.post("http://localhost:4000/__test/shared-seed", { data: {} });
+      for (const [path, ready] of [["/", "Ravi did it"], ["/habits/h1", "With Ravi"], ["/settings", "With Ravi since 8 Nov 2026"], ["/join?token=good-token-0123456789abcdef", "Join Kiran"]] as const) {
+        await page.goto(path);
+        await expect(page.getByText(ready)).toBeVisible();
+        expect(await sidewaysOverflow(page), path).toBeLessThanOrEqual(0);
+      }
+      await page.goto("/settings");
+      await page.getByRole("button", { name: "Share a habit" }).click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByRole("button", { name: "Create invite link" }).click();
+      await expect(dialog.getByRole("button", { name: "Copy" })).toBeVisible();
+      const box = await settled(dialog);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(await dialog.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+    });
+
+    test("the weekly review and its cards on Today fit the screen", async ({ signedIn: page, request }) => {
+      await request.post("http://localhost:4000/__test/review-seed");
+      await openToday(page);
+      await expect(page.getByRole("region", { name: "Your week" })).toBeVisible();
+      expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
+      await page.goto("/review");
+      await expect(page.getByRole("list", { name: "Where it went" })).toBeVisible();
+      expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
+      // nothing in a card is cut off or spills out of it
+      const spills = await page.locator("main li, main td, main th[scope=row]").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
+      expect(spills).toEqual([]);
+    });
+
+    test("savings goals fit the screen: the list, a goal and its dialogs", async ({ signedIn: page, request }) => {
+      await request.post("http://localhost:4000/__test/money-seed");
+      await request.post("http://localhost:4000/__test/goals-seed");
+      const fits = async () => {
+        expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
+        const spills = await page.locator("main li, main section, [role=dialog]").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
+        expect(spills).toEqual([]);
+      };
+      await page.goto("/money/goals");
+      await expect(page.getByRole("list", { name: "Goals" }).getByRole("listitem")).toHaveCount(4);
+      await fits();
+      const cramped = await page.getByTestId("goal-figures").locator("p").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
+      expect(cramped).toEqual([]);
+      await page.getByRole("button", { name: "Add to New laptop" }).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await fits();
+      await page.keyboard.press("Escape");
+      await page.getByRole("link", { name: "New laptop" }).click();
+      await expect(page.getByRole("img", { name: /Saved over time/ })).toBeVisible();
+      await fits();
+      await page.getByRole("button", { name: "Edit", exact: true }).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await fits();
+      await page.goto("/money");
+      await expect(page.getByText("₹42,730 free")).toBeVisible();
+      await fits();
+      const next = (await page.getByRole("button", { name: "Next month" }).boundingBox())!;
+      expect(next.x + next.width, "the month arrows stay inside the page margin").toBeLessThanOrEqual(width - 19);
+    });
+
     test("Today: the seven days fit side by side and their text fits inside them", async ({ signedIn: page }) => {
       await openToday(page);
       const days = page.locator('ol[aria-label="Week"] button');
@@ -148,6 +208,22 @@ for (const width of [320, 360, 390]) {
       expect(await top("Perfect days")).toBeGreaterThan(await top("Completion rate") + 40);
     });
 
+    test("Today and Analytics: every tab fits the screen, and the open one is fully in view", async ({ signedIn: page, request }) => {
+      for (const seed of ["water-seed", "money-seed", "tasks-seed", "sleep-seed", "mood-seed"]) await request.post(`http://localhost:4000/__test/${seed}`, { data: {} });
+      for (const path of ["/", "/analytics"]) {
+        for (const tab of ["mood", "water", "sleep", "money"]) {
+          await page.goto(`${path}?tab=${tab}`);
+          await expect(page.locator(`#panel-${tab}`)).toBeVisible();
+          await page.waitForLoadState("networkidle");
+          expect(await sidewaysOverflow(page), `${path} ${tab}`).toBeLessThanOrEqual(0);
+          const [row, open] = [(await page.getByRole("tablist").boundingBox())!, (await page.locator(`#tab-${tab}`).boundingBox())!];
+          expect(open.x).toBeGreaterThanOrEqual(row.x);
+          expect(open.x + open.width).toBeLessThanOrEqual(row.x + row.width + 0.5);
+          expect(open.height).toBeGreaterThanOrEqual(44);
+        }
+      }
+    });
+
     test("tap targets are big enough for a thumb", async ({ signedIn: page }) => {
       await openToday(page);
       const boxes = await page.getByRole("checkbox").evaluateAll((els) => els.map((e) => ({ w: e.getBoundingClientRect().width, h: e.getBoundingClientRect().height })));
@@ -176,4 +252,29 @@ for (const width of [320, 390]) {
       expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
     });
   });
+}
+
+// Hindi and Telugu words are often longer than the English ones.
+for (const language of ["hi", "te"] as const) {
+  for (const width of [320, 390]) {
+    test.describe(`${language} at ${width}px`, () => {
+      test.use({ viewport: { width, height: 740 } });
+
+      test("every page and the longest form fit the screen", async ({ signedIn: page, request }) => {
+        for (const seed of ["water-seed", "money-seed", "goals-seed", "tasks-seed", "sleep-seed", "mood-seed", "review-seed", "shared-seed", "break-seed"]) await request.post(`http://localhost:4000/__test/${seed}`, { data: {} });
+        await page.context().request.patch("http://localhost:3000/api/v1/me", { data: { language } });
+        for (const path of ["/", "/tasks", "/money", "/money/goals", "/analytics", "/habits/h1", "/review", "/settings", "/habits"]) {
+          await page.goto(path);
+          await expect(page.locator("html")).toHaveAttribute("lang", language);
+          await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+          await page.waitForLoadState("networkidle");
+          expect(await sidewaysOverflow(page), path).toBeLessThanOrEqual(0);
+        }
+        await page.getByRole("main").getByRole("button").filter({ hasText: language === "hi" ? "जोड़ें" : "జోడించండి" }).first().click();
+        const dialog = page.getByRole("dialog");
+        await dialog.getByRole("radio").filter({ hasText: language === "hi" ? "कस्टम" : "కస్టమ్" }).click();
+        expect(await dialog.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+      });
+    });
+  }
 }

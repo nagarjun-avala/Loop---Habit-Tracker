@@ -10,20 +10,35 @@ import type { ImportPreview, ImportSummary } from "@/lib/api-types";
 import { useHabits } from "@/lib/habits-context";
 import { cn } from "@/lib/utils";
 import { save } from "./data-export";
+import { msg, tr, trn } from "@/lib/i18n";
 
 const SOURCE_LABEL: Record<ImportPreview["source"], string> = {
-  "loop-json": "Loop backup",
-  "loop-csv": "Loop export",
-  "loop-habit-tracker": "Loop Habit Tracker (Android) export",
-  csv: "Spreadsheet",
+  "loop-json": msg("Loop backup"),
+  "loop-csv": msg("Loop export"),
+  "loop-habit-tracker": msg("Loop Habit Tracker (Android) export"),
+  csv: msg("Spreadsheet"),
 };
 
 const TEMPLATE = "date,habit,status,amount,note\r\n2026-12-01,Read 20 pages,done,,\r\n2026-12-01,Drink water,,8,\r\n2026-12-02,Read 20 pages,skipped,,Travelling\r\n2026-12-02,Drink water,,6,\r\n";
 
 const selectClass = "h-9 max-w-full rounded-xl border border-input bg-card px-2.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
-const plural = (n: number, one: string, many = `${one}s`) => `${formatNumber(n)} ${n === 1 ? one : many}`;
+const num = (n: number) => ({ n: formatNumber(n) });
+const habitCount = (n: number) => trn(n, "{n} habit", "{n} habits", num(n));
+const dayCount = (n: number) => trn(n, "{n} day", "{n} days", num(n));
 const month = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString(formatRegion(), { month: "short", year: "numeric", timeZone: "UTC" });
-const range = (from: string | null, to: string | null) => (!from || !to ? "No days" : month(from) === month(to) ? month(from) : `${month(from)} – ${month(to)}`);
+const range = (from: string | null, to: string | null) => (!from || !to ? tr("No days") : month(from) === month(to) ? month(from) : `${month(from)} – ${month(to)}`);
+
+/** "3 tasks, 12 drinks": what a Loop backup holds besides habits. */
+const extrasText = (e: NonNullable<ImportPreview["extras"]>) =>
+  [
+    e.tasks && trn(e.tasks, "{n} task", "{n} tasks", num(e.tasks)),
+    e.waterEntries && trn(e.waterEntries, "{n} drink", "{n} drinks", num(e.waterEntries)),
+    e.sleepEntries && trn(e.sleepEntries, "{n} sleep", "{n} sleeps", num(e.sleepEntries)),
+    e.moodEntries && trn(e.moodEntries, "{n} mood", "{n} moods", num(e.moodEntries)),
+    e.moneyEntries && trn(e.moneyEntries, "{n} money entry", "{n} money entries", num(e.moneyEntries)),
+    e.goals && trn(e.goals, "{n} savings goal", "{n} savings goals", num(e.goals)),
+    e.pauses && trn(e.pauses, "{n} break", "{n} breaks", num(e.pauses)),
+  ].filter(Boolean).join(", ");
 
 /** "new", "skip", or the id of an existing habit to merge into. */
 type Choice = string;
@@ -63,7 +78,7 @@ export function ImportDialog() {
     if (f.size > 10 * 1024 * 1024) {
       setFile(null);
       setPreview(null);
-      return setError("That file is larger than 10 MB.");
+      return setError(tr("That file is larger than 10 MB."));
     }
     setFile(f);
     setBusy("reading");
@@ -73,7 +88,7 @@ export function ImportDialog() {
       setChoices(Object.fromEntries(p.habits.map((h) => [h.key, h.match ? h.match.id : "new"])));
     } catch (e) {
       setPreview(null);
-      setError(e instanceof ApiError ? e.message : "Couldn’t read that file. Try again.");
+      setError(e instanceof ApiError ? e.message : tr("Couldn’t read that file. Try again."));
     } finally {
       setBusy(null);
     }
@@ -92,7 +107,7 @@ export function ImportDialog() {
     try {
       setSummary(await api.upload<ImportSummary>("/me/import", file, header ? { "X-Import-Choices": header } : {}));
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Couldn’t import that file. Try again.");
+      setError(e instanceof ApiError ? e.message : tr("Couldn’t import that file. Try again."));
     } finally {
       setBusy(null);
     }
@@ -102,20 +117,20 @@ export function ImportDialog() {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogTrigger asChild>
         <Button>
-          <Upload className="h-4 w-4" aria-hidden /> Import
+          <Upload className="h-4 w-4" aria-hidden /> {tr("Import")}
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{summary ? "Import finished" : "Import habits"}</DialogTitle>
-          <DialogDescription>{summary ? "Everything below is now in Loop." : "Nothing in your account is deleted. Days you already have stay as they are."}</DialogDescription>
+          <DialogTitle>{summary ? tr("Import finished") : tr("Import habits")}</DialogTitle>
+          <DialogDescription>{summary ? tr("Everything below is now in Loop.") : tr("Nothing in your account is deleted. Days you already have stay as they are.")}</DialogDescription>
         </DialogHeader>
 
         {summary ? (
           <SummaryView summary={summary} />
         ) : (
           <>
-            <input ref={input} type="file" accept=".json,.zip,.csv,application/json,application/zip,text/csv" className="sr-only" id="import-file" aria-label="Choose a file to import" onChange={(e) => void pick(e.target.files?.[0])} />
+            <input ref={input} type="file" accept=".json,.zip,.csv,application/json,application/zip,text/csv" className="sr-only" id="import-file" aria-label={tr("Choose a file to import")} onChange={(e) => void pick(e.target.files?.[0])} />
             <div className={cn("flex items-center gap-3 rounded-2xl border-2 border-dashed border-input px-4 py-3", busy === "reading" && "opacity-60")}>
               <FileUp className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
               <div className="min-w-0 flex-1 text-sm">
@@ -123,25 +138,25 @@ export function ImportDialog() {
                   <>
                     <p className="truncate font-semibold">{file.name}</p>
                     <p className="text-muted-foreground">
-                      {busy === "reading" ? "Reading…" : preview ? `${SOURCE_LABEL[preview.source]} · ${plural(preview.habits.length, "habit")}` : "Couldn’t read this file"}
+                      {busy === "reading" ? tr("Reading…") : preview ? `${tr(SOURCE_LABEL[preview.source])} · ${habitCount(preview.habits.length)}` : tr("Couldn’t read this file")}
                     </p>
                   </>
                 ) : (
                   <>
-                    <p className="font-semibold">Choose a file</p>
-                    <p className="text-muted-foreground">A Loop backup (JSON or ZIP), a Loop Habit Tracker (Android) export, or a CSV.</p>
+                    <p className="font-semibold">{tr("Choose a file")}</p>
+                    <p className="text-muted-foreground">{tr("A Loop backup (JSON or ZIP), a Loop Habit Tracker (Android) export, or a CSV.")}</p>
                   </>
                 )}
               </div>
               <Button type="button" variant="outline" className="shrink-0" disabled={busy !== null} onClick={() => input.current?.click()}>
-                {file ? "Choose another" : "Choose file"}
+                {file ? tr("Choose another") : tr("Choose file")}
               </Button>
             </div>
             {!preview && (
               <p className="mt-3 text-sm text-muted-foreground">
-                From another app? Make a CSV with one row per day: date, habit, and optionally status, amount and note.{" "}
+                {tr("From another app? Make a CSV with one row per day: date, habit, and optionally status, amount and note.")}{" "}
                 <button type="button" className="font-semibold text-success hover:underline" onClick={() => save(new Blob(["\uFEFF" + TEMPLATE], { type: "text/csv" }), "loop-import-template.csv")}>
-                  Download the template
+                  {tr("Download the template")}
                 </button>
               </p>
             )}
@@ -151,23 +166,23 @@ export function ImportDialog() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b text-left text-xs uppercase tracking-[0.06em] text-muted-foreground">
-                      <th className="w-8 py-2 font-medium"><span className="sr-only">Import</span></th>
-                      <th className="py-2 pr-3 font-medium">Habit found</th>
-                      <th className="py-2 font-medium">What to do</th>
+                      <th className="w-8 py-2 font-medium"><span className="sr-only">{tr("Import")}</span></th>
+                      <th className="py-2 pr-3 font-medium">{tr("Habit found")}</th>
+                      <th className="py-2 font-medium">{tr("What to do")}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {preview.habits.map((h) => {
                       const choice = choices[h.key] ?? "new";
                       const same = preview.existing.filter((e) => e.kind === h.kind);
-                      const count = h.kind === "break" ? plural(h.slips, "slip") : plural(h.checkIns, "check-in");
+                      const count = h.kind === "break" ? trn(h.slips, "{n} slip", "{n} slips", num(h.slips)) : trn(h.checkIns, "{n} check-in", "{n} check-ins", num(h.checkIns));
                       return (
                         <tr key={h.key} className="border-b last:border-0">
                           <td className="py-2.5 align-top">
                             <input
                               type="checkbox"
                               className="mt-0.5 h-4 w-4 accent-[var(--primary)]"
-                              aria-label={`Import ${h.name}`}
+                              aria-label={tr("Import {name}", { name: h.name })}
                               checked={choice !== "skip"}
                               onChange={(e) => setChoices((c) => ({ ...c, [h.key]: e.target.checked ? (h.match?.id ?? "new") : "skip" }))}
                             />
@@ -175,7 +190,7 @@ export function ImportDialog() {
                           <td className="py-2.5 pr-3 align-top">
                             <p className="font-semibold">
                               {h.name}
-                              {h.kind === "break" && <span className="ml-2 rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">To break</span>}
+                              {h.kind === "break" && <span className="ml-2 rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">{tr("To break")}</span>}
                             </p>
                             <p className="text-muted-foreground">
                               {count} · {range(h.from, h.to)}
@@ -183,16 +198,16 @@ export function ImportDialog() {
                           </td>
                           <td className="py-2.5 align-top">
                             <select
-                              aria-label={`What to do with ${h.name}`}
+                              aria-label={tr("What to do with {name}", { name: h.name })}
                               className={selectClass}
                               disabled={choice === "skip"}
                               value={choice === "skip" ? (h.match?.id ?? "new") : choice}
                               onChange={(e) => setChoices((c) => ({ ...c, [h.key]: e.target.value }))}
                             >
-                              <option value="new">Add as a new habit</option>
+                              <option value="new">{tr("Add as a new habit")}</option>
                               {same.map((e) => (
                                 <option key={e.id} value={e.id}>
-                                  Merge into “{e.name}”
+                                  {tr("Merge into “{name}”", { name: e.name })}
                                 </option>
                               ))}
                             </select>
@@ -206,12 +221,12 @@ export function ImportDialog() {
             )}
             {preview && (
               <p className="mt-3 text-sm text-muted-foreground" aria-live="polite">
-                {included.length === 0 && !extras?.tasks && !extras?.waterEntries && !extras?.sleepEntries
-                  ? "Nothing to import. Tick at least one habit."
-                  : `${plural(included.length, "habit")} with ${plural(days, "day")} will be imported.`}
-                {extras && extras.tasks + extras.waterEntries + extras.sleepEntries + extras.pauses > 0 &&
-                  ` Also ${[extras.tasks && plural(extras.tasks, "task"), extras.waterEntries && plural(extras.waterEntries, "drink"), extras.sleepEntries && plural(extras.sleepEntries, "sleep"), extras.pauses && plural(extras.pauses, "break")].filter(Boolean).join(", ")}.`}
-                {dropped > 0 && ` ${plural(dropped, "row")} left out (future days, days before 2000 or unreadable dates).`}
+                {included.length === 0 && !extras?.tasks && !extras?.waterEntries && !extras?.sleepEntries && !extras?.moodEntries && !extras?.moneyEntries && !extras?.goals
+                  ? tr("Nothing to import. Tick at least one habit.")
+                  : tr("{habits} with {days} will be imported.", { habits: habitCount(included.length), days: dayCount(days) })}
+                {extras && extras.tasks + extras.waterEntries + extras.sleepEntries + (extras.moodEntries ?? 0) + (extras.moneyEntries ?? 0) + (extras.goals ?? 0) + extras.pauses > 0 &&
+<> {tr("Also {list}.", { list: extrasText(extras) })}</>}
+                {dropped > 0 && <> {trn(dropped, "{n} row left out (future days, days before 2000 or unreadable dates).", "{n} rows left out (future days, days before 2000 or unreadable dates).", num(dropped))}</>}
               </p>
             )}
           </>
@@ -222,15 +237,15 @@ export function ImportDialog() {
         <DialogFooter>
           {summary ? (
             <DialogClose asChild>
-              <Button>Done</Button>
+              <Button>{tr("Done")}</Button>
             </DialogClose>
           ) : (
             <>
               <DialogClose asChild>
-                <Button variant="outline" disabled={busy === "importing"}>Cancel</Button>
+                <Button variant="outline" disabled={busy === "importing"}>{tr("Cancel")}</Button>
               </DialogClose>
-              <Button disabled={!preview || busy !== null || (included.length === 0 && !(extras && extras.tasks + extras.waterEntries + extras.sleepEntries + extras.pauses))} onClick={() => void run()}>
-                {busy === "importing" ? "Importing…" : included.length ? `Import ${plural(included.length, "habit")}` : "Import"}
+              <Button disabled={!preview || busy !== null || (included.length === 0 && !(extras && extras.tasks + extras.waterEntries + extras.sleepEntries + (extras.moodEntries ?? 0) + (extras.moneyEntries ?? 0) + (extras.goals ?? 0) + extras.pauses))} onClick={() => void run()}>
+                {busy === "importing" ? tr("Importing…") : included.length ? trn(included.length, "Import {n} habit", "Import {n} habits", num(included.length)) : tr("Import")}
               </Button>
             </>
           )}
@@ -242,17 +257,20 @@ export function ImportDialog() {
 
 function SummaryView({ summary: s }: { summary: ImportSummary }) {
   const rows: [string, number][] = [
-    ["New habits", s.habitsAdded],
-    ["Habits merged", s.habitsMerged],
-    ["Check-ins", s.checkIns],
-    ["Counts", s.amounts],
-    ["Skipped days", s.skips],
-    ["Slips", s.slips],
-    ["Notes", s.notes],
-    ["Tasks", s.tasks],
-    ["Drinks", s.waterEntries],
-    ["Sleeps", s.sleepEntries],
-    ["Breaks", s.pauses],
+    [tr("New habits"), s.habitsAdded],
+    [tr("Habits merged"), s.habitsMerged],
+    [tr("Check-ins"), s.checkIns],
+    [tr("Counts"), s.amounts],
+    [tr("Skipped days"), s.skips],
+    [tr("Slips"), s.slips],
+    [tr("Notes"), s.notes],
+    [tr("Tasks"), s.tasks],
+    [tr("Drinks"), s.waterEntries],
+    [tr("Sleeps"), s.sleepEntries],
+    [tr("Moods"), s.moodEntries ?? 0],
+    [tr("Money entries"), s.moneyEntries ?? 0],
+    [tr("Savings goals"), s.goals ?? 0],
+    [tr("Breaks"), s.pauses],
   ];
   const shown = rows.filter(([, n]) => n > 0);
   return (
@@ -267,9 +285,9 @@ function SummaryView({ summary: s }: { summary: ImportSummary }) {
           ))}
         </dl>
       ) : (
-        <p className="text-sm">Nothing new: everything in the file was already in Loop.</p>
+        <p className="text-sm">{tr("Nothing new: everything in the file was already in Loop.")}</p>
       )}
-      {s.alreadyThere > 0 && <p className="mt-3 text-sm text-muted-foreground">{plural(s.alreadyThere, "day")} you already had stayed as they were.</p>}
+      {s.alreadyThere > 0 && <p className="mt-3 text-sm text-muted-foreground">{trn(s.alreadyThere, "{n} day you already had stayed as they were.", "{n} days you already had stayed as they were.", num(s.alreadyThere))}</p>}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { Card } from "@/components/ui/card";
 import { ProgressRing } from "./progress-ring";
+import { currentLanguage, tr } from "@/lib/i18n";
 
 interface DailyProgressCardProps {
   done: number;
@@ -11,11 +12,12 @@ interface DailyProgressCardProps {
 
 export function DailyProgressCard({ done, total, nextUp, past }: DailyProgressCardProps) {
   const remaining = total - done;
+  const nextName = currentLanguage() === "en" ? nextUp?.name.toLowerCase() ?? "" : nextUp?.name ?? "";
   const message = total === 0
-    ? past ? "Nothing was expected this day." : "Nothing is scheduled today. Enjoy the rest."
+    ? past ? tr("Nothing was expected this day.") : tr("Nothing is scheduled today. Enjoy the rest.")
     : past
-    ? remaining === 0 ? "Everything was done this day." : `${remaining} not done this day.`
-    : remaining === 0 ? "All done for today. Nice work." : `${remaining} to go.${nextUp ? ` Next up: ${nextUp.name.toLowerCase()}${nextUp.time ? ` at ${nextUp.time}` : ""}.` : ""}`;
+    ? remaining === 0 ? tr("Everything was done this day.") : tr("{n} not done this day.", { n: remaining })
+    : remaining === 0 ? tr("All done for today. Nice work.") : [tr("{n} to go.", { n: remaining }), nextUp && (nextUp.time ? tr("Next up: {name} at {time}.", { name: nextName, time: nextUp.time }) : tr("Next up: {name}.", { name: nextName }))].filter(Boolean).join(" ");
 
   return (
     <Card className="flex flex-col items-center gap-3">

@@ -24,6 +24,7 @@ jobs:
       - run: npm ci || npm install
       - run: npx tsc --noEmit
       - run: npm run lint -- --max-warnings 0
+      - run: npm run i18n:check # every text exists in Hindi and Telugu
 
   e2e:
     name: e2e (${{ matrix.name }})

@@ -35,9 +35,16 @@ export { expect };
 /** Today's progress ring ("5 of 7 habits done"). Its presence means the page has loaded. */
 export const ring = (page: Page) => page.getByRole("img", { name: /habits done/ });
 
-export async function openToday(page: Page) {
+export async function openToday(page: Page, tab?: "tasks" | "mood" | "water" | "sleep" | "money") {
   await page.goto("/");
   await expect(ring(page)).toBeVisible();
+  if (tab) await openTab(page, tab);
+}
+
+/** Open one of the tabs on Today or Analytics. */
+export async function openTab(page: Page, tab: "habits" | "tasks" | "mood" | "water" | "sleep" | "money") {
+  await page.locator(`#tab-${tab}`).click();
+  await expect(page.locator(`#panel-${tab}`)).toBeVisible();
 }
 
 /** A habit's check box on the Today page. */

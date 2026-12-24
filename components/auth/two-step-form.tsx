@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { useAuth } from "@/lib/auth-context";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
+import { tr } from "@/lib/i18n";
 
 /** Six boxes that show one digit each. One real input sits on top, so typing, pasting and the phone's code suggestion all work. */
 function CodeBoxes({ value, onChange, onComplete }: { value: string; onChange: (v: string) => void; onComplete: (v: string) => void }) {
@@ -27,7 +28,7 @@ function CodeBoxes({ value, onChange, onComplete }: { value: string; onChange: (
         ))}
       </div>
       <input
-        aria-label="6-digit code"
+        aria-label={tr("6-digit code")}
         inputMode="numeric"
         autoComplete="one-time-code"
         autoFocus
@@ -63,13 +64,13 @@ export function TwoStepForm({ onDone, onCancel }: { onDone: () => void; onCancel
       if (backupCodesLeft !== null) {
         notify(
           backupCodesLeft === 0
-            ? "That was your last backup code. Get new ones in Settings."
-            : `Backup code used. ${backupCodesLeft} left. You can get new ones in Settings.`
+            ? tr("That was your last backup code. Get new ones in Settings.")
+            : tr("Backup code used. {n} left. You can get new ones in Settings.", { n: backupCodesLeft })
         );
       }
       onDone();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong. Try again.");
+      setError(err instanceof Error ? err.message : tr("Something went wrong. Try again."));
       setCode("");
       setBusy(false);
     }
@@ -79,27 +80,27 @@ export function TwoStepForm({ onDone, onCancel }: { onDone: () => void; onCancel
     e.preventDefault();
     if (busy) return;
     if (mode === "app") {
-      if (code.length !== 6) return setError("Enter the 6-digit code from your app.");
+      if (code.length !== 6) return setError(tr("Enter the 6-digit code from your app."));
       void verify({ code });
     } else {
-      if (backup.replace(/[\s-]/g, "").length !== 8) return setError("Backup codes look like 7Q4K-9XRM.");
+      if (backup.replace(/[\s-]/g, "").length !== 8) return setError(tr("Backup codes look like 7Q4K-9XRM."));
       void verify({ backupCode: backup });
     }
   };
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">{mode === "app" ? "Enter your code" : "Use a backup code"}</h1>
+      <h1 className="text-2xl font-semibold">{mode === "app" ? tr("Enter your code") : tr("Use a backup code")}</h1>
       <p className="mt-1 text-sm text-muted-foreground">
         {mode === "app"
-          ? "Open your authenticator app and type the 6-digit code for Loop."
-          : "Type one of the backup codes you saved when you turned on two-step verification. Each one works once."}
+          ? tr("Open your authenticator app and type the 6-digit code for Loop.")
+          : tr("Type one of the backup codes you saved when you turned on two-step verification. Each one works once.")}
       </p>
       <form onSubmit={onSubmit} noValidate className="mt-5 flex flex-col gap-4">
         {mode === "app" ? (
           <CodeBoxes value={code} onChange={setCode} onComplete={(v) => !busy && void verify({ code: v })} />
         ) : (
-          <Field label="Backup code" htmlFor="backup-code">
+          <Field label={tr("Backup code")} htmlFor="backup-code">
             <Input
               id="backup-code"
               autoFocus
@@ -115,7 +116,7 @@ export function TwoStepForm({ onDone, onCancel }: { onDone: () => void; onCancel
           </Field>
         )}
         {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-        <Button type="submit" disabled={busy}>{busy ? "Checking…" : "Verify"}</Button>
+        <Button type="submit" disabled={busy}>{busy ? tr("Checking…") : tr("Verify")}</Button>
       </form>
       <div className="mt-5 flex flex-col items-center gap-2 text-sm">
         <button
@@ -126,10 +127,10 @@ export function TwoStepForm({ onDone, onCancel }: { onDone: () => void; onCancel
             setError(undefined);
           }}
         >
-          {mode === "app" ? "Use a backup code instead" : "Use a code from my app"}
+          {mode === "app" ? tr("Use a backup code instead") : tr("Use a code from my app")}
         </button>
         <button type="button" className="text-muted-foreground underline-offset-4 hover:underline" onClick={onCancel}>
-          Back to log in
+          {tr("Back to log in")}
         </button>
       </div>
     </>

@@ -5,6 +5,7 @@ import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { api, ApiError } from "@/lib/api";
 import { notify } from "@/lib/notify";
+import { tr } from "@/lib/i18n";
 
 type Format = "json" | "csv";
 
@@ -30,7 +31,7 @@ export function DataExport() {
       const { blob, filename } = await api.download(`/me/export?format=${format}`, `loop-export.${format === "csv" ? "zip" : "json"}`);
       save(blob, filename);
     } catch (e) {
-      notify(e instanceof ApiError && e.status === 429 ? e.message : "Couldn’t prepare your download. Try again.");
+      notify(e instanceof ApiError && e.status === 429 ? e.message : tr("Couldn’t prepare your download. Try again."));
     } finally {
       setBusy(null);
     }
@@ -39,10 +40,10 @@ export function DataExport() {
   return (
     <div className="flex flex-wrap gap-3">
       <Button variant="outline" disabled={busy !== null} onClick={() => void run("csv")}>
-        <Download className="h-4 w-4" aria-hidden /> {busy === "csv" ? "Preparing…" : "Download CSV"}
+        <Download className="h-4 w-4" aria-hidden /> {busy === "csv" ? tr("Preparing…") : tr("Download CSV")}
       </Button>
       <Button variant="outline" disabled={busy !== null} onClick={() => void run("json")}>
-        <Download className="h-4 w-4" aria-hidden /> {busy === "json" ? "Preparing…" : "Download JSON"}
+        <Download className="h-4 w-4" aria-hidden /> {busy === "json" ? tr("Preparing…") : tr("Download JSON")}
       </Button>
     </div>
   );

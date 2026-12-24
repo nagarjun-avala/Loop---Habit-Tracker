@@ -12,7 +12,7 @@ async function seed(page: Page) {
 
 test.describe("tasks", () => {
   test("a task added on Today can be ticked, and stays ticked", async ({ signedIn: page }) => {
-    await openToday(page);
+    await openToday(page, "tasks");
     const card = tasksCard(page);
     await expect(card.getByText("Nothing due today.")).toBeVisible();
     await card.getByRole("textbox", { name: "Add a task for today" }).fill("Buy milk");
@@ -32,7 +32,7 @@ test.describe("tasks", () => {
 
   test("ticking a task never moves the habit percentage", async ({ signedIn: page }) => {
     await seed(page);
-    await openToday(page);
+    await openToday(page, "tasks");
     await expect(page.getByRole("img", { name: /habits done/ })).toHaveAccessibleName("5 of 7 habits done");
     await taskBox(page, "Call Mum").click();
     await expect(taskBox(page, "Call Mum")).toBeChecked();
@@ -130,7 +130,7 @@ test.describe("tasks", () => {
 
   test("a past day shows the tasks ticked on it", async ({ signedIn: page }) => {
     await seed(page);
-    await openToday(page);
+    await openToday(page, "tasks");
     await page.getByRole("button", { name: /Fri 20/ }).click();
     await expect(page.getByRole("heading", { name: "Tasks on Fri 20 Nov" })).toBeVisible();
     await expect(page.getByText("Book dentist")).toBeVisible();

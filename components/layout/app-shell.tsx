@@ -14,6 +14,7 @@ import { OfflineBar } from "./offline-bar";
 import { Sidebar } from "./sidebar";
 import { TimezoneBanner } from "./timezone-banner";
 import { VerifyEmailBanner } from "./verify-email-banner";
+import { tr } from "@/lib/i18n";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { status: habitsStatus, refresh } = useHabits();
@@ -34,9 +35,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {failed ? (
             <EmptyState
               icon={CloudOff}
-              title="Can’t reach the server"
-              description="Check that the Loop server is running and that NEXT_PUBLIC_API_URL points to it, then try again."
-              action={<Button onClick={retry}>Try again</Button>}
+              title={tr("Can’t reach the server")}
+              description={tr("Check that the Loop server is running and that NEXT_PUBLIC_API_URL points to it, then try again.")}
+              action={<Button onClick={retry}>{tr("Try again")}</Button>}
             />
           ) : (
             <>

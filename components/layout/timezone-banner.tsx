@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { useHabits } from "@/lib/habits-context";
 import { notify } from "@/lib/notify";
 import { useSettings } from "@/lib/settings-context";
+import { tr } from "@/lib/i18n";
+import { trx } from "@/lib/i18n-rich";
 
 /** "Europe/London" -> "London", "America/Argentina/Buenos_Aires" -> "Buenos Aires" */
 const place = (tz: string) => tz.split("/").pop()!.replace(/_/g, " ");
@@ -65,25 +67,24 @@ export function TimezoneBanner() {
       await adoptDeviceTimezone();
       await syncToday(); // "today" may be a different day in the new zone
     } catch {
-      notify("Couldn’t change your time zone. Try again.");
+      notify(tr("Couldn’t change your time zone. Try again."));
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <div role="region" aria-label="Time zone" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-accent-border bg-accent px-4 py-3 text-sm text-accent-foreground">
+    <div role="region" aria-label={tr("Time zone")} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-accent-border bg-accent px-4 py-3 text-sm text-accent-foreground">
       <Globe className="h-4 w-4 shrink-0" aria-hidden />
       <p className="min-w-[14rem] flex-1">
-        This device is on <span className="font-semibold">{place(deviceTimezone)}</span> time, but your days and reminders follow{" "}
-        <span className="font-semibold">{place(account)}</span> time.
+        {trx("This device is on <b>{device}</b> time, but your days and reminders follow <b>{account}</b> time.", { b: (s) => <span className="font-semibold">{s}</span> }, { device: place(deviceTimezone), account: place(account) })}
       </p>
       <div className="flex flex-wrap gap-2">
         <Button onClick={() => void switchZone()} disabled={busy} className="min-h-9 px-4 text-sm">
-          {busy ? "Switching…" : `Switch to ${place(deviceTimezone)}`}
+          {busy ? tr("Switching…") : tr("Switch to {place}", { place: place(deviceTimezone) })}
         </Button>
         <Button variant="outline" onClick={keep} disabled={busy} className="min-h-9 px-4 text-sm">
-          Keep {place(account)}
+          {tr("Keep {place}", { place: place(account) })}
         </Button>
       </div>
     </div>

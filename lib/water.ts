@@ -1,4 +1,5 @@
 import { formatClock, formatRegion } from "./format";
+import { msg, tr } from "@/lib/i18n";
 // Water tracking: API shapes and display helpers. The target is worked out only on the server (loop-server src/lib/water.ts).
 
 export type Sex = "Male" | "Female" | "Unspecified";
@@ -105,52 +106,52 @@ export interface WaterStats {
 /** 2450 -> "2.45 L" (unit l) or "2,450 ml" (unit ml). Small amounts stay in ml either way. */
 export function formatVolume(ml: number, unit: VolumeUnit): string {
   if (unit === "l" || ml >= 10_000) return litres(ml);
-  return `${ml.toLocaleString(formatRegion())} ml`;
+  return tr("{ml} ml", { ml: ml.toLocaleString(formatRegion()) });
 }
 
 /** Always litres, for targets and totals: 2450 -> "2.45 L", 2500 -> "2.5 L", 3000 -> "3 L". */
 export function litres(ml: number): string {
-  return `${Number((ml / 1000).toFixed(2))} L`;
+  return tr("{litres} L", { litres: Number((ml / 1000).toFixed(2)) });
 }
 
 export const BMI_BAND_LABEL: Record<NonNullable<Suggestion["band"]>, string> = {
-  under: "underweight",
-  healthy: "healthy",
-  over: "overweight",
-  obese: "obese",
+  under: msg("underweight"),
+  healthy: msg("healthy"),
+  over: msg("overweight"),
+  obese: msg("obese"),
 };
 
 export const SEX_OPTIONS: { value: Sex; label: string }[] = [
-  { value: "Female", label: "Female" },
-  { value: "Male", label: "Male" },
-  { value: "Unspecified", label: "Prefer not to say" },
+  { value: "Female", label: msg("Female") },
+  { value: "Male", label: msg("Male") },
+  { value: "Unspecified", label: msg("Prefer not to say") },
 ];
 
 export const CLIMATE_OPTIONS: { value: Climate; label: string }[] = [
-  { value: "Temperate", label: "Mild" },
-  { value: "Warm", label: "Warm" },
-  { value: "Hot", label: "Hot" },
+  { value: "Temperate", label: msg("Mild") },
+  { value: "Warm", label: msg("Warm") },
+  { value: "Hot", label: msg("Hot") },
 ];
 
 export const INTENSITY_OPTIONS: { value: Intensity; label: string }[] = [
-  { value: "Low", label: "Light" },
-  { value: "Moderate", label: "Moderate" },
-  { value: "Vigorous", label: "Hard" },
-  { value: "Endurance", label: "Endurance" },
+  { value: "Low", label: msg("Light##exercise") },
+  { value: "Moderate", label: msg("Moderate##exercise") },
+  { value: "Vigorous", label: msg("Hard##exercise") },
+  { value: "Endurance", label: msg("Endurance") },
 ];
 
 /** The lines that explain how a day's target is made up, e.g. ["2.45 L from your body", "+350 ml for 30 min exercise"]. */
 export function targetParts(b: TargetBreakdown, exerciseMinutes: number): string[] {
-  const out = [b.mode === "custom" ? `${litres(b.baseMl)} your own target` : `${litres(b.baseMl)} from your body`];
-  const add = (ml: number, what: string) => ml > 0 && out.push(`+${ml.toLocaleString(formatRegion())} ml ${what}`);
-  add(b.exerciseMl, `for ${exerciseMinutes} min exercise`);
-  add(b.climateMl, "for the heat");
-  add(b.altitudeMl, "for altitude");
-  add(b.feverMl, "for a fever");
-  add(b.lifestyleMl, "for caffeine and alcohol");
-  add(b.extraLossMl, "for extra loss");
-  if (b.foodMl > 0) out.push(`−${b.foodMl.toLocaleString(formatRegion())} ml you get from food`);
-  if (b.clampedByLimit) out.push("held at your doctor’s limit");
+  const out = [b.mode === "custom" ? tr("{amount} your own target", { amount: litres(b.baseMl) }) : tr("{amount} from your body", { amount: litres(b.baseMl) })];
+  const add = (ml: number, what: string) => ml > 0 && out.push(`+${tr("{ml} ml", { ml: ml.toLocaleString(formatRegion()) })} ${what}`);
+  add(b.exerciseMl, tr("for {minutes} min exercise", { minutes: exerciseMinutes }));
+  add(b.climateMl, tr("for the heat"));
+  add(b.altitudeMl, tr("for altitude"));
+  add(b.feverMl, tr("for a fever"));
+  add(b.lifestyleMl, tr("for caffeine and alcohol"));
+  add(b.extraLossMl, tr("for extra loss"));
+  if (b.foodMl > 0) out.push(tr("−{ml} ml you get from food", { ml: b.foodMl.toLocaleString(formatRegion()) }));
+  if (b.clampedByLimit) out.push(tr("held at your doctor’s limit"));
   return out;
 }
 

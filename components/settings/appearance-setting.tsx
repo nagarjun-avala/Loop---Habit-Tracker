@@ -3,8 +3,9 @@
 import * as React from "react";
 import { useTheme } from "next-themes";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import { msgs, tr } from "@/lib/i18n";
 
-const OPTIONS = ["Light", "Dark", "System"] as const;
+const OPTIONS = msgs("Light", "Dark", "System");
 type Option = (typeof OPTIONS)[number];
 
 export function AppearanceSetting() {
@@ -16,7 +17,7 @@ export function AppearanceSetting() {
 
   return (
     <SegmentedControl
-      label="Theme"
+      label={tr("Theme")}
       value={value}
       options={OPTIONS}
       onChange={(o) => setTheme(o.toLowerCase())}

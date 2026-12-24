@@ -9,6 +9,7 @@ import { useSettings, type LoadStatus } from "@/lib/settings-context";
 import { habitFromDto, skippedOptimistically, slippedOptimistically, toggledOptimistically, withAmount } from "@/lib/habit-mapper";
 import { parseDisplayTime } from "@/lib/time";
 import type { Goal, Habit, HabitKind, Schedule, TimeOfDay } from "@/lib/types";
+import { tr } from "@/lib/i18n";
 
 export interface NewHabit {
   name: string;
@@ -169,7 +170,7 @@ export function HabitsProvider({ children }: { children: React.ReactNode }) {
       bump();
     } catch {
       setHabits((hs) => hs.map((h) => (h.id === id ? before : h)));
-      notify("Couldn’t update that habit. Try again.");
+      notify(tr("Couldn’t update that habit. Try again."));
     } finally {
       inFlight.current.delete(id);
     }
@@ -188,7 +189,7 @@ export function HabitsProvider({ children }: { children: React.ReactNode }) {
       bump();
     } catch {
       setHabits((hs) => hs.map((h) => (h.id === id ? before : h)));
-      notify("Couldn’t update that habit. Try again.");
+      notify(tr("Couldn’t update that habit. Try again."));
     } finally {
       inFlight.current.delete(id);
     }
@@ -208,7 +209,7 @@ export function HabitsProvider({ children }: { children: React.ReactNode }) {
       bump();
     } catch (e) {
       setHabits((hs) => hs.map((h) => (h.id === id ? before : h)));
-      notify("Couldn’t update that habit. Try again.");
+      notify(tr("Couldn’t update that habit. Try again."));
       throw e;
     } finally {
       inFlight.current.delete(id);
@@ -230,7 +231,7 @@ export function HabitsProvider({ children }: { children: React.ReactNode }) {
       bump();
     } catch {
       if (amountSeq.current.get(id) === seq) setHabits((hs) => hs.map((h) => (h.id === id ? before : h)));
-      notify("Couldn’t update that habit. Try again.");
+      notify(tr("Couldn’t update that habit. Try again."));
     }
   }, []);
 
@@ -261,7 +262,7 @@ export function HabitsProvider({ children }: { children: React.ReactNode }) {
       bump();
     } catch {
       setHabits(before);
-      notify("Couldn’t delete that habit. Try again.");
+      notify(tr("Couldn’t delete that habit. Try again."));
     }
   }, []);
 
@@ -293,7 +294,7 @@ export function HabitsProvider({ children }: { children: React.ReactNode }) {
       bump();
     } catch {
       if (orderSeq.current === seq) setHabits(before);
-      notify("Couldn’t save the new order. Try again.");
+      notify(tr("Couldn’t save the new order. Try again."));
     }
   }, []);
 

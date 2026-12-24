@@ -17,9 +17,10 @@ Add the front end's origin to the server's `CORS_ORIGIN` (default `http://localh
 
 ## Pages
 - `/login`, `/register`, `/forgot-password`: for signed-out visitors. Everything else redirects to login until you are signed in.
-- `/reset-password`, `/verify-email`, `/confirm-email-change` and `/unsubscribe` (each with `?token=…`): where the links in emails land (work signed in or out).
-- `/` Today: check off habits (saved instantly, rolled back if the server says no), add habits. Tap any earlier day in the week strip (arrows move between weeks) to see and fix that day. The "This week" card compares with the same days last week.
-- `/analytics` Analytics: week bars, 12-week heatmap, overview stats, per-habit rates (all from the server).
+- `/reset-password`, `/verify-email`, `/confirm-email-change` and `/unsubscribe` (each with `?token=…`; the weekly email's stop link adds `list=weekly`): where the links in emails land (work signed in or out).
+- `/` Today: check off habits (saved instantly, rolled back if the server says no), add habits. Tap any earlier day in the week strip (arrows move between weeks) to see and fix that day. Tabs under the strip hold Habits, Tasks, Mood, Water, Sleep and Money; the open one is in the address (`?tab=water`). The "This week" card compares with the same days last week.
+- `/analytics` Analytics: a tab each for Habits (week bars, 12-week heatmap, overview stats, trends, per-habit rates), Mood, Water, Sleep and Money (all from the server). `?tab=` opens one directly, and a tab with nothing logged says where to start.
+- `/review` Weekly review: one week of habits, sleep, water, mood, tasks and money against the week before, with what went well, what to keep an eye on, and one focus for the week. Opened from Today ("Your week", on the first three days of a new week until opened or closed), Analytics and Settings; it has no tab of its own. `?week=` is any day in the week. The figures and highlights come from the server; `lib/review.ts` words them.
 - `/habits` Habits: edit or delete habits, and open a habit's month calendar to fix any day since it was created. A habit can have its own reminder times ("Remind me" in its form, up to 5); it is then emailed at those times instead of being in the daily reminder.
 - `/settings` Settings: name, theme, daily reminder (email, at your chosen time), plus Account (change email, change password, log out, delete account). Your days and reminders follow the account's time zone. If this device is in a different one, a banner offers to switch (or keep), so a second device or a VPN never changes it silently.
 
@@ -107,6 +108,7 @@ The tests don't replace tests of the real server and database: those live in `lo
 - **Page frame:** the sidebar is flush with the left edge and full height (from 768px; below that a bottom tab bar); the page itself is centred and capped at 1200px (`components/layout/app-shell.tsx`).
 - **Phones:** the week strip gets the full width (its arrows sit in a row above), a habit's streak goes under its name, and stat cards are a 2x2 grid.
 - **Habits page:** one full-width card per time of day, laid out as a table (`habit-columns.ts`). Columns appear as there is room: streak from 640px, "how often" from 1024px, "last 7 days" from 1280px.
+- **Shared habits:** `components/shared/` and `lib/shared-context.tsx`. A habit is shared from Habits (640px and up), its history page or Settings; `/join?token=` is where the invite link leads, signed in or not. `lib/pending-invite.ts` brings someone back to the invite after signing in, signing up or verifying their email.
 - **Settings:** two cards across from 1024px.
 
 ## Where things live
@@ -116,6 +118,17 @@ The tests don't replace tests of the real server and database: those live in `lo
 - `lib/habits-context.tsx`, `lib/settings-context.tsx`: server-backed state with optimistic updates.
 - Theme colors are CSS variables in `app/globals.css` (`:root` and `.dark`).
 - Add shadcn components with `npx shadcn@latest add <name>`.
+
+## Languages
+
+Loop is in English, Hindi and Telugu. People choose under Settings, Language and region; before signing in, at the foot of the log in and sign up pages (which start in the browser's language). An account's choice is saved with it, and existing accounts stay in English until someone changes it. What people type is never translated.
+
+- English stays in the code and is also the key: `tr("Add habit")`, `trn(n, "{n} day", "{n} days")`, and `trx("Read our <a>terms</a>", {...})` for sentences with links or bold in them (`lib/i18n.ts`, `lib/i18n-rich.tsx`). The translations are in `messages/hi.json` and `messages/te.json`.
+- **Every new text goes through one of these and gets a Hindi and a Telugu line.** `npm run i18n:check` lists what is missing or no longer used (CI runs it); `npm run i18n:check -- --fix` drops unused ones and sorts the files; missing lines are yours to write.
+- Write whole sentences with `{placeholders}`, not pieces joined together: the word order differs. Values sent to the API stay in English; mark lists of them with `msgs(...)` and translate where they are shown.
+- The same English word with two meanings gets a note after `##`, which English readers never see: `tr("Light##exercise")`.
+- The API translates its own messages and emails. The app tells it the language with the `X-Loop-Language` header.
+- Terms, Privacy and Refunds are in English only, and say so in the other languages.
 
 ## Time zone
 The app sends the browser's time zone to the server at sign-up and after sign-in. Until it knows it, it shows **Asia/Kolkata (IST)**, which is also the server's default.

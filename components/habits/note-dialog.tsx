@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { tr } from "@/lib/i18n";
 
 /** Longest note the API keeps. */
 export const MAX_NOTE_LENGTH = 500;
@@ -39,7 +40,7 @@ export function NoteDialog({ habitName, note, onSave, trigger }: NoteDialogProps
       await onSave(value);
       setOpen(false);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn’t save the note. Try again.");
+      setError(e instanceof Error ? e.message : tr("Couldn’t save the note. Try again."));
     } finally {
       setSaving(false);
     }
@@ -52,7 +53,7 @@ export function NoteDialog({ habitName, note, onSave, trigger }: NoteDialogProps
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle className="pr-8">{note ? "Edit note" : "Add a note"}</DialogTitle>
+          <DialogTitle className="pr-8">{note ? tr("Edit note") : tr("Add a note")}</DialogTitle>
           <DialogDescription>{habitName}</DialogDescription>
         </DialogHeader>
         <form
@@ -61,7 +62,7 @@ export function NoteDialog({ habitName, note, onSave, trigger }: NoteDialogProps
             if (!unchanged) void save(text);
           }}
         >
-          <label htmlFor={id} className="sr-only">Note</label>
+          <label htmlFor={id} className="sr-only">{tr("Note")}</label>
           <textarea
             id={id}
             value={text}
@@ -76,7 +77,7 @@ export function NoteDialog({ habitName, note, onSave, trigger }: NoteDialogProps
             maxLength={MAX_NOTE_LENGTH}
             rows={4}
             autoFocus
-            placeholder="How did it go?"
+            placeholder={tr("How did it go?")}
             aria-invalid={!!error}
             aria-describedby={`${id}-count`}
             className="w-full resize-none rounded-xl border border-input bg-card px-3.5 py-2.5 text-[15px] placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[invalid=true]:border-red-500"
@@ -88,13 +89,13 @@ export function NoteDialog({ habitName, note, onSave, trigger }: NoteDialogProps
           <DialogFooter className="mt-4">
             {note && (
               <Button type="button" variant="outline" className="sm:mr-auto" disabled={saving} onClick={() => void save("")}>
-                Remove note
+                {tr("Remove note")}
               </Button>
             )}
             <DialogClose asChild>
-              <Button type="button" variant="outline" disabled={saving}>Cancel</Button>
+              <Button type="button" variant="outline" disabled={saving}>{tr("Cancel")}</Button>
             </DialogClose>
-            <Button type="submit" disabled={saving || unchanged}>{saving ? "Saving…" : "Save note"}</Button>
+            <Button type="submit" disabled={saving || unchanged}>{saving ? tr("Saving…") : tr("Save note")}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

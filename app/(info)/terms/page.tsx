@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Loop – Terms and conditions" };
 export default function TermsPage() {
   const who = SITE.operator ?? "the maker of Loop";
   return (
-    <InfoPage title="Terms and conditions" updated>
+    <InfoPage title="Terms and conditions" updated englishOnly>
       <p>
         These terms are an agreement between you and {who} (“we”, “us”) for using Loop, the habit tracker at this website (the “service”).
         By creating an account or using Loop you agree to them. If you don’t agree, please don’t use Loop.
