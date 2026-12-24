@@ -80,6 +80,21 @@ test.describe("tabs on Today and Analytics", () => {
     await expect(page.getByText("Nothing was due or done that day.")).toBeVisible();
   });
 
+  test("the Tasks tab counts what's still to do today, late tasks included", async ({ signedIn: page, request }) => {
+    const tab = page.getByRole("tab", { name: /^Tasks/ });
+    await openToday(page);
+    await expect(tab).toHaveAccessibleName("Tasks"); // no number when nothing is due
+    await request.post(`${MOCK}/__test/tasks-seed`);
+    await page.reload();
+    await expect(tab).toHaveAccessibleName("Tasks, 3 tasks are still open");
+    await tab.click();
+    await page.getByRole("checkbox", { name: "Call Mum" }).click();
+    await expect(tab).toHaveAccessibleName("Tasks, 2 tasks are still open");
+    // an earlier day's tab is about that day
+    await page.getByRole("button", { name: /Fri 20/ }).click();
+    await expect(tab).toHaveAccessibleName("Tasks");
+  });
+
   test("a section that can't load says so in its tab", async ({ signedIn: page }) => {
     await page.route("**/api/v1/sleep/stats*", (route) => route.fulfill({ status: 500, json: {} }));
     await page.goto("/analytics?tab=sleep");

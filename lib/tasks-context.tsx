@@ -47,6 +47,12 @@ const TasksContext = React.createContext<TasksContextValue | null>(null);
 /** Was it ticked today (so its box shows ticked, and a click undoes it)? */
 export const tickedToday = (task: Task, today: string) => task.lastDoneOn === today;
 
+/** What's still to do today: tasks from earlier days, and today's. */
+export function tasksLeft(open: Task[], today: string) {
+  const left = open.filter((t) => t.date && t.date <= today && !tickedToday(t, today));
+  return { overdue: left.filter((t) => t.date !== today), dueToday: left.filter((t) => t.date === today) };
+}
+
 export function TasksProvider({ children }: { children: React.ReactNode }) {
   const { today: habitsToday, status: habitsStatus } = useHabits();
   const [data, setData] = React.useState<TasksResponse>({ today: "", open: [], doneToday: [] });

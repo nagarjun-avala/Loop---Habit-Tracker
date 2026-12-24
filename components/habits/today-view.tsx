@@ -34,7 +34,8 @@ import { TaskFormDialog } from "@/components/tasks/task-form-dialog";
 import { ComingUpCard, TodayTasksCard } from "@/components/tasks/today-tasks-card";
 import { TabPanel, Tabs, useTab } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
-import { countOf, msg, tr } from "@/lib/i18n";
+import { tasksLeft, useTasks } from "@/lib/tasks-context";
+import { countOf, msg, tr, trn } from "@/lib/i18n";
 
 const TABS = [
   { id: "habits", label: msg("Habits") },
@@ -57,13 +58,19 @@ export function TodayView() {
   const date = picked ?? today;
 
   const day = useDayHabits(date);
+  const tasks = useTasks();
   const shared = useSharedOn(date);
   const week = useApi<WeekResponse>(date ? `/analytics/week?date=${anchor ?? date}` : null, version);
   const overview = useApi<Overview>("/analytics/overview", version);
 
   const isPast = !day.isToday;
   // the money card is about today only
-  const tabs = TABS.filter((t) => (t.id !== "mood" || settings.moodEnabled) && (t.id !== "money" || !isPast));
+  const { overdue, dueToday } = tasksLeft(tasks.open, tasks.today);
+  // an earlier day's Tasks tab shows that day, so what's left today isn't counted on it
+  const left = isPast ? 0 : overdue.length + dueToday.length;
+  const tabs = TABS.filter((t) => (t.id !== "mood" || settings.moodEnabled) && (t.id !== "money" || !isPast)).map((t) =>
+    t.id === "tasks" ? { ...t, count: { n: left, text: trn(left, "{n} task is still open", "{n} tasks are still open") } } : t
+  );
   const [tab, setTab] = useTab(tabs);
   // the side column goes with the habits; on a phone it would only sit under the other tabs
   const side = tab === "habits" ? "" : "max-lg:hidden";
