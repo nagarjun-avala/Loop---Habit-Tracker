@@ -32,7 +32,18 @@ import { SleepCard } from "@/components/sleep/sleep-card";
 import { MoneyCard } from "@/components/money/money-card";
 import { TaskFormDialog } from "@/components/tasks/task-form-dialog";
 import { ComingUpCard, TodayTasksCard } from "@/components/tasks/today-tasks-card";
-import { countOf, tr } from "@/lib/i18n";
+import { TabPanel, Tabs, useTab } from "@/components/ui/tabs";
+import { cn } from "@/lib/utils";
+import { countOf, msg, tr } from "@/lib/i18n";
+
+const TABS = [
+  { id: "habits", label: msg("Habits") },
+  { id: "tasks", label: msg("Tasks") },
+  { id: "mood", label: msg("Mood") },
+  { id: "water", label: msg("Water") },
+  { id: "sleep", label: msg("Sleep") },
+  { id: "money", label: msg("Money") },
+] as const;
 
 export function TodayView() {
   const { today, habits: todayHabits, version } = useHabits();
@@ -51,6 +62,11 @@ export function TodayView() {
   const overview = useApi<Overview>("/analytics/overview", version);
 
   const isPast = !day.isToday;
+  // the money card is about today only
+  const tabs = TABS.filter((t) => (t.id !== "mood" || settings.moodEnabled) && (t.id !== "money" || !isPast));
+  const [tab, setTab] = useTab(tabs);
+  // the side column goes with the habits; on a phone it would only sit under the other tabs
+  const side = tab === "habits" ? "" : "max-lg:hidden";
   const habits = day.habits;
   // What counts today: habits that are expected, or that you did anyway. Rest days and "N a week" habits with slack don't.
   const counted = habits.filter(counts);
@@ -105,62 +121,66 @@ export function TodayView() {
         nextDisabled={showsCurrentWeek}
       />
 
-      {!longest ? (
-        <div className="flex flex-col gap-6">
-          {today && !isPast && <ReviewTodayCards today={today} />}
-          {today && <TodayTasksCard date={date} />}
-          <EmptyState
-            icon={CircleCheck}
-            title={tr("Nothing to do today")}
-            description={tr("Add a habit to start building your streaks.")}
-            action={<AddHabitDialog trigger={addButton} />}
-          />
-        </div>
-      ) : (
-        // Last week's review, this week's focus and mood sit right under the week strip on a phone, and at the top of the side column on wider screens
-        <div className="grid grid-cols-1 items-start gap-x-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:grid-rows-[auto_1fr]">
-          <div className="flex min-w-0 flex-col lg:col-start-2">
-            {today && !isPast && <ReviewTodayCards today={today} className="mb-6" />}
-            {today && settings.moodEnabled && <MoodCard key={date} date={date} today={today} className="mb-6" />}
-          </div>
-          <div className="mb-6 flex min-w-0 flex-col gap-6 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:mb-0">
-            {today && <TodayTasksCard date={date} />}
-            <Card className="px-5 pb-5 pt-3 md:px-7">
-              <div className="flex items-center justify-between pt-3.5">
-                <h2 className="text-[22px] font-semibold">{isPast ? tr("Habits on {date}", { date: formatShortDate(date) }) : tr("Today’s habits")}</h2>
-                <span className="text-sm text-muted-foreground">{tr("Last 7 days →")}</span>
-              </div>
-              {day.error ? (
-                <p role="alert" className="py-6 text-sm text-red-600 dark:text-red-400">{tr("Couldn’t load that day. {error}", { error: day.error })}</p>
-              ) : day.loading ? (
-                <div aria-busy="true">
-                  <span className="sr-only" role="status">{tr("Loading…")}</span>
-                  <TodayHabitsSkeleton />
-                </div>
-              ) : habits.length === 0 ? (
-                <p className="py-6 text-sm text-muted-foreground">{tr("No habits existed on this day yet.")}</p>
-              ) : (
-                <>
-                  {groupOrder.map((g) => <HabitGroup key={g} title={tr(g)} habits={listed.filter((h) => h.group === g)} onToggle={day.toggle} onAmount={day.setAmount} onSkip={day.toggleSkip} onNote={day.setNote} shared={shared} past={isPast} />)}
-                  <HabitGroup title={isPast ? tr("Not scheduled that day") : tr("Not scheduled today")} habits={rest} onToggle={day.toggle} onAmount={day.setAmount} onNote={day.setNote} shared={shared} past={isPast} />
-                  {breaking.length > 0 && (
-                    <section aria-label={tr("Breaking")}>
-                      <h3 className="mb-1.5 mt-[18px] text-[15px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">{tr("Breaking")}</h3>
-                      <ul>
-                        {breaking.map((h) => <BreakRow key={h.id} habit={h} onSlip={day.setSlip} onNote={day.setNote} today={!isPast} />)}
-                      </ul>
-                    </section>
-                  )}
-                </>
-              )}
-            </Card>
-          </div>
+      <Tabs label={tr("Sections of the day")} tabs={tabs} active={tab} onSelect={setTab} />
 
-          <aside className="flex flex-col gap-6 lg:col-start-2 lg:row-start-2">
-            {today && <WaterCard date={date} today={today} />}
-            {today && <SleepCard date={date} />}
-            {!isPast && <MoneyCard />}
+      {/* Last week's review and this week's focus come first on a phone, and at the top of the side column on wider screens */}
+      <div className="grid grid-cols-1 items-start gap-x-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:grid-rows-[auto_1fr]">
+        <div className={cn("min-w-0 lg:col-start-2", side)}>
+          {today && !isPast && <ReviewTodayCards today={today} className="mb-6" />}
+        </div>
+        <div className="flex min-w-0 flex-col lg:col-start-1 lg:row-span-2 lg:row-start-1">
+          <TabPanel id="habits" active={tab}>
+            {!longest ? (
+              <EmptyState
+                icon={CircleCheck}
+                title={tr("Nothing to do today")}
+                description={tr("Add a habit to start building your streaks.")}
+                action={<AddHabitDialog trigger={addButton} />}
+              />
+            ) : (
+              <Card className="px-5 pb-5 pt-3 md:px-7">
+                <div className="flex items-center justify-between pt-3.5">
+                  <h2 className="text-[22px] font-semibold">{isPast ? tr("Habits on {date}", { date: formatShortDate(date) }) : tr("Today’s habits")}</h2>
+                  <span className="text-sm text-muted-foreground">{tr("Last 7 days →")}</span>
+                </div>
+                {day.error ? (
+                  <p role="alert" className="py-6 text-sm text-red-600 dark:text-red-400">{tr("Couldn’t load that day. {error}", { error: day.error })}</p>
+                ) : day.loading ? (
+                  <div aria-busy="true">
+                    <span className="sr-only" role="status">{tr("Loading…")}</span>
+                    <TodayHabitsSkeleton />
+                  </div>
+                ) : habits.length === 0 ? (
+                  <p className="py-6 text-sm text-muted-foreground">{tr("No habits existed on this day yet.")}</p>
+                ) : (
+                  <>
+                    {groupOrder.map((g) => <HabitGroup key={g} title={tr(g)} habits={listed.filter((h) => h.group === g)} onToggle={day.toggle} onAmount={day.setAmount} onSkip={day.toggleSkip} onNote={day.setNote} shared={shared} past={isPast} />)}
+                    <HabitGroup title={isPast ? tr("Not scheduled that day") : tr("Not scheduled today")} habits={rest} onToggle={day.toggle} onAmount={day.setAmount} onNote={day.setNote} shared={shared} past={isPast} />
+                    {breaking.length > 0 && (
+                      <section aria-label={tr("Breaking")}>
+                        <h3 className="mb-1.5 mt-[18px] text-[15px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">{tr("Breaking")}</h3>
+                        <ul>
+                          {breaking.map((h) => <BreakRow key={h.id} habit={h} onSlip={day.setSlip} onNote={day.setNote} today={!isPast} />)}
+                        </ul>
+                      </section>
+                    )}
+                  </>
+                )}
+              </Card>
+            )}
+          </TabPanel>
+          <TabPanel id="tasks" active={tab}>
+            {today && <TodayTasksCard date={date} />}
             {!isPast && <ComingUpCard />}
+          </TabPanel>
+          {settings.moodEnabled && <TabPanel id="mood" active={tab}>{today && <MoodCard key={date} date={date} today={today} />}</TabPanel>}
+          <TabPanel id="water" active={tab}>{today && <WaterCard date={date} today={today} />}</TabPanel>
+          <TabPanel id="sleep" active={tab}>{today && <SleepCard date={date} />}</TabPanel>
+          {!isPast && <TabPanel id="money" active={tab}><MoneyCard /></TabPanel>}
+        </div>
+
+        {longest && (
+          <aside className={cn("mt-6 flex flex-col gap-6 lg:col-start-2 lg:row-start-2 lg:mt-0", side)}>
             <DailyProgressCard done={done} total={counted.length} nextUp={nextUp} past={isPast} />
             <StatCard label={tr("Longest active streak")} value={countOf(longest.streak, longest.streakUnit)} caption={longest.name} />
             <StatCard
@@ -171,8 +191,8 @@ export function TodayView() {
               loading={!overview.data && !overview.error}
             />
           </aside>
-        </div>
-      )}
+        )}
+      </div>
     </>
   );
 }

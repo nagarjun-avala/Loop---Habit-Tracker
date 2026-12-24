@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Check } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import { SectionError, SectionNote } from "@/components/ui/section-note";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatShortDate } from "@/lib/calendar";
 import { taskWhen } from "@/lib/task-groups";
@@ -20,7 +21,8 @@ const Heading = ({ children, warn }: { children: React.ReactNode; warn?: boolean
 /** Tasks on the Today page: late ones and today's, with what was ticked today, and a line to add one. Past days are read only. */
 export function TodayTasksCard({ date }: { date: string }) {
   const { open, doneToday, today, status } = useTasks();
-  if (!today || status === "error") return null;
+  if (status === "error") return <SectionError title={tr("Tasks")} />;
+  if (!today) return <TodayTasksSkeleton />;
   if (date !== today) return <PastDayTasks date={date} />;
   if (status === "loading") return <TodayTasksSkeleton />;
 
@@ -59,9 +61,9 @@ export function TodayTasksCard({ date }: { date: string }) {
 function PastDayTasks({ date }: { date: string }) {
   const { version } = useTasks();
   const day = useApi<{ date: string; done: TaskTick[]; due: Task[] }>(`/tasks/day?date=${date}`, `${date}:${version}`);
-  if (!day.data || day.data.date !== date) return day.error ? null : <TodayTasksSkeleton />;
+  if (!day.data || day.data.date !== date) return day.error ? <SectionError title={tr("Tasks")} /> : <TodayTasksSkeleton />;
   const { done, due } = day.data;
-  if (done.length + due.length === 0) return null;
+  if (done.length + due.length === 0) return <SectionNote title={tr("Tasks on {date}", { date: formatShortDate(date) })}>{tr("Nothing was due or done that day.")}</SectionNote>;
   return (
     <Card role="region" className="px-5 pb-5 pt-3 md:px-7" aria-labelledby="past-tasks-title">
       <h2 id="past-tasks-title" className="pt-3.5 text-[22px] font-semibold">{tr("Tasks on {date}", { date: formatShortDate(date) })}</h2>
@@ -90,7 +92,7 @@ function PastDayTasks({ date }: { date: string }) {
   );
 }
 
-/** The next few dated tasks after today, for the Today page's side column. */
+/** The next few dated tasks after today, under today's on the Tasks tab. */
 export function ComingUpCard() {
   const { open, today, status } = useTasks();
   if (status !== "ready" || !today) return null;

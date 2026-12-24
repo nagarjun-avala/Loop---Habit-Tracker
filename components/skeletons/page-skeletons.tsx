@@ -1,3 +1,5 @@
+"use client";
+
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { HABIT_COLUMNS } from "@/components/habits/habit-columns";
@@ -25,12 +27,18 @@ export function TodayHabitsSkeleton() {
   );
 }
 
+/** The row of tabs on Today and Analytics. */
+function TabsSkeleton() {
+  return <Skeleton className="h-[52px] rounded-xl md:h-12" />;
+}
+
 export function TodaySkeleton() {
   return (
     <>
       <LoadingAnnouncement what="today’s habits" />
       <HeaderSkeleton />
       <WeekStripSkeleton />
+      <TabsSkeleton />
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <Card className="px-5 pb-5 pt-3 md:px-7">
           <div className="flex items-center justify-between pt-3.5">
@@ -111,6 +119,7 @@ export function AnalyticsSkeleton() {
     <>
       <LoadingAnnouncement what="analytics" />
       <HeaderSkeleton titleWidth="w-48 md:w-60" />
+      <TabsSkeleton />
       <StatGridSkeleton />
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <SectionCardSkeleton titleWidth="w-28">

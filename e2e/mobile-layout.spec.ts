@@ -208,6 +208,22 @@ for (const width of [320, 360, 390]) {
       expect(await top("Perfect days")).toBeGreaterThan(await top("Completion rate") + 40);
     });
 
+    test("Today and Analytics: every tab fits the screen, and the open one is fully in view", async ({ signedIn: page, request }) => {
+      for (const seed of ["water-seed", "money-seed", "tasks-seed", "sleep-seed", "mood-seed"]) await request.post(`http://localhost:4000/__test/${seed}`, { data: {} });
+      for (const path of ["/", "/analytics"]) {
+        for (const tab of ["mood", "water", "sleep", "money"]) {
+          await page.goto(`${path}?tab=${tab}`);
+          await expect(page.locator(`#panel-${tab}`)).toBeVisible();
+          await page.waitForLoadState("networkidle");
+          expect(await sidewaysOverflow(page), `${path} ${tab}`).toBeLessThanOrEqual(0);
+          const [row, open] = [(await page.getByRole("tablist").boundingBox())!, (await page.locator(`#tab-${tab}`).boundingBox())!];
+          expect(open.x).toBeGreaterThanOrEqual(row.x);
+          expect(open.x + open.width).toBeLessThanOrEqual(row.x + row.width + 0.5);
+          expect(open.height).toBeGreaterThanOrEqual(44);
+        }
+      }
+    });
+
     test("tap targets are big enough for a thumb", async ({ signedIn: page }) => {
       await openToday(page);
       const boxes = await page.getByRole("checkbox").evaluateAll((els) => els.map((e) => ({ w: e.getBoundingClientRect().width, h: e.getBoundingClientRect().height })));

@@ -60,9 +60,9 @@ test.describe("savings goals", () => {
 
     await page.goto("/money");
     await expect(page.getByText("₹42,730 free")).toBeVisible();
-    await page.goto("/");
+    await page.goto("/?tab=money");
     await expect(page.getByRole("link", { name: /New laptop is 55% there/ })).toBeVisible();
-    await page.goto("/analytics");
+    await page.goto("/analytics?tab=money");
     await expect(page.getByRole("region", { name: "Set aside for goals" })).toContainText("Emergency fund");
 
     await page.goto("/money/goals");

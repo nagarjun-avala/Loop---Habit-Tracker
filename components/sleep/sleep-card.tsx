@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Moon, Plus, X } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import { SectionError } from "@/components/ui/section-note";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { notify } from "@/lib/notify";
@@ -47,7 +48,7 @@ export function SleepCard({ date }: { date: string }) {
     };
   }, [date]);
 
-  if (failed && !day) return null; // the rest of the page still works; sleep just isn't shown
+  if (failed && !day) return <SectionError title={tr("Sleep")} />;
   if (!day) return <SleepCardSkeleton />;
 
   const full = day.entries.length >= day.maxEntries;

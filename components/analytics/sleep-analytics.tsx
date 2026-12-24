@@ -2,7 +2,10 @@
 
 import { formatDayMonth, formatHour, formatWeekdayShort, weekdayName, weekdayNarrow } from "@/lib/format";
 import * as React from "react";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { SectionError, SectionNote } from "@/components/ui/section-note";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SleepIcon } from "@/components/sleep/sleep-card";
 import { api } from "@/lib/api";
@@ -214,7 +217,7 @@ function describeAverage(s: SleepStats) {
   return `${base}. ${change}`;
 }
 
-/** The Sleep card on the Analytics page. Hidden until a sleep has been logged in the last year. */
+/** The Sleep tab on the Analytics page. */
 export function SleepAnalytics() {
   const { version } = useHabits();
   const [range, setRange] = React.useState(30);
@@ -230,7 +233,7 @@ export function SleepAnalytics() {
         if (cancelled) return;
         setStats(s);
         setError(false);
-        // only the first answer decides whether the card shows at all
+        // only the first answer decides between the figures and the note
         setHasAny((h) => h ?? (s.loggedDays > 0 || s.previousAverageMinutes !== null));
       },
       () => !cancelled && setError(true)
@@ -240,7 +243,10 @@ export function SleepAnalytics() {
     };
   }, [range, version]);
 
-  if (hasAny === false || (error && !stats)) return null;
+  if (error && !stats) return <SectionError title={tr("Sleep")} />;
+  if (hasAny === false) {
+    return <SectionNote title={tr("Sleep")} action={<Button asChild><Link href="/?tab=sleep">{tr("Log sleep")}</Link></Button>}>{tr("Log your sleep on Today, and your nights and naps show here.")}</SectionNote>;
+  }
   // a Free account sees the year with a Plus tag; picking it explains Plus instead of switching
   const locked = stats ? !stats.pro : false;
 

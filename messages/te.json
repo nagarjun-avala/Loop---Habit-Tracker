@@ -2144,5 +2144,18 @@
   "for caffeine and alcohol": "కెఫిన్, మద్యానికి",
   "for extra loss": "అదనపు నష్టానికి",
   "−{ml} ml you get from food": "ఆహారం నుంచి వచ్చే −{ml} మి.లీ.",
-  "held at your doctor’s limit": "మీ డాక్టర్ చెప్పిన పరిమితి వద్ద ఆపాం"
+  "held at your doctor’s limit": "మీ డాక్టర్ చెప్పిన పరిమితి వద్ద ఆపాం",
+  "Analytics sections": "విశ్లేషణ విభాగాలు",
+  "Sections of the day": "రోజులోని విభాగాలు",
+  "Go to Money": "డబ్బు పేజీకి వెళ్లండి",
+  "Add your income and spending, and where your money goes shows here.": "మీ ఆదాయం, ఖర్చులు జోడించండి. మీ డబ్బు ఎక్కడికి వెళ్తుందో ఇక్కడ కనిపిస్తుంది.",
+  "Log a mood": "మూడ్ నమోదు చేయండి",
+  "Log how you feel on Today, and your mood over time shows here.": "ఈరోజు పేజీలో మీకు ఎలా అనిపిస్తోందో నమోదు చేయండి. కాలక్రమంలో మీ మూడ్ ఇక్కడ కనిపిస్తుంది.",
+  "Log your sleep on Today, and your nights and naps show here.": "ఈరోజు పేజీలో మీ నిద్ర నమోదు చేయండి. రాత్రి నిద్ర, కునుకులు ఇక్కడ కనిపిస్తాయి.",
+  "Set up water on Today, and what you drink shows here.": "ఈరోజు పేజీలో నీటి ట్రాకింగ్ మొదలుపెట్టండి. మీరు తాగేది ఇక్కడ కనిపిస్తుంది.",
+  "Nothing was logged, and this day is too long ago to add a mood.": "ఏమీ నమోదు కాలేదు. ఈ రోజు చాలా పాతది కాబట్టి ఇప్పుడు మూడ్ జోడించలేరు.",
+  "Nothing was due or done that day.": "ఆ రోజు చేయాల్సినవీ, పూర్తి చేసినవీ ఏమీ లేవు.",
+  "Couldn’t load this. Check your connection and refresh.": "ఇది లోడ్ కాలేదు. మీ కనెక్షన్ చూసి రిఫ్రెష్ చేయండి.",
+  "Open Settings": "సెట్టింగ్‌లు తెరవండి",
+  "Water tracking is off. You can turn it on in Settings.": "నీటి ట్రాకింగ్ ఆఫ్‌లో ఉంది. సెట్టింగ్‌లలో ఆన్ చేయవచ్చు."
 }

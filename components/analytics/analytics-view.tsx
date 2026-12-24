@@ -14,6 +14,7 @@ import { StatCard } from "@/components/habits/stat-card";
 import { HeatmapSkeleton, WeeklyBarsSkeleton } from "@/components/skeletons/blocks";
 import type { HabitStats, HeatmapResponse, Overview, WeekResponse } from "@/lib/api-types";
 import { describeDelta } from "@/lib/compare";
+import { TabPanel, Tabs, useTab } from "@/components/ui/tabs";
 import { useHabits } from "@/lib/habits-context";
 import { useSettings } from "@/lib/settings-context";
 import type { Habit } from "@/lib/types";
@@ -26,13 +27,21 @@ import { SleepAnalytics } from "./sleep-analytics";
 import { MoneyAnalytics } from "./money-analytics";
 import { WaterAnalytics } from "./water-analytics";
 import { WeeklyBars } from "./weekly-bars";
-import { countOf, tr, trSpan } from "@/lib/i18n";
+import { countOf, msg, tr, trSpan } from "@/lib/i18n";
 
 const HEATMAP_DAYS = 84;
 
-function AnalyticsContent({ habits }: { habits: Habit[] }) {
+const TABS = [
+  { id: "habits", label: msg("Habits") },
+  { id: "mood", label: msg("Mood") },
+  { id: "water", label: msg("Water") },
+  { id: "sleep", label: msg("Sleep") },
+  { id: "money", label: msg("Money") },
+] as const;
+
+/** The Habits tab. */
+function HabitsPanel({ habits }: { habits: Habit[] }) {
   const { version } = useHabits();
-  const { settings } = useSettings();
   const week = useApi<WeekResponse>("/analytics/week", version);
   const heat = useApi<HeatmapResponse>(`/analytics/heatmap?days=${HEATMAP_DAYS}`, version);
   const overview = useApi<Overview>("/analytics/overview", version);
@@ -83,14 +92,6 @@ function AnalyticsContent({ habits }: { habits: Habit[] }) {
 
       <HabitAnalytics range={range} onRange={setRange} stats={stats} error={!!habitStats.error} />
 
-      {settings.moodEnabled && <MoodAnalytics />}
-
-      <WaterAnalytics />
-
-      <SleepAnalytics />
-
-      <MoneyAnalytics />
-
       <SectionCard title={tr("By habit")} description={trSpan(rates ? range : 7, "Completion over the last year, longest streaks first", "Completion over the last {days} days, longest streaks first")}>
         <ul>
           {ranked.map((h) => (
@@ -104,6 +105,9 @@ function AnalyticsContent({ habits }: { habits: Habit[] }) {
 
 export function AnalyticsView() {
   const { habits } = useHabits();
+  const { settings } = useSettings();
+  const tabs = TABS.filter((t) => t.id !== "mood" || settings.moodEnabled);
+  const [tab, setTab] = useTab(tabs);
   const addButton = (
     <Button>
       <Plus className="h-4 w-4" aria-hidden /> {tr("Add habit")}
@@ -122,16 +126,23 @@ export function AnalyticsView() {
           </>
         }
       />
-      {habits.length === 0 ? (
-        <EmptyState
-          icon={BarChart3}
-          title={tr("No data yet")}
-          description={tr("Add a habit and check it off to see your progress here.")}
-          action={<AddHabitDialog trigger={addButton} />}
-        />
-      ) : (
-        <AnalyticsContent habits={habits} />
-      )}
+      <Tabs label={tr("Analytics sections")} tabs={tabs} active={tab} onSelect={setTab} />
+      <TabPanel id="habits" active={tab}>
+        {habits.length === 0 ? (
+          <EmptyState
+            icon={BarChart3}
+            title={tr("No data yet")}
+            description={tr("Add a habit and check it off to see your progress here.")}
+            action={<AddHabitDialog trigger={addButton} />}
+          />
+        ) : (
+          <HabitsPanel habits={habits} />
+        )}
+      </TabPanel>
+      {settings.moodEnabled && <TabPanel id="mood" active={tab}><MoodAnalytics /></TabPanel>}
+      <TabPanel id="water" active={tab}><WaterAnalytics /></TabPanel>
+      <TabPanel id="sleep" active={tab}><SleepAnalytics /></TabPanel>
+      <TabPanel id="money" active={tab}><MoneyAnalytics /></TabPanel>
     </>
   );
 }

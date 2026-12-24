@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { ChevronRight, Plus, Wallet } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import { SectionError } from "@/components/ui/section-note";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { formatMoney, useMoneyMeta, type MoneyKind, type TodayMoney } from "@/lib/money";
@@ -36,7 +37,7 @@ export function MoneyCard() {
     };
   }, [version]);
 
-  if (failed && !day) return null;
+  if (failed && !day) return <SectionError title={tr("Money")} />;
   if (!day) {
     return (
       <Card className="flex flex-col gap-3" aria-busy="true">

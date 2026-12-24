@@ -13,7 +13,7 @@ const moods = (page: Page) => card(page).getByRole("list", { name: "Moods logged
 
 test.describe("mood on Today", () => {
   test("one tap saves a mood, and a second tap right away corrects it", async ({ signedIn: page }) => {
-    await openToday(page);
+    await openToday(page, "mood");
     await expect(faces(page)).toHaveAccessibleName("How are you feeling?");
     await faces(page).getByRole("button", { name: "Good" }).click();
     await expect(card(page).getByText("Saved")).toBeVisible();
@@ -38,7 +38,7 @@ test.describe("mood on Today", () => {
 
   test("two minutes later, another tap is a new check-in", async ({ signedIn: page }) => {
     await page.clock.install();
-    await openToday(page);
+    await openToday(page, "mood");
     await faces(page).getByRole("button", { name: "Low" }).click();
     await expect(card(page).getByText("Saved")).toBeVisible();
     await page.clock.fastForward("02:01");
@@ -48,7 +48,7 @@ test.describe("mood on Today", () => {
   });
 
   test("a mood can say what it's about, with a note", async ({ signedIn: page }) => {
-    await openToday(page);
+    await openToday(page, "mood");
     await faces(page).getByRole("button", { name: "Good" }).click();
     await card(page).getByRole("button", { name: "Add what it’s about" }).click();
     const dialog = page.getByRole("dialog");
@@ -68,7 +68,7 @@ test.describe("mood on Today", () => {
   });
 
   test("a failed save says so and changes nothing", async ({ signedIn: page, mock }) => {
-    await openToday(page);
+    await openToday(page, "mood");
     await expect(faces(page)).toBeVisible();
     await mock.configure({ failNext: [{ method: "POST", match: "/mood/entries" }] });
     await faces(page).getByRole("button", { name: "Good" }).click();
@@ -79,7 +79,7 @@ test.describe("mood on Today", () => {
   });
 
   test("the day stops at 5 check-ins", async ({ signedIn: page }) => {
-    await openToday(page);
+    await openToday(page, "mood");
     for (let i = 1; i <= 5; i++) {
       await faces(page).getByRole("button", { name: i % 2 ? "Good" : "Okay" }).click();
       await expect(moods(page)).toHaveCount(i);
@@ -91,7 +91,7 @@ test.describe("mood on Today", () => {
   });
 
   test("yesterday can be filled in", async ({ signedIn: page }) => {
-    await openToday(page);
+    await openToday(page, "mood");
     await page.getByRole("button", { name: /21/ }).first().click();
     await expect(faces(page)).toHaveAccessibleName("How did you feel?");
     await faces(page).getByRole("button", { name: "Low" }).click();
@@ -101,27 +101,12 @@ test.describe("mood on Today", () => {
   });
 
   test("a low week adds a line about talking to someone", async ({ signedIn: page, request }) => {
-    await openToday(page);
+    await openToday(page, "mood");
     await expect(card(page).getByText("Talking to someone can help")).toHaveCount(0);
     await seedAll(request, { days: 10, low: true });
     await page.reload();
     await expect(card(page).getByText("Talking to someone can help")).toBeVisible();
     await expect(card(page).getByRole("link", { name: "14416" })).toHaveAttribute("href", "tel:14416");
-  });
-
-  test("on a phone the card sits right under the week, above the habits; on a laptop beside them", async ({ signedIn: page }) => {
-    const y = async (l: ReturnType<Page["locator"]>) => (await l.boundingBox())!;
-    const habits = page.getByRole("heading", { name: "Today’s habits" });
-    await page.setViewportSize({ width: 390, height: 844 });
-    await openToday(page);
-    await expect(faces(page)).toBeVisible();
-    expect((await y(card(page))).y).toBeLessThan((await y(habits)).y);
-    await page.setViewportSize({ width: 1280, height: 900 });
-    expect((await y(card(page))).x).toBeGreaterThan((await y(habits)).x + 300);
-    // no hole between it and the next card in the column
-    const next = page.getByRole("complementary").filter({ hasText: "Longest active streak" });
-    const [a, b] = [await y(card(page)), await y(next)];
-    expect(Math.abs(b.y - (a.y + a.height) - 24)).toBeLessThanOrEqual(1);
   });
 });
 
@@ -135,29 +120,28 @@ test.describe("mood in Settings and Analytics", () => {
     await toggle.click();
     await saved;
     await openToday(page);
-    await expect(card(page)).toHaveCount(0);
-    await page.goto("/analytics");
-    await expect(page.getByRole("region", { name: "Sleep" }).or(page.getByRole("heading", { name: "Sleep", exact: true }))).toBeVisible();
-    await expect(page.getByRole("region", { name: "Mood" })).toHaveCount(0);
+    await expect(page.getByRole("tab", { name: "Mood" })).toHaveCount(0);
+    // an old link to the tab that is gone lands on the first one
+    await page.goto("/analytics?tab=mood");
+    await expect(page.getByRole("tab", { name: "Habits" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tab", { name: "Mood" })).toHaveCount(0);
     await page.goto("/settings");
     const back = page.waitForResponse((r) => r.url().endsWith("/me") && r.request().method() === "PATCH");
     await toggle.click();
     await back;
-    await page.goto("/analytics");
-    await expect(page.getByRole("region", { name: "Mood" })).toBeVisible();
+    await page.goto("/analytics?tab=mood");
+    await expect(page.getByRole("region", { name: "Mood", exact: true })).toBeVisible();
   });
 
-  test("Analytics shows nothing until a mood is logged", async ({ signedIn: page }) => {
-    const stats = page.waitForResponse((r) => r.url().includes("/mood/stats"));
-    await page.goto("/analytics");
-    await stats;
-    await expect(page.getByRole("heading", { name: "By habit" })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Mood" })).toHaveCount(0);
+  test("Analytics says where to start until a mood is logged", async ({ signedIn: page }) => {
+    await page.goto("/analytics?tab=mood");
+    await page.getByRole("link", { name: "Log a mood" }).click();
+    await expect(faces(page)).toBeVisible();
   });
 
   test("habits linked with mood are listed, and the rest are called unclear", async ({ signedIn: page, request }) => {
     await seedAll(request);
-    await page.goto("/analytics");
+    await page.goto("/analytics?tab=mood");
     const mood = page.getByRole("region", { name: "Mood", exact: true });
     const linked = mood.getByRole("list", { name: "Habits linked with your mood" });
     await expect(linked.getByRole("link", { name: "Push-ups" })).toBeVisible();
@@ -178,7 +162,7 @@ test.describe("mood in Settings and Analytics", () => {
 
   test("early on it shows how many days are still needed", async ({ signedIn: page, request }) => {
     await seedAll(request, { days: 6 });
-    await page.goto("/analytics");
+    await page.goto("/analytics?tab=mood");
     const mood = page.getByRole("region", { name: "Mood", exact: true });
     await expect(mood.getByText("Since your first mood")).toBeVisible();
     await expect(mood.getByText("It needs at least 7 of each")).toBeVisible();
@@ -189,7 +173,7 @@ test.describe("mood in Settings and Analytics", () => {
   test("a Free account keeps habits and mood, and sees Plus on the year and on sleep", async ({ signedIn: page, request }) => {
     await seedAll(request);
     await request.post(`${MOCK}/__test/billing`, { data: { mode: "free" } });
-    await page.goto("/analytics");
+    await page.goto("/analytics?tab=mood");
     const mood = page.getByRole("region", { name: "Mood", exact: true });
     await expect(mood.getByRole("list", { name: "Habits linked with your mood" })).toBeVisible();
     await expect(mood.getByText("Comes with Loop Plus.")).toBeVisible();

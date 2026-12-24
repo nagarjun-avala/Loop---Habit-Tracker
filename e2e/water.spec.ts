@@ -4,7 +4,7 @@ const MOCK = "http://localhost:4000";
 
 test.describe("water", () => {
   test("setting up shows a suggested target based on the details given", async ({ signedIn: page }) => {
-    await openToday(page);
+    await openToday(page, "water");
     await page.getByRole("button", { name: "Track your water" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Height (cm)").fill("175");
@@ -22,7 +22,7 @@ test.describe("water", () => {
   });
 
   test("the user can set their own target instead of the suggestion", async ({ signedIn: page }) => {
-    await openToday(page);
+    await openToday(page, "water");
     await page.getByRole("button", { name: "Track your water" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("textbox", { name: "Weight" }).fill("60");
@@ -38,7 +38,7 @@ test.describe("water", () => {
 
   test("water is logged many times a day in ml or litres, and drinks can be removed", async ({ signedIn: page, request }) => {
     await request.post(`${MOCK}/__test/water-seed`);
-    await openToday(page);
+    await openToday(page, "water");
     const drinks = page.getByRole("list", { name: "Drinks logged" });
     await expect(drinks.getByRole("listitem")).toHaveCount(4); // 1.25 L logged so far
     await expect(page.getByText("51% of today’s goal")).toBeVisible();
@@ -66,7 +66,7 @@ test.describe("water", () => {
 
   test("exercise raises today's target", async ({ signedIn: page, request }) => {
     await request.post(`${MOCK}/__test/water-seed`);
-    await openToday(page);
+    await openToday(page, "water");
     await expect(page.getByText("51% of today’s goal")).toBeVisible();
     await page.getByLabel("Exercise today").fill("30");
     await page.getByLabel("Exercise today").press("Enter");
@@ -75,9 +75,8 @@ test.describe("water", () => {
   });
 
   test("analytics shows the water chart, average and goal days, with a range switch", async ({ signedIn: page, request }) => {
-    await page.goto("/analytics");
-    await expect(page.getByRole("heading", { name: "By habit" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Water", exact: true })).toHaveCount(0); // hidden until set up
+    await page.goto("/analytics?tab=water");
+    await expect(page.getByRole("link", { name: "Track your water" })).toHaveAttribute("href", "/?tab=water"); // until it's set up
 
     await request.post(`${MOCK}/__test/water-seed`);
     await page.reload();
@@ -98,8 +97,9 @@ test.describe("water", () => {
     await page.getByRole("switch", { name: "Track water" }).click();
     await expect(page.getByRole("switch", { name: "Track water" })).not.toBeChecked();
 
-    // turned off: Today no longer shows the water card
-    await openToday(page);
+    // turned off: the Water tab on Today says so instead of showing the card
+    await openToday(page, "water");
+    await expect(page.getByText("Water tracking is off.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Log 500 ml" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Track your water" })).toHaveCount(0);
   });
