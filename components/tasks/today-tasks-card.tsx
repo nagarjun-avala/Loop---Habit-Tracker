@@ -7,7 +7,7 @@ import { SectionError, SectionNote } from "@/components/ui/section-note";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatShortDate } from "@/lib/calendar";
 import { taskWhen } from "@/lib/task-groups";
-import { tickedToday, useTasks } from "@/lib/tasks-context";
+import { tasksLeft, useTasks } from "@/lib/tasks-context";
 import type { Task, TaskTick } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 import { QuickAddTask } from "./quick-add";
@@ -26,8 +26,7 @@ export function TodayTasksCard({ date }: { date: string }) {
   if (date !== today) return <PastDayTasks date={date} />;
   if (status === "loading") return <TodayTasksSkeleton />;
 
-  const overdue = open.filter((t) => t.date && t.date < today && !tickedToday(t, today));
-  const dueToday = open.filter((t) => t.date === today && !tickedToday(t, today));
+  const { overdue, dueToday } = tasksLeft(open, today);
   const done = doneToday;
   const total = overdue.length + dueToday.length + done.length;
   const left = overdue.length + dueToday.length;

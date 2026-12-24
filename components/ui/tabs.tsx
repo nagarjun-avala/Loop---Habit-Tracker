@@ -9,6 +9,8 @@ export interface TabItem<T extends string = string> {
   id: T;
   /** In English, marked with msg(): the tabs show it in the app's language. */
   label: string;
+  /** Things waiting on the tab, shown as a small number. `text` is what a screen reader says. Left out at 0. */
+  count?: { n: number; text: string };
 }
 
 /**
@@ -39,7 +41,7 @@ export function Tabs<T extends string>({ label, tabs, active, onSelect }: TabsPr
   const list = React.useRef<HTMLDivElement>(null);
 
   // Keep the open tab in view when the row is wider than the screen, without moving the page itself. The row is measured again when its
-  // size changes: it has none while the page is still loading, and it changes when a phone is turned.
+  // size or a tab's changes: it has none while the page is still loading, a phone is turned, or a count arrives.
   React.useEffect(() => {
     const row = list.current;
     if (!row) return;
@@ -52,6 +54,7 @@ export function Tabs<T extends string>({ label, tabs, active, onSelect }: TabsPr
     show();
     const ro = new ResizeObserver(show);
     ro.observe(row);
+    for (const tab of row.children) ro.observe(tab);
     return () => ro.disconnect();
   }, [active]);
 
@@ -65,13 +68,14 @@ export function Tabs<T extends string>({ label, tabs, active, onSelect }: TabsPr
   };
 
   return (
-    <div ref={list} role="tablist" aria-label={label} onKeyDown={onKeyDown} className="relative flex gap-0.5 overflow-x-auto rounded-xl bg-muted p-1 sm:gap-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div ref={list} role="tablist" aria-label={label} onKeyDown={onKeyDown} className="relative flex overflow-x-auto rounded-xl bg-muted p-1 sm:gap-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {tabs.map((t) => (
         <button
           key={t.id}
           type="button"
           role="tab"
           id={`tab-${t.id}`}
+          aria-label={t.count?.n ? `${tr(t.label)}, ${t.count.text}` : undefined}
           aria-selected={active === t.id}
           aria-controls={`panel-${t.id}`}
           tabIndex={active === t.id ? 0 : -1}
@@ -82,6 +86,11 @@ export function Tabs<T extends string>({ label, tabs, active, onSelect }: TabsPr
           )}
         >
           {tr(t.label)}
+          {!!t.count?.n && (
+            <span className="ml-1 inline-block min-w-[18px] rounded-full bg-primary px-1 text-center text-[11px] font-semibold leading-[18px] text-primary-foreground sm:ml-1.5">
+              {t.count.n > 99 ? "99+" : t.count.n}
+            </span>
+          )}
         </button>
       ))}
     </div>
