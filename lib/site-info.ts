@@ -12,8 +12,8 @@ export const SITE = {
   /** Postal address, one line, e.g. "12 MG Road, Bengaluru, Karnataka 560001, India". */
   address: clean(process.env.NEXT_PUBLIC_CONTACT_ADDRESS),
   /** When the policies last changed (shown on each page). */
-  updated: "23 December 2026",
-  updatedIso: "2026-12-23",
+  updated: "24 December 2026",
+  updatedIso: "2026-12-24",
 };
 
 export const PRICES = { month: 99, year: 799 } as const;
