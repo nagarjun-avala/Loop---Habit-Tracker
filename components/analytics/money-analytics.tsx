@@ -5,8 +5,10 @@ import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import { CategoryBadge } from "@/components/money/category-badge";
 import { MoneyIcon } from "@/components/money/money-card";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PlusTag } from "@/components/ui/plus-tag";
+import { SectionError, SectionNote } from "@/components/ui/section-note";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { formatDayMonth, formatMonthShort, formatRange, formatShortDate, formatWeekdayShort, weekdayName, weekdayShort } from "@/lib/format";
@@ -272,7 +274,7 @@ function SetAside({ stats }: { stats: MoneyStats }) {
   );
 }
 
-/** The Money card on the Analytics page. Hidden until something has been logged. */
+/** The Money tab on the Analytics page. */
 export function MoneyAnalytics() {
   const { version: habitsVersion } = useHabits();
   const { version } = useMoneyMeta();
@@ -293,7 +295,10 @@ export function MoneyAnalytics() {
   }, [range, version, habitsVersion]);
 
   const index = React.useMemo(() => categoryIndex(stats?.categories ?? []), [stats?.categories]);
-  if ((error && !stats) || (stats && !stats.started)) return null;
+  if (error && !stats) return <SectionError title={tr("Money")} />;
+  if (stats && !stats.started) {
+    return <SectionNote title={tr("Money")} action={<Button asChild><Link href="/money">{tr("Go to Money")}</Link></Button>}>{tr("Add your income and spending, and where your money goes shows here.")}</SectionNote>;
+  }
   const locked = stats ? !stats.pro : false;
   const cur = stats?.currency ?? "INR";
 

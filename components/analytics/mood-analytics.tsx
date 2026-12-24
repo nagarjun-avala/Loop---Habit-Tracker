@@ -2,10 +2,12 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { HabitBadge } from "@/components/habits/habit-badge";
 import { MoodIcon } from "@/components/mood/mood-face";
 import { PlusTag } from "@/components/ui/plus-tag";
+import { SectionError, SectionNote } from "@/components/ui/section-note";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
@@ -340,7 +342,7 @@ function weekdayStat(s: MoodStats): { value: string; caption: string } {
   return { value: weekdayName(ends.best.day), caption: tr("{best} over 90 days. {weekday} is lowest at {worst}", { best: moodNumber(ends.best.mood), weekday: weekdayName(ends.worst.day), worst: moodNumber(ends.worst.mood) }) };
 }
 
-/** The Mood card on the Analytics page. Hidden until a mood has been logged. */
+/** The Mood tab on the Analytics page. */
 export function MoodAnalytics() {
   const { version } = useHabits();
   const { user } = useAuth();
@@ -357,7 +359,10 @@ export function MoodAnalytics() {
     };
   }, [range, version]);
 
-  if ((failed && !stats) || stats?.possibleDays === 0) return null;
+  if (failed && !stats) return <SectionError title={tr("Mood")} />;
+  if (stats?.possibleDays === 0) {
+    return <SectionNote title={tr("Mood")} action={<Button asChild><Link href="/?tab=mood">{tr("Log a mood")}</Link></Button>}>{tr("Log how you feel on Today, and your mood over time shows here.")}</SectionNote>;
+  }
   // a Free account sees the year with a Plus tag; picking it explains Plus instead of switching
   const locked = stats ? !stats.pro : false;
   const weekday = stats && weekdayStat(stats);

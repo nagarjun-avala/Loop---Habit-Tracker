@@ -54,12 +54,12 @@ test.describe("money", () => {
     await expect(page.getByRole("button", { name: /Salary/ }).last()).toBeVisible();
 
     // Today's card
-    await page.goto("/");
+    await page.goto("/?tab=money");
     await expect(page.getByText("spent today")).toBeVisible();
     await expect(page.getByText("₹19,730 left of this month’s budget")).toBeVisible();
 
     // Analytics card
-    await page.goto("/analytics");
+    await page.goto("/analytics?tab=money");
     await expect(page.getByText("Income vs spending, running total")).toBeVisible();
     await expect(page.getByText("Largest expenses")).toBeVisible();
   });

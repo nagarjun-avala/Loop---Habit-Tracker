@@ -95,11 +95,11 @@ for (const scheme of ["light", "dark"] as const) {
 
     test("the mood card, its dialog and Analytics with moods have no serious accessibility problems", async ({ signedIn: page, request }) => {
       for (const seed of ["habits-seed", "sleep-seed", "mood-seed"]) await request.post(`http://localhost:4000/__test/${seed}`);
-      await page.goto("/analytics");
+      await page.goto("/analytics?tab=mood");
       await expect(page.getByRole("list", { name: "Habits linked with your mood" })).toBeVisible();
       await fullyShown(page);
       expect(await scan(page)).toEqual([]);
-      await page.goto("/");
+      await page.goto("/?tab=mood");
       await page.getByTestId("mood-card").getByRole("button", { name: "Good" }).click();
       await page.getByRole("button", { name: "Add what it’s about" }).click();
       const dialog = page.getByRole("dialog");

@@ -6,12 +6,14 @@ import { ChevronDown, Droplet, Plus, Settings2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { SectionError } from "@/components/ui/section-note";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 import { formatVolume, INTENSITY_OPTIONS, litres, targetParts, type Intensity, type VolumeUnit, type WaterDay, type WaterOverview } from "@/lib/water";
 import { Choice } from "./body-fields";
+import { WaterOff } from "./water-off";
 import { WaterRing } from "./water-ring";
 import { WaterSetupDialog } from "./water-setup-dialog";
 import { msg, tr, trn } from "@/lib/i18n";
@@ -61,7 +63,7 @@ export function WaterCard({ date, today }: WaterCardProps) {
   const setup = <WaterSetupDialog open={setupOpen} onOpenChange={setSetupOpen} overview={overview} year={year} onSaved={setOverview} />;
 
   let content: React.ReactNode;
-  if (failed && !overview) content = null; // the rest of the page still works; water just isn't shown
+  if (failed && !overview) content = <SectionError title={tr("Water")} />;
   else if (!overview) content = <WaterCardSkeleton />;
   else if (!overview.settings) {
     content = (
@@ -74,7 +76,7 @@ export function WaterCard({ date, today }: WaterCardProps) {
         <Button onClick={() => setSetupOpen(true)}>{tr("Track your water")}</Button>
       </Card>
     );
-  } else if (!overview.settings.enabled) content = null;
+  } else if (!overview.settings.enabled) content = <WaterOff />;
   else {
     content = (
       <WaterDayCard key={date} day={day} overview={overview} onSetup={() => setSetupOpen(true)} onChanged={(d) => {

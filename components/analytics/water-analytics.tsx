@@ -3,7 +3,11 @@
 import { formatDayMonth, formatHourTick, formatWeekdayShort, weekdayName, weekdayNarrow } from "@/lib/format";
 import * as React from "react";
 import { Droplet } from "lucide-react";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { SectionError, SectionNote } from "@/components/ui/section-note";
+import { WaterOff } from "@/components/water/water-off";
 import { Skeleton } from "@/components/ui/skeleton";
 import { RANGE_OPTIONS } from "./ranges";
 import { api } from "@/lib/api";
@@ -174,16 +178,18 @@ function weekdayCaption(values: (number | null)[]) {
   return d < 0 ? tr("Weekends run {points} lower than weekdays.", { points: litres(Math.abs(d)) }) : tr("Weekends run {points} higher than weekdays.", { points: litres(Math.abs(d)) });
 }
 
-/** The Water card on the Analytics page. Hidden until water tracking is set up. */
+/** The Water tab on the Analytics page. */
 export function WaterAnalytics() {
   const { version } = useHabits();
-  const [enabled, setEnabled] = React.useState<boolean | null>(null);
+  const [overview, setOverview] = React.useState<WaterOverview>();
+  const [failed, setFailed] = React.useState(false);
+  const enabled = !!overview?.settings?.enabled;
   const [range, setRange] = React.useState(30);
   const [stats, setStats] = React.useState<WaterStats>();
   const [error, setError] = React.useState(false);
 
   React.useEffect(() => {
-    api.get<WaterOverview>("/water").then((o) => setEnabled(!!o.settings?.enabled), () => setEnabled(false));
+    api.get<WaterOverview>("/water").then(setOverview, () => setFailed(true));
   }, []);
 
   React.useEffect(() => {
@@ -195,7 +201,11 @@ export function WaterAnalytics() {
     };
   }, [enabled, range, version]);
 
-  if (!enabled) return null;
+  if (failed && !overview) return <SectionError title={tr("Water")} />;
+  if (overview && !overview.settings) {
+    return <SectionNote title={tr("Water")} action={<Button asChild><Link href="/?tab=water">{tr("Track your water")}</Link></Button>}>{tr("Set up water on Today, and what you drink shows here.")}</SectionNote>;
+  }
+  if (overview && !enabled) return <WaterOff />;
 
   const target = stats ? ([...stats.days].reverse().find((d) => d.targetMl !== null)?.targetMl ?? null) : null;
   const weekdayOrder = [1, 2, 3, 4, 5, 6, 0];

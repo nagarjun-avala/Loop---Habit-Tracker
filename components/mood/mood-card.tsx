@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Plus, X } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import { SectionError, SectionNote } from "@/components/ui/section-note";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { addDaysISO } from "@/lib/calendar";
@@ -46,11 +47,11 @@ export function MoodCard({ date, today, className }: { date: string; today: stri
     return () => clearTimeout(t);
   }, [fresh]);
 
-  if (failed && !day) return null; // the rest of the page still works; mood just isn't shown
+  if (failed && !day) return <SectionError title={tr("Mood")} />;
   if (!day) return <MoodCardSkeleton className={className} />;
 
   const canLog = date >= addDaysISO(today, -MOOD_PAST_DAYS);
-  if (!canLog && !day.entries.length) return null; // too long ago to add one
+  if (!canLog && !day.entries.length) return <SectionNote title={tr("Mood")}>{tr("Nothing was logged, and this day is too long ago to add a mood.")}</SectionNote>;
   const full = day.entries.length >= day.maxEntries;
   const last = day.entries.find((e) => e.id === fresh);
 
