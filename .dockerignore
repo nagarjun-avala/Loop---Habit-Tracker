@@ -1,0 +1,16 @@
+# Kept out of the image: built or installed again inside it, private, or only for tests.
+.git
+.github
+node_modules
+.next
+.env*
+*.tsbuildinfo
+next-env.d.ts
+e2e
+playwright.config.ts
+test-results
+playwright-report
+npm-debug.log*
+Dockerfile
+.dockerignore
+README.md
