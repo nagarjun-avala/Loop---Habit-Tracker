@@ -30,6 +30,8 @@ if (isProductionBuild && !apiOrigin && !publicUrl) {
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Only the Dockerfile asks for this: a self-contained server, so its image needs no node_modules. Vercel builds are unchanged.
+  output: process.env.BUILD_STANDALONE === "true" ? "standalone" : undefined,
   env: apiOrigin ? { NEXT_PUBLIC_API_URL: "/api/v1" } : {},
   async rewrites() {
     return apiOrigin ? [{ source: "/api/v1/:path*", destination: `${apiOrigin}/api/v1/:path*` }] : [];

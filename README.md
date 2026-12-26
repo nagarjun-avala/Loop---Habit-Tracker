@@ -15,6 +15,13 @@ npm run lint                       # ESLint (Next.js rules + TypeScript), also r
 
 Add the front end's origin to the server's `CORS_ORIGIN` (default `http://localhost:3000`).
 
+## Run it with Docker
+The server's repository has a `compose.yaml` that runs MongoDB, the server and this app together. Clone both next to each other, then in the
+server's folder run `docker compose up --build` and open http://localhost:3000. Its README has the details.
+
+The image on its own: `docker build --build-arg API_ORIGIN=https://your-api.example.com -t loop-web .`, then `docker run -p 3000:3000 loop-web`.
+Vercel still builds this as a Next.js project and ignores the `Dockerfile`. Don't rename it to `Dockerfile.vercel`: that name switches Vercel to it.
+
 ## Pages
 - `/login`, `/register`, `/forgot-password`: for signed-out visitors. Everything else redirects to login until you are signed in.
 - `/reset-password`, `/verify-email`, `/confirm-email-change` and `/unsubscribe` (each with `?token=…`; the weekly email's stop link adds `list=weekly`): where the links in emails land (work signed in or out).
