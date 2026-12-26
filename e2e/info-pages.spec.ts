@@ -49,3 +49,14 @@ test.describe("about, pricing and policy pages", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Terms and conditions" })).toBeVisible();
   });
 });
+
+test("the policies opened from the phone app lead to no page with prices", async ({ page }) => {
+  for (const path of ["/privacy", "/terms"]) {
+    await page.goto(`${path}?view=app`);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    const links = await page.getByRole("link").evaluateAll((all) => all.map((a) => a.getAttribute("href") ?? ""));
+    expect(links.filter((href) => !/^(#|mailto:|\/(privacy|terms)\?view=app$)/.test(href))).toEqual([]);
+    await page.goto(path);
+    await expect(page.getByRole("link", { name: "Pricing", exact: true })).toBeVisible();
+  }
+});

@@ -9,16 +9,26 @@ import { InfoLinks } from "./info-links";
 import { formatDay } from "@/lib/format";
 import { currentLanguage, tr } from "@/lib/i18n";
 
+/** A link in a policy to another Loop page. In the app, only the policies themselves stay links. */
+export function PolicyLink({ href, inApp, children }: { href: "/terms" | "/privacy" | "/pricing" | "/refunds"; inApp: boolean; children: React.ReactNode }) {
+  if (!inApp) return <Link href={href}>{children}</Link>;
+  return href === "/terms" || href === "/privacy" ? <Link href={`${href}?view=app`}>{children}</Link> : children;
+}
+
 /** Layout for the public information pages (about, pricing, contact, policies). Readable signed in or out. */
-export function InfoPage({ title, intro, updated, englishOnly, children }: { title: string; intro?: string; updated?: boolean; /** Not translated yet: says so to readers of another language. */ englishOnly?: boolean; children: React.ReactNode }) {
+export function InfoPage({ title, intro, updated, englishOnly, inApp, children }: { title: string; intro?: string; updated?: boolean; /** Not translated yet: says so to readers of another language. */ englishOnly?: boolean; /** Opened from the phone app: see lib/in-app.ts. */ inApp?: boolean; children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col">
       <header className="mx-auto flex w-full max-w-3xl items-center justify-between gap-4 px-5 py-5">
-        <Link href="/" aria-label={tr("Loop home")} className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        {inApp ? (
           <Logo />
-        </Link>
+        ) : (
+          <Link href="/" aria-label={tr("Loop home")} className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <Logo />
+          </Link>
+        )}
         <div className="flex items-center gap-3">
-          <Link href="/login" className="text-sm font-semibold text-primary hover:underline dark:text-success">{tr("Log in")}</Link>
+          {!inApp && <Link href="/login" className="text-sm font-semibold text-primary hover:underline dark:text-success">{tr("Log in")}</Link>}
           <ThemeToggle />
         </div>
       </header>
@@ -31,7 +41,7 @@ export function InfoPage({ title, intro, updated, englishOnly, children }: { tit
       </main>
       <footer className="border-t px-5 py-6">
         <LanguageSwitch className="mb-4" />
-        <InfoLinks />
+        {!inApp && <InfoLinks />}
         <p className="mt-3 text-center text-xs text-muted-foreground">© {new Date().getFullYear()} {SITE.operator ?? "Loop"}</p>
       </footer>
     </div>
@@ -39,7 +49,8 @@ export function InfoPage({ title, intro, updated, englishOnly, children }: { tit
 }
 
 /** "email us at …" with whatever contact details are set. */
-export function ContactLine() {
+export function ContactLine({ inApp = false }: { inApp?: boolean }) {
+  if (!SITE.email && inApp) return tr("our contact page");
   if (!SITE.email) return <Link href="/contact">{tr("our contact page")}</Link>;
   return <a href={`mailto:${SITE.email}`}>{SITE.email}</a>;
 }
