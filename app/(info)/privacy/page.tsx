@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ContactLine, InfoPage } from "@/components/info/info-page";
+import { ContactLine, InfoPage, PolicyLink } from "@/components/info/info-page";
+import { isInApp, type PolicyPageProps } from "@/lib/in-app";
 import { SITE } from "@/lib/site-info";
 
 export const metadata: Metadata = { title: "Loop – Privacy policy" };
 
-export default function PrivacyPage() {
+export default async function PrivacyPage(props: PolicyPageProps) {
+  const inApp = await isInApp(props);
   return (
-    <InfoPage title="Privacy policy" intro="What Loop keeps about you, why, and what you can do about it." updated englishOnly>
+    <InfoPage title="Privacy policy" intro="What Loop keeps about you, why, and what you can do about it." updated englishOnly inApp={inApp}>
       <p>
         Loop is run by {SITE.operator ?? "its maker"} (“we”). We collect only what Loop needs to work, we don’t show ads, and we never sell
         your data.
@@ -90,7 +92,7 @@ export default function PrivacyPage() {
       <ul>
         <li><strong>On the website:</strong> log in, then Settings → Account → Delete account.</li>
         <li><strong>In the phone app:</strong> More → your name → Delete account.</li>
-        <li><strong>If you can’t log in:</strong> write to <ContactLine /> from the email address of your account and ask us to delete it.</li>
+        <li><strong>If you can’t log in:</strong> write to <ContactLine inApp={inApp} /> from the email address of your account and ask us to delete it.</li>
       </ul>
       <p>
         This removes your account and everything in it: habits, history, notes, tasks, water, sleep, moods, money and settings. It can’t be
@@ -111,8 +113,8 @@ export default function PrivacyPage() {
 
       <h2>Contact and grievances</h2>
       <p>
-        For anything about your data, or to raise a grievance, write to <ContactLine />. We acknowledge within 2 working days and resolve
-        within 30 days. See also our <Link href="/terms">terms</Link>.
+        For anything about your data, or to raise a grievance, write to <ContactLine inApp={inApp} />. We acknowledge within 2 working days and resolve
+        within 30 days. See also our <PolicyLink href="/terms" inApp={inApp}>terms</PolicyLink>.
       </p>
     </InfoPage>
   );
