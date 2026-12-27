@@ -3,8 +3,8 @@
 //  - built app files (/_next/static, icons) are saved after first use; they never change once built
 //  - pages always come from the network; if that fails, the saved offline page is shown
 //  - the API (/api/...) is never touched, so data is always live and nothing personal is stored on the device
-// Bump VERSION to drop old saved files when these rules change.
-const VERSION = "v2";
+// Bump VERSION to drop old saved files when these rules, the icons or the offline page change.
+const VERSION = "v3";
 const STATIC = `loop-static-${VERSION}`;
 const PAGES = `loop-pages-${VERSION}`;
 const OFFLINE_URL = "/offline.html";

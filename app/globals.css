@@ -88,15 +88,28 @@ html[data-language-pending] body { visibility: hidden; }
   100% { transform: translateX(100%); }
 }
 
-/* The loading screen's ring turns once a beat, easing in and out, so it reads as a loop rather than a spinner. */
-@keyframes loop-turn {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
+/* The loading screen's mark writes itself once a beat: the line up into the loop, then down and out over it. */
+@keyframes loop-write-up {
+  0% { stroke-dashoffset: 1.1; }
+  35%, 100% { stroke-dashoffset: 0; }
 }
-.loop-turn {
-  transform-origin: 32px 32px;
-  animation: loop-turn 1.4s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+@keyframes loop-write-gap {
+  0%, 45% { opacity: 0; }
+  50%, 100% { opacity: 1; }
 }
+@keyframes loop-write-down {
+  0%, 25% { stroke-dashoffset: 1.1; }
+  70%, 100% { stroke-dashoffset: 0; }
+}
+@keyframes loop-write-fade {
+  0%, 88% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.loop-write { animation: loop-write-fade 1.8s linear infinite; }
+.loop-write path { animation: 1.8s ease-in-out infinite; }
+.loop-write path:nth-child(1) { stroke-dasharray: 1.05 2; animation-name: loop-write-up; }
+.loop-write path:nth-child(2) { animation-name: loop-write-gap; }
+.loop-write path:nth-child(3) { stroke-dasharray: 1.05 2; animation-name: loop-write-down; }
 
 /* Fade in after a short wait, so a fast load never flashes the loading screen. */
 @keyframes appear {
@@ -110,7 +123,7 @@ html[data-language-pending] body { visibility: hidden; }
 
 @media (prefers-reduced-motion: reduce) {
   .skeleton::after { display: none; }
-  .loop-turn { animation: none; }
+  .loop-write, .loop-write path { animation: none; }
   .appear-late { animation-duration: 1ms; }
 }
 
