@@ -58,15 +58,15 @@ export function HabitRow({ habit, onToggle, onAmount, onSkip, onNote, share, pas
         <p className={cn("text-base font-medium", (habit.done || rest) && "text-muted-foreground", habit.done && "line-through")}>{habit.name}</p>
         <p className="text-sm text-muted-foreground">
           {habit.skipped ? tr("Skipped") : [habit.time, detail(habit)].filter(Boolean).join(" · ") || tr("Any time")}
-          {/* phones: the streak goes here, on the second line, instead of taking width from the name */}
-          <span className={cn("whitespace-nowrap font-semibold sm:hidden", rest ? "text-muted-foreground" : "text-success")}> · {streakLabel(habit)}</span>
+          {/* phones, and tablets (where the sidebar takes the room): the streak goes here, on the second line, instead of taking width from the name */}
+          <span className={cn("whitespace-nowrap font-semibold sm:max-md:hidden xl:hidden", rest ? "text-muted-foreground" : "text-success")}> · {streakLabel(habit)}</span>
         </p>
         {habit.note && <p className="mt-0.5 line-clamp-2 whitespace-pre-line break-words text-sm italic text-foreground/80">{habit.note}</p>}
       </div>
       {/* on its own line under the name: next to it, a big amount leaves the name no width and pushes the row out of the card */}
       {counts && <AmountStepper name={habit.name} goal={habit.goal!} amount={habit.amount} onChange={(a) => onAmount!(habit.id, a)} className="order-1 basis-full pl-14 max-[359px]:pl-5 md:pl-28 lg:max-xl:pl-[60px]" />}
-      <StreakDots history={habit.history} className={cn("hidden sm:flex", habit.goal && "md:max-xl:hidden")} />
-      <p className={cn("hidden w-[100px] shrink-0 text-right text-sm font-semibold sm:block", rest ? "text-muted-foreground" : "text-success")}>{streakLabel(habit)}</p>
+      <StreakDots history={habit.history} className="hidden sm:max-md:flex xl:flex" />
+      <p className={cn("hidden w-[100px] shrink-0 text-right text-sm font-semibold sm:max-md:block xl:block", rest ? "text-muted-foreground" : "text-success")}>{streakLabel(habit)}</p>
       {/* phones: skip and note stack in one column, so the name keeps its width */}
       <div className="flex shrink-0 flex-col sm:flex-row">
         {onSkip && (habit.skipped || !habit.done) && (

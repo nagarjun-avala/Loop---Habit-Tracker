@@ -31,19 +31,19 @@ export function BreakRow({ habit, onSlip, onNote, today }: BreakRowProps) {
         icon={habit.icon}
         color={habit.slipped ? "red" : habit.color ?? "green"}
         breaking
-        className="max-[359px]:hidden"
+        className="max-[359px]:hidden lg:max-xl:hidden"
       />
       <div className="min-w-0 flex-1">
         <p className="text-base font-medium">{habit.name}</p>
         <p className="text-sm">
           <span className={cn("inline-block font-semibold", habit.slipped ? "text-red-700 dark:text-[#F08A70]" : "text-success")}>{status}</span>
-          {/* phones: the run goes here instead of its own column */}
-          <span className="inline-block text-muted-foreground sm:hidden">&nbsp;· {streakLabel(habit)}</span>
+          {/* phones, and tablets (where the sidebar takes the room): the run goes here instead of its own column */}
+          <span className="inline-block text-muted-foreground sm:max-md:hidden xl:hidden">&nbsp;· {streakLabel(habit)}</span>
         </p>
         {habit.note && <p className="mt-0.5 line-clamp-2 whitespace-pre-line break-words text-sm italic text-foreground/80">{habit.note}</p>}
       </div>
-      <StreakDots history={habit.history} slips className="hidden sm:flex" />
-      <p className={cn("hidden w-[110px] shrink-0 text-right text-sm font-semibold sm:block", habit.streak > 0 ? "text-success" : "text-muted-foreground")}>{streakLabel(habit)}</p>
+      <StreakDots history={habit.history} slips className="hidden sm:max-md:flex xl:flex" />
+      <p className={cn("hidden w-[110px] shrink-0 text-right text-sm font-semibold sm:max-md:block xl:block", habit.streak > 0 ? "text-success" : "text-muted-foreground")}>{streakLabel(habit)}</p>
       {habit.slipped ? (
         <Button variant="outline" className="min-h-9 shrink-0 px-3 text-sm" onClick={() => void onSlip(habit.id, false).catch(() => {})} aria-label={tr("Undo slip on {name}", { name: habit.name })}>
           {tr("Undo")}
