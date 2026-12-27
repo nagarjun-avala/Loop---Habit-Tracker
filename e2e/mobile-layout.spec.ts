@@ -174,7 +174,7 @@ for (const width of [320, 360, 390]) {
     test("Today: a streak never breaks across lines", async ({ signedIn: page }) => {
       await openToday(page);
       // an inline element is drawn as one box per piece of text; a break across lines would put the pieces at different heights
-      const lineCounts = await page.locator("li span.sm\\:hidden").evaluateAll((els) => els.map((e) => new Set([...e.getClientRects()].map((r) => Math.round(r.top))).size));
+      const lineCounts = await page.getByRole("listitem").getByText(/streak/i).locator("visible=true").evaluateAll((els) => els.map((e) => new Set([...e.getClientRects()].map((r) => Math.round(r.top))).size));
       expect(lineCounts.length).toBeGreaterThan(0);
       expect(Math.max(...lineCounts)).toBe(1);
     });
