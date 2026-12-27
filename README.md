@@ -82,7 +82,7 @@ then rebuild); prices and the policy date live in `lib/site-info.ts`. Have the w
 ## Installable app
 
 Loop can be installed from the browser (Chrome, Edge, Samsung Internet, Android Chrome, and Safari on iPhone/iPad via Share → Add to Home Screen).
-- `app/manifest.ts` (served as `/manifest.webmanifest`) and `public/icons/` (192, 512 and a maskable 512 cut from the ring mark).
+- `app/manifest.ts` (served as `/manifest.webmanifest`) and `public/icons/` (192, 512 and a maskable 512 cut from the mark, an L in one looping line).
 - `public/sw.js`: a hand-written service worker, registered only in production builds (`components/pwa/service-worker.tsx`), so dev and
   the e2e tests run without one. It saves built files (`/_next/static`, icons), always loads pages from the network and shows
   `public/offline.html` when that fails, and never touches `/api`. Bump `VERSION` in it when its rules change.
