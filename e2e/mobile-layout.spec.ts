@@ -41,6 +41,35 @@ for (const width of [320, 360, 390]) {
       }
     }
 
+    test("a count habit with a big goal fits the screen, and its amount can be typed", async ({ signedIn: page }) => {
+      await page.goto("/habits");
+      await page.getByRole("button", { name: "Add habit" }).click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByLabel("Habit name").fill("Evening walk");
+      await dialog.getByRole("switch", { name: "Count toward a goal" }).click();
+      await dialog.getByLabel("Daily goal").fill("10000");
+      await dialog.getByLabel("Unit (optional)").fill("steps");
+      await dialog.getByRole("button", { name: "Add habit" }).click();
+      await expect(dialog).toBeHidden();
+      await page.goto("/");
+      const amount = page.getByLabel("Amount for Evening walk");
+      const check = page.getByRole("checkbox", { name: /Evening walk/ });
+      await amount.fill("10000");
+      expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
+      expect(await amount.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+      // tapping the check box while still typing saves what was typed and leaves it done
+      await check.tap();
+      await expect(check).toHaveAttribute("aria-checked", "true");
+      await expect(amount).toHaveValue("10000");
+      const row = page.getByRole("listitem").filter({ hasText: "Evening walk" });
+      const more = (await page.getByRole("button", { name: "One more for Evening walk" }).boundingBox())!;
+      const card = (await row.boundingBox())!;
+      expect(more.x + more.width).toBeLessThanOrEqual(card.x + card.width);
+      // the name keeps its width: one line, not squeezed to nothing by the amount
+      const name = row.getByText("Evening walk", { exact: true });
+      expect((await name.boundingBox())!.height).toBeLessThan(30);
+    });
+
     test("shared habits fit the screen: Today, history, Settings, the dialog and an invite", async ({ signedIn: page, request }) => {
       await request.post("http://localhost:4000/__test/shared-seed", { data: {} });
       for (const [path, ready] of [["/", "Ravi did it"], ["/habits/h1", "With Ravi"], ["/settings", "With Ravi since 8 Nov 2026"], ["/join?token=good-token-0123456789abcdef", "Join Kiran"]] as const) {

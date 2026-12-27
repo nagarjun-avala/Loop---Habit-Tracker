@@ -45,8 +45,9 @@ const ICON_BUTTON =
 export function HabitRow({ habit, onToggle, onAmount, onSkip, onNote, share, past = false }: HabitRowProps) {
   // A rest day is shown in the quieter text colour. (Fading the whole row with opacity made the text fail contrast.)
   const rest = isRestDay(habit) || habit.skipped;
+  const counts = !!habit.goal && !!onAmount && !habit.skipped;
   return (
-    <li className={cn("flex items-center gap-x-3 border-b border-muted py-2.5 last:border-0 md:gap-x-4", share && "flex-wrap gap-y-1")}>
+    <li className={cn("flex items-center gap-x-3 border-b border-muted py-2.5 last:border-0 md:gap-x-4", (share || counts) && "flex-wrap gap-y-1")}>
       <HabitCheck
         checked={habit.done}
         label={habit.done ? tr("Mark {name} incomplete", { name: habit.name }) : tr("Mark {name} done", { name: habit.name })}
@@ -62,8 +63,9 @@ export function HabitRow({ habit, onToggle, onAmount, onSkip, onNote, share, pas
         </p>
         {habit.note && <p className="mt-0.5 line-clamp-2 whitespace-pre-line break-words text-sm italic text-foreground/80">{habit.note}</p>}
       </div>
-      {habit.goal && onAmount && !habit.skipped && <AmountStepper name={habit.name} goal={habit.goal} amount={habit.amount} onChange={(a) => onAmount(habit.id, a)} />}
-      <StreakDots history={habit.history} className={cn("hidden sm:flex", habit.goal && "lg:flex sm:hidden")} />
+      {/* on its own line under the name: next to it, a big amount leaves the name no width and pushes the row out of the card */}
+      {counts && <AmountStepper name={habit.name} goal={habit.goal!} amount={habit.amount} onChange={(a) => onAmount!(habit.id, a)} className="order-1 basis-full pl-14 max-[359px]:pl-5 md:pl-28 lg:max-xl:pl-[60px]" />}
+      <StreakDots history={habit.history} className={cn("hidden sm:flex", habit.goal && "md:max-xl:hidden")} />
       <p className={cn("hidden w-[100px] shrink-0 text-right text-sm font-semibold sm:block", rest ? "text-muted-foreground" : "text-success")}>{streakLabel(habit)}</p>
       {/* phones: skip and note stack in one column, so the name keeps its width */}
       <div className="flex shrink-0 flex-col sm:flex-row">
@@ -100,7 +102,7 @@ export function HabitRow({ habit, onToggle, onAmount, onSkip, onNote, share, pas
       </div>
       {/* on its own line under the row, in line with the name: the name column is too narrow for it on most screens */}
       {share && (
-        <div className="-mt-0.5 flex min-w-0 basis-full pl-14 md:pl-28 lg:max-xl:pl-[60px]">
+        <div className="-mt-0.5 flex min-w-0 basis-full order-1 pl-14 md:pl-28 lg:max-xl:pl-[60px]">
           <FriendChip share={share} past={past} />
         </div>
       )}
