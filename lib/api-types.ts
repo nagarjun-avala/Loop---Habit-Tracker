@@ -1,3 +1,4 @@
+import type { TimerDto } from "@/lib/habit-timer";
 import type { DaySummary, Goal, Schedule, TimeOfDay } from "./types";
 import type { HabitColor, HabitIcon } from "./habit-look";
 
@@ -20,6 +21,8 @@ export interface HabitDto {
   /** Missing from an API older than count goals. */
   goal?: Goal | null;
   amount?: number;
+  /** Timed habits: how far the day's timer is at the moment of the answer. Missing from an API older than timers. */
+  timer?: TimerDto | null;
   skipped?: boolean;
   /** Missing from an API older than notes. */
   note?: string | null;
