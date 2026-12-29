@@ -1,4 +1,4 @@
-import type { APIRequestContext, Page } from "@playwright/test";
+import type { APIRequestContext, Locator, Page } from "@playwright/test";
 import { checkbox, expect, openToday, test } from "./support/test";
 
 // Timed habits: "Read" (20 min) and "Practise guitar" (30 min, 12 already done), from the stand-in API's timed-seed.
@@ -10,6 +10,13 @@ const card = (page: Page) => page.getByRole("region", { name: "Timer" });
 async function pass(page: Page, request: APIRequestContext, seconds: number) {
   await request.post(`${MOCK}/__test/advance`, { data: { seconds } });
   await page.clock.fastForward(seconds * 1000);
+}
+
+/** Presses a timer's button and waits until the stand-in API has it: the clock must not jump on before that. */
+async function press(page: Page, button: Locator) {
+  const saved = page.waitForResponse((r) => r.url().includes("/timer/") && r.request().method() === "PUT");
+  await button.click();
+  await saved;
 }
 
 test.describe("habit timer", () => {
@@ -40,17 +47,17 @@ test.describe("habit timer", () => {
 
   test("Start counts down, Pause keeps the minutes, and the habit is ticked when the time is up", async ({ signedIn: page, request }) => {
     await openToday(page);
-    await page.getByRole("button", { name: "Start Read" }).click();
+    await press(page, page.getByRole("button", { name: "Start Read" }));
     await expect(row(page, "Read").getByRole("timer")).toHaveText(/^(20:00|19:5\d) left$/);
     await pass(page, request, 6 * 60);
-    await page.getByRole("button", { name: "Pause Read" }).click();
+    await press(page, page.getByRole("button", { name: "Pause Read" }));
     await expect(page.getByLabel("Minutes for Read")).toHaveValue("6");
     await pass(page, request, 10 * 60); // paused: nothing counts
     await page.reload();
     await expect(page.getByLabel("Minutes for Read")).toHaveValue("6");
     await expect(checkbox(page, "Read")).not.toBeChecked();
 
-    await page.getByRole("button", { name: "Start Read" }).click();
+    await press(page, page.getByRole("button", { name: "Start Read" }));
     await expect(row(page, "Read").getByRole("timer")).toHaveText(/^1[34]:\d\d left$/);
     await pass(page, request, 14 * 60 + 2);
     await expect(card(page)).toContainText("Time’s up: Read");
@@ -58,7 +65,7 @@ test.describe("habit timer", () => {
     await expect(checkbox(page, "Read")).toBeChecked();
 
     // five more minutes are added to the day, and the tick stays
-    await card(page).getByRole("button", { name: "5 more minutes" }).click();
+    await press(page, card(page).getByRole("button", { name: "5 more minutes" }));
     await expect(row(page, "Read").getByRole("timer")).toHaveText(/^(5:00|4:5\d) left$/);
     await expect(checkbox(page, "Read")).toBeChecked();
     await pass(page, request, 5 * 60 + 2);
@@ -69,10 +76,10 @@ test.describe("habit timer", () => {
 
   test("starting another habit pauses the first, and Undo goes back to it", async ({ signedIn: page, request }) => {
     await openToday(page);
-    await page.getByRole("button", { name: "Start Read" }).click();
+    await press(page, page.getByRole("button", { name: "Start Read" }));
     await expect(page.getByRole("button", { name: "Pause Read" })).toBeVisible();
     await pass(page, request, 7 * 60);
-    await page.getByRole("button", { name: "Start Practise guitar" }).click();
+    await press(page, page.getByRole("button", { name: "Start Practise guitar" }));
     await expect(page.getByText("Read is paused at 7 min.")).toBeVisible();
     await expect(page.getByLabel("Minutes for Read")).toHaveValue("7");
     await expect(row(page, "Practise guitar").getByRole("timer")).toHaveText(/^1[78]:\d\d left$/);
@@ -85,7 +92,7 @@ test.describe("habit timer", () => {
 
   test("the timer goes along to other pages, and the large one pauses, adds minutes and marks done", async ({ signedIn: page, request }) => {
     await openToday(page);
-    await page.getByRole("button", { name: "Start Read" }).click();
+    await press(page, page.getByRole("button", { name: "Start Read" }));
     await expect(page.getByRole("button", { name: "Pause Read" })).toBeVisible();
     await page.getByRole("link", { name: "Tasks" }).first().click();
     await expect(card(page)).toContainText("left");
@@ -128,7 +135,7 @@ test.describe("habit timer", () => {
   test("a timer that can't be saved goes back to how it was", async ({ signedIn: page, mock }) => {
     await openToday(page);
     await mock.configure({ failNext: [{ method: "PUT", match: "/timer/" }] });
-    await page.getByRole("button", { name: "Start Read" }).click();
+    await press(page, page.getByRole("button", { name: "Start Read" }));
     await expect(page.getByText("Couldn’t update that habit. Try again.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Start Read" })).toBeVisible();
   });
