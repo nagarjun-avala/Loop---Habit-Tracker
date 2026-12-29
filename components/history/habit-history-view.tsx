@@ -74,7 +74,7 @@ export function HabitHistoryView({ id }: { id: string }) {
   const prev = clamp(shiftMonth(month, -step));
   const next = clamp(shiftMonth(month, step));
   const monthTally = data.months.find((m) => m.month === month);
-  const amountText = (amount: number | undefined) => (goal && amount !== undefined ? ` · ${tr("{amount} in all", { amount: `${amount}${goal.unit ? ` ${goal.unit}` : ""}` })}` : "");
+  const amountText = (amount: number | undefined) => (goal && amount !== undefined ? ` · ${tr("{amount} in all", { amount: goalText({ ...goal, target: amount }) })}` : "");
 
   return (
     <div className="flex flex-col gap-6">

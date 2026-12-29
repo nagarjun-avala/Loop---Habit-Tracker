@@ -110,5 +110,23 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(dialog).toHaveCount(0);
       expect(await scan(page)).toEqual([]);
     });
+
+    test("the period card, its dialogs and Analytics with periods have no serious accessibility problems", async ({ signedIn: page, request }) => {
+      await request.post("http://localhost:4000/__test/period-seed", { data: {} });
+      await page.goto("/analytics?tab=period");
+      await expect(page.getByRole("region", { name: "What you noted" })).toBeVisible();
+      await fullyShown(page);
+      expect(await scan(page)).toEqual([]);
+      await page.goto("/?tab=period");
+      const card = page.getByTestId("period-card");
+      await card.getByRole("button", { name: "My period started" }).click();
+      await card.getByRole("button", { name: "Medium", exact: true }).click();
+      await card.getByRole("button", { name: "Cramps" }).click();
+      await fullyShown(page);
+      expect(await scan(page)).toEqual([]);
+      await card.getByRole("button", { name: "My period ended" }).click();
+      await expect(page.getByRole("dialog")).toHaveCSS("opacity", "1");
+      expect(await scan(page)).toEqual([]);
+    });
   });
 }

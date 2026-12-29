@@ -1,6 +1,5 @@
-# Runs the browser tests on every push and pull request. They use a stand-in API, so no database or server is needed.
-# The tests are split into parallel jobs: the phone layout tests in one, and the desktop tests in three shards.
-# Each job starts its own app and stand-in API, so the shards never share state.
+# Type check, lint, translations and the browser tests, on every pull request, all in one job so a pull request uses one runner.
+# The browser tests use a stand-in API, so no database or server is needed.
 name: Browser tests
 
 # Push runs only on the long-lived branches; work branches are tested by their pull request,
@@ -9,52 +8,67 @@ on:
   push:
     branches: [main, develop]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review] # the last one: a draft that is ready is tested again, then merged
+
+permissions:
+  contents: write # to merge into develop when everything passed
+  pull-requests: write
 
 jobs:
-  typecheck:
-    name: typecheck and lint
+  test:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false # the packages and tests get no access to the repository
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-      - run: npm ci || npm install
-      - run: npx tsc --noEmit
-      - run: npm run lint -- --max-warnings 0
-      - run: npm run i18n:check # every text exists in Hindi and Telugu
-
-  e2e:
-    name: e2e (${{ matrix.name }})
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false # let every part finish so one failure doesn't hide others
-      matrix:
-        include:
-          - { name: phone, project: phone, shard: "1/1" }
-          - { name: desktop 1 of 3, project: desktop, shard: "1/3" }
-          - { name: desktop 2 of 3, project: desktop, shard: "2/3" }
-          - { name: desktop 3 of 3, project: desktop, shard: "3/3" }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci || npm install
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e -- --project=${{ matrix.project }} --shard=${{ matrix.shard }}
-      - id: label
-        if: failure()
-        run: echo "slug=$(echo '${{ matrix.name }}' | tr ' ' '-')" >> "$GITHUB_OUTPUT"
+      - id: install
+        run: npm ci || npm install
+      # every check runs even when an earlier one failed, so one failure doesn't hide others
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npx tsc --noEmit
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run lint -- --max-warnings 0
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run i18n:check # every text exists in Hindi and Telugu
+      - id: browser
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npx playwright install --with-deps chromium
+      - id: e2e
+        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
+        run: npm run test:e2e # builds the app first, then runs the desktop and phone tests
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: ${{ !cancelled() && steps.e2e.outcome == 'failure' }}
         with:
-          name: playwright-report-${{ steps.label.outputs.slug }}
+          name: playwright-report
           path: |
             playwright-report
             test-results
           retention-days: 7
+      # Last, so it only runs when everything above passed. Pull requests into develop only, never main; keep one as a draft to hold it back.
+      # GitHub doesn't let this token merge a change to a workflow, and starts no new run on develop for a merge made with it.
+      - name: Merge into develop
+        if: >-
+          github.event_name == 'pull_request' && github.base_ref == 'develop' && !github.event.pull_request.draft
+          && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # it may have been merged, closed, pointed at another branch or pushed to while the tests ran
+          now=$(gh api "$PR" --jq '"\(.state) \(.base.ref) draft=\(.draft) \(.head.sha)"')
+          if [ "$now" != "open develop draft=false $SHA" ]; then
+            echo "::notice::Not merged: the pull request changed while the tests ran ($now)."
+            exit 0
+          fi
+          files=$(gh api --paginate "$PR/files?per_page=100" --jq '.[].filename')
+          if grep -q '^\.github/workflows/' <<< "$files"; then
+            echo "::notice::Not merged: it changes a workflow, so merge it by hand."
+            exit 0
+          fi
+          gh api -X PUT "$PR/merge" -f merge_method=merge -f sha="$SHA" --jq .message

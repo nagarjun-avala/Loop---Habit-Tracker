@@ -35,6 +35,7 @@ const extrasText = (e: NonNullable<ImportPreview["extras"]>) =>
     e.waterEntries && trn(e.waterEntries, "{n} drink", "{n} drinks", num(e.waterEntries)),
     e.sleepEntries && trn(e.sleepEntries, "{n} sleep", "{n} sleeps", num(e.sleepEntries)),
     e.moodEntries && trn(e.moodEntries, "{n} mood", "{n} moods", num(e.moodEntries)),
+    e.periodDays && trn(e.periodDays, "{n} period entry", "{n} period entries", num(e.periodDays)),
     e.moneyEntries && trn(e.moneyEntries, "{n} money entry", "{n} money entries", num(e.moneyEntries)),
     e.goals && trn(e.goals, "{n} savings goal", "{n} savings goals", num(e.goals)),
     e.pauses && trn(e.pauses, "{n} break", "{n} breaks", num(e.pauses)),
@@ -221,10 +222,10 @@ export function ImportDialog() {
             )}
             {preview && (
               <p className="mt-3 text-sm text-muted-foreground" aria-live="polite">
-                {included.length === 0 && !extras?.tasks && !extras?.waterEntries && !extras?.sleepEntries && !extras?.moodEntries && !extras?.moneyEntries && !extras?.goals
+                {included.length === 0 && !extras?.tasks && !extras?.waterEntries && !extras?.sleepEntries && !extras?.moodEntries && !extras?.periodDays && !extras?.moneyEntries && !extras?.goals
                   ? tr("Nothing to import. Tick at least one habit.")
                   : tr("{habits} with {days} will be imported.", { habits: habitCount(included.length), days: dayCount(days) })}
-                {extras && extras.tasks + extras.waterEntries + extras.sleepEntries + (extras.moodEntries ?? 0) + (extras.moneyEntries ?? 0) + (extras.goals ?? 0) + extras.pauses > 0 &&
+                {extras && extras.tasks + extras.waterEntries + extras.sleepEntries + (extras.moodEntries ?? 0) + (extras.periodDays ?? 0) + (extras.moneyEntries ?? 0) + (extras.goals ?? 0) + extras.pauses > 0 &&
 <> {tr("Also {list}.", { list: extrasText(extras) })}</>}
                 {dropped > 0 && <> {trn(dropped, "{n} row left out (future days, days before 2000 or unreadable dates).", "{n} rows left out (future days, days before 2000 or unreadable dates).", num(dropped))}</>}
               </p>
@@ -244,7 +245,7 @@ export function ImportDialog() {
               <DialogClose asChild>
                 <Button variant="outline" disabled={busy === "importing"}>{tr("Cancel")}</Button>
               </DialogClose>
-              <Button disabled={!preview || busy !== null || (included.length === 0 && !(extras && extras.tasks + extras.waterEntries + extras.sleepEntries + (extras.moodEntries ?? 0) + (extras.moneyEntries ?? 0) + (extras.goals ?? 0) + extras.pauses))} onClick={() => void run()}>
+              <Button disabled={!preview || busy !== null || (included.length === 0 && !(extras && extras.tasks + extras.waterEntries + extras.sleepEntries + (extras.moodEntries ?? 0) + (extras.periodDays ?? 0) + (extras.moneyEntries ?? 0) + (extras.goals ?? 0) + extras.pauses))} onClick={() => void run()}>
                 {busy === "importing" ? tr("Importing…") : included.length ? trn(included.length, "Import {n} habit", "Import {n} habits", num(included.length)) : tr("Import")}
               </Button>
             </>
@@ -268,6 +269,7 @@ function SummaryView({ summary: s }: { summary: ImportSummary }) {
     [tr("Drinks"), s.waterEntries],
     [tr("Sleeps"), s.sleepEntries],
     [tr("Moods"), s.moodEntries ?? 0],
+    [tr("Period entries"), s.periodDays ?? 0],
     [tr("Money entries"), s.moneyEntries ?? 0],
     [tr("Savings goals"), s.goals ?? 0],
     [tr("Breaks"), s.pauses],

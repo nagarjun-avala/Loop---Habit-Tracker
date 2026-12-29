@@ -13,8 +13,8 @@ export default defineConfig({
   testDir: "./e2e",
   timeout: 60_000,
   expect: { timeout: 10_000 },
-  // Each test resets the stand-in API, so tests don't depend on each other. fullyParallel lets CI shards split by test
-  // rather than by file, which keeps the parallel jobs evenly sized. Tests still run one at a time within a job.
+  // Each test resets the stand-in API, so tests don't depend on each other. fullyParallel lets --shard split by test
+  // rather than by file, which keeps the parts evenly sized. Tests still run one at a time.
   fullyParallel: true,
   workers: 1, // the stand-in API holds one shared state, reset before every test
   retries: process.env.CI ? 1 : 0,
@@ -26,6 +26,7 @@ export default defineConfig({
     timezoneId: "Asia/Kolkata",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
+    serviceWorkers: "block", // the built app would register one; the tests run without, so a saved file never hides a change
     launchOptions: chromium ? { executablePath: chromium } : {},
   },
   projects: [
@@ -34,7 +35,8 @@ export default defineConfig({
   ],
   webServer: [
     { command: "node e2e/mock-api/server.mjs", url: "http://localhost:4000/__test/config", reuseExistingServer: !process.env.CI, timeout: 30_000 },
-    // API_ORIGIN makes the app forward /api/v1 to the stand-in, exactly as it does to your real API in production
-    { command: "npm run dev", url: "http://localhost:3000/login", env: { API_ORIGIN: "http://localhost:4000", NEXT_PUBLIC_OPERATOR_NAME: "Test Operator", NEXT_PUBLIC_CONTACT_EMAIL: "hello@example.com", NEXT_PUBLIC_CONTACT_ADDRESS: "1 Test Street, Bengaluru, Karnataka 560001, India" }, reuseExistingServer: !process.env.CI, timeout: 180_000 },
+    // API_ORIGIN makes the app forward /api/v1 to the stand-in, exactly as it does to your real API in production.
+    // On GitHub the tests use the built app: all of them run in one job, and built pages open much faster than the dev server's.
+    { command: process.env.CI ? "npm run build && npm start" : "npm run dev", url: "http://localhost:3000/login", env: { API_ORIGIN: "http://localhost:4000", NEXT_PUBLIC_OPERATOR_NAME: "Test Operator", NEXT_PUBLIC_CONTACT_EMAIL: "hello@example.com", NEXT_PUBLIC_CONTACT_ADDRESS: "1 Test Street, Bengaluru, Karnataka 560001, India" }, reuseExistingServer: !process.env.CI, timeout: 300_000 },
   ],
 });

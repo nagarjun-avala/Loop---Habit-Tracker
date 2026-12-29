@@ -23,6 +23,7 @@ import { HabitAnalytics } from "./habit-analytics";
 import { HabitRateRow } from "./habit-rate-row";
 import { Heatmap } from "./heatmap";
 import { MoodAnalytics } from "./mood-analytics";
+import { PeriodAnalytics } from "./period-analytics";
 import { SleepAnalytics } from "./sleep-analytics";
 import { MoneyAnalytics } from "./money-analytics";
 import { WaterAnalytics } from "./water-analytics";
@@ -34,6 +35,7 @@ const HEATMAP_DAYS = 84;
 const TABS = [
   { id: "habits", label: msg("Habits") },
   { id: "mood", label: msg("Mood") },
+  { id: "period", label: msg("Period") },
   { id: "water", label: msg("Water") },
   { id: "sleep", label: msg("Sleep") },
   { id: "money", label: msg("Money") },
@@ -106,7 +108,7 @@ function HabitsPanel({ habits }: { habits: Habit[] }) {
 export function AnalyticsView() {
   const { habits } = useHabits();
   const { settings } = useSettings();
-  const tabs = TABS.filter((t) => t.id !== "mood" || settings.moodEnabled);
+  const tabs = TABS.filter((t) => (t.id !== "mood" || settings.moodEnabled) && (t.id !== "period" || settings.periodEnabled));
   const [tab, setTab] = useTab(tabs);
   const addButton = (
     <Button>
@@ -140,6 +142,7 @@ export function AnalyticsView() {
         )}
       </TabPanel>
       {settings.moodEnabled && <TabPanel id="mood" active={tab}><MoodAnalytics /></TabPanel>}
+      {settings.periodEnabled && <TabPanel id="period" active={tab}><PeriodAnalytics /></TabPanel>}
       <TabPanel id="water" active={tab}><WaterAnalytics /></TabPanel>
       <TabPanel id="sleep" active={tab}><SleepAnalytics /></TabPanel>
       <TabPanel id="money" active={tab}><MoneyAnalytics /></TabPanel>

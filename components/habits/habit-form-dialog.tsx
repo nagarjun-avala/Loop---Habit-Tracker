@@ -13,7 +13,9 @@ import { timedGroups } from "@/lib/constants";
 import { groupForTime, toInputTime } from "@/lib/time";
 import { DAILY } from "@/lib/schedule";
 import type { Habit, HabitKind, Schedule, TimedGroup } from "@/lib/types";
+import { MAX_TIMED_MINUTES } from "@/lib/habit-timer";
 import type { HabitColor, HabitIcon } from "@/lib/habit-look";
+import { MinutesPicker } from "./minutes-picker";
 import { LookPicker } from "./look-picker";
 import { ReminderTimes } from "./reminder-times";
 import { SchedulePicker } from "./schedule-picker";
@@ -26,6 +28,17 @@ const earliestCleanSince = (today: string) => `${Number(today.slice(0, 4)) - CLE
 const KIND_LABELS = msgs("Build a habit", "Break a habit");
 type KindLabel = (typeof KIND_LABELS)[number];
 const kindLabel = (k: HabitKind): KindLabel => (k === "break" ? "Break a habit" : "Build a habit");
+
+/** How a habit is done for the day: a tick, an amount ("8 glasses"), or minutes on a timer. */
+const GOAL_KINDS = msgs("Tick it off", "Count", "Time it");
+type GoalKind = (typeof GOAL_KINDS)[number];
+const goalKindOf = (h: Habit | undefined): GoalKind => (!h?.goal ? "Tick it off" : h.goal.timed ? "Time it" : "Count");
+
+/** The minutes to start from: a timed goal's, or a count goal's that was already in minutes ("10 minutes" becomes a timer as it is). */
+function minutesOf(h: Habit | undefined) {
+  if (!h?.goal || h.goal.target > MAX_TIMED_MINUTES) return null;
+  return h.goal.timed || /^(min|mins|minute|minutes|मिनट|నిమిషాలు|నిమిషం)$/i.test(h.goal.unit ?? "") ? h.goal.target : null;
+}
 
 interface HabitFormDialogProps {
   trigger: React.ReactNode;
@@ -48,10 +61,10 @@ export function HabitFormDialog({ trigger, habit }: HabitFormDialogProps) {
   // off = an "Anytime" habit: no time, no time of day, but it keeps its repeat settings
   const [hasTime, setHasTime] = React.useState(true);
   const [schedule, setSchedule] = React.useState<Schedule>(DAILY);
-  // on = a count habit ("8 glasses"): done once the day's amount reaches the goal
-  const [hasGoal, setHasGoal] = React.useState(false);
+  const [goalKind, setGoalKind] = React.useState<GoalKind>("Tick it off");
   const [target, setTarget] = React.useState("8");
   const [unit, setUnit] = React.useState("");
+  const [minutes, setMinutes] = React.useState("20");
   const [icon, setIcon] = React.useState<HabitIcon | null>(null);
   const [color, setColor] = React.useState<HabitColor | null>(null);
   const [remind, setRemind] = React.useState(false);
@@ -73,9 +86,10 @@ export function HabitFormDialog({ trigger, habit }: HabitFormDialogProps) {
       setTime(habit?.time ? toInputTime(habit.time) : "08:00");
       setGroup(habit && habit.group !== "Anytime" ? habit.group : "Morning");
       setSchedule(habit?.schedule ?? DAILY);
-      setHasGoal(!!habit?.goal);
-      setTarget(String(habit?.goal?.target ?? 8));
-      setUnit(habit?.goal?.unit ?? "");
+      setGoalKind(goalKindOf(habit));
+      setTarget(String((!habit?.goal?.timed && habit?.goal?.target) || 8));
+      setUnit((!habit?.goal?.timed && habit?.goal?.unit) || "");
+      setMinutes(String(minutesOf(habit) ?? 20));
       setIcon(habit?.icon ?? null);
       setColor(habit?.color ?? null);
       setRemind(!!habit?.reminders.length);
@@ -104,9 +118,11 @@ export function HabitFormDialog({ trigger, habit }: HabitFormDialogProps) {
     if (hasTime && !time) return setError(tr("Pick a time for this habit."));
     // an Anytime habit is sent without a time, in the Anytime group
     const timing = hasTime ? { group, time } : { group: "Anytime" as const, time: null };
-    const goalNumber = Number(target);
-    if (hasGoal && !(Number.isInteger(goalNumber) && goalNumber >= 1 && goalNumber <= 10_000)) return setGoalError(tr("Enter a whole number from 1 to 10,000."));
-    const goal = hasGoal ? { target: goalNumber, unit: unit.trim() || null } : null;
+    const timed = goalKind === "Time it";
+    const goalNumber = Number(timed ? minutes : target);
+    if (timed && !(Number.isInteger(goalNumber) && goalNumber >= 1 && goalNumber <= MAX_TIMED_MINUTES)) return setGoalError(tr("Enter whole minutes from 1 to {n}.", { n: MAX_TIMED_MINUTES }));
+    if (goalKind === "Count" && !(Number.isInteger(goalNumber) && goalNumber >= 1 && goalNumber <= 10_000)) return setGoalError(tr("Enter a whole number from 1 to 10,000."));
+    const goal = timed ? { target: goalNumber, unit: "minutes", timed } : goalKind === "Count" ? { target: goalNumber, unit: unit.trim() || null } : null;
     if (remind && reminders.some((t) => !t)) return setReminderError(tr("Fill in each reminder time, or remove it."));
     const reminderTimes = remind ? [...new Set(reminders)].sort() : [];
     setSubmitting(true);
@@ -217,14 +233,29 @@ export function HabitFormDialog({ trigger, habit }: HabitFormDialogProps) {
                   </Field>
               </>
             )}
-            <div className="flex items-center justify-between gap-4">
-              <div>
-                <p className="text-sm font-semibold">{tr("Count toward a goal")}</p>
-                <p className="text-sm text-muted-foreground">{hasGoal ? tr("Done once you reach the goal for the day.") : tr("Just done or not done.")}</p>
-              </div>
-              <Switch label={tr("Count toward a goal")} checked={hasGoal} onCheckedChange={setHasGoal} />
-            </div>
-            {hasGoal && (
+            <Field label={tr("Goal")}>
+              <SegmentedControl
+                label={tr("Goal")}
+                value={goalKind}
+                options={GOAL_KINDS}
+                onChange={(k) => {
+                  setGoalKind(k);
+                  setGoalError(undefined);
+                }}
+              />
+              {goalKind !== "Time it" && <p className="text-sm text-muted-foreground">{goalKind === "Count" ? tr("Done once you reach the goal for the day.") : tr("Just done or not done.")}</p>}
+            </Field>
+            {goalKind === "Time it" && (
+              <MinutesPicker
+                value={minutes}
+                error={goalError}
+                onChange={(m) => {
+                  setMinutes(m);
+                  setGoalError(undefined);
+                }}
+              />
+            )}
+            {goalKind === "Count" && (
               <div className="grid grid-cols-2 gap-3">
                 <Field label={tr("Daily goal")} htmlFor="habit-goal" error={goalError}>
                   <Input

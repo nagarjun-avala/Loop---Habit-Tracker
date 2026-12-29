@@ -1,4 +1,5 @@
 import type { DayStatus, HabitHistory } from "@/lib/api-types";
+import { goalText } from "@/lib/schedule";
 import { formatLongDate, monthGrid, weekdayLabels } from "@/lib/calendar";
 import type { Habit } from "@/lib/types";
 import { formatMonth } from "@/lib/format";
@@ -35,7 +36,7 @@ export function MonthCalendar({ month, days, weekStartsOn, goal, today, breaking
             <li
               key={date}
               data-status={status}
-              aria-label={`${formatLongDate(date)}: ${midSentence(tr(labels[status]))}${amount ? `, ${amount}${goal?.unit ? ` ${goal.unit}` : ""}` : ""}`}
+              aria-label={`${formatLongDate(date)}: ${midSentence(tr(labels[status]))}${amount ? `, ${goal ? goalText({ ...goal, target: amount }) : amount}` : ""}`}
               className={cn(
                 "flex h-11 flex-col items-center justify-center rounded-xl text-sm md:h-14",
                 STATUS_CLASS[status],

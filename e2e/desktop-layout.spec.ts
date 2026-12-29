@@ -84,3 +84,26 @@ for (const width of [1024, 1280, 1440, 1920]) {
     });
   });
 }
+
+// At tablet widths the sidebar is there but the room is not: the streak dots once ran over the habit names on Today.
+for (const width of [768, 820, 1024, 1180, 1280]) {
+  test.describe(`Today's habits at ${width}px`, () => {
+    test.use({ viewport: { width, height: 900 } });
+
+    test("every name has room and every row stays inside its card", async ({ signedIn: page, request }) => {
+      await request.post("http://localhost:4000/__test/habits-seed", { data: {} });
+      await request.post("http://localhost:4000/__test/break-seed", { data: {} });
+      await openToday(page);
+      await expect(page.getByText("No sugary drinks")).toBeVisible();
+      const rows = await page.locator("#panel-habits li").filter({ has: page.locator("p.text-base") }).evaluateAll((els) =>
+        els.map((li) => {
+          const name = li.querySelector("p.text-base")!;
+          return { name: name.textContent, lines: Math.round(name.getBoundingClientRect().height / 24), over: Math.max(li.scrollWidth - li.clientWidth, name.scrollWidth - name.clientWidth) };
+        })
+      );
+      expect(rows.length).toBeGreaterThan(8);
+      expect(rows.filter((r) => r.lines > 2 || r.over > 0)).toEqual([]);
+      expect(await sideways(page)).toBeLessThanOrEqual(0);
+    });
+  });
+}

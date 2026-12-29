@@ -41,6 +41,50 @@ for (const width of [320, 360, 390]) {
       }
     }
 
+    test("a count habit with a big goal fits the screen, and its amount can be typed", async ({ signedIn: page }) => {
+      await page.goto("/habits");
+      await page.getByRole("button", { name: "Add habit" }).click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByLabel("Habit name").fill("Evening walk");
+      await dialog.getByRole("radio", { name: "Count" }).click();
+      await dialog.getByLabel("Daily goal").fill("10000");
+      await dialog.getByLabel("Unit (optional)").fill("steps");
+      await dialog.getByRole("button", { name: "Add habit" }).click();
+      await expect(dialog).toBeHidden();
+      await page.goto("/");
+      const amount = page.getByLabel("Amount for Evening walk");
+      const check = page.getByRole("checkbox", { name: /Evening walk/ });
+      await amount.fill("10000");
+      expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
+      expect(await amount.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+      // tapping the check box while still typing saves what was typed and leaves it done
+      await check.tap();
+      await expect(check).toHaveAttribute("aria-checked", "true");
+      await expect(amount).toHaveValue("10000");
+      const row = page.getByRole("listitem").filter({ hasText: "Evening walk" });
+      const more = (await page.getByRole("button", { name: "One more for Evening walk" }).boundingBox())!;
+      const card = (await row.boundingBox())!;
+      expect(more.x + more.width).toBeLessThanOrEqual(card.x + card.width);
+      // the name keeps its width: one line, not squeezed to nothing by the amount
+      const name = row.getByText("Evening walk", { exact: true });
+      expect((await name.boundingBox())!.height).toBeLessThan(30);
+    });
+
+    test("a timed habit fits the screen, on Today, in the corner and large", async ({ signedIn: page, request }) => {
+      await request.post("http://localhost:4000/__test/timed-seed");
+      await page.goto("/");
+      await page.getByRole("button", { name: "Start Read" }).tap();
+      await expect(page.getByRole("button", { name: "Pause Read" })).toBeVisible();
+      expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
+      await page.goto("/tasks");
+      const card = page.getByRole("region", { name: "Timer" });
+      await expect(card).toBeVisible();
+      expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
+      await card.getByRole("button", { name: "Large timer" }).tap();
+      const dialog = page.getByRole("dialog", { name: "Read" });
+      expect(await dialog.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+    });
+
     test("shared habits fit the screen: Today, history, Settings, the dialog and an invite", async ({ signedIn: page, request }) => {
       await request.post("http://localhost:4000/__test/shared-seed", { data: {} });
       for (const [path, ready] of [["/", "Ravi did it"], ["/habits/h1", "With Ravi"], ["/settings", "With Ravi since 8 Nov 2026"], ["/join?token=good-token-0123456789abcdef", "Join Kiran"]] as const) {
@@ -145,7 +189,7 @@ for (const width of [320, 360, 390]) {
     test("Today: a streak never breaks across lines", async ({ signedIn: page }) => {
       await openToday(page);
       // an inline element is drawn as one box per piece of text; a break across lines would put the pieces at different heights
-      const lineCounts = await page.locator("li span.sm\\:hidden").evaluateAll((els) => els.map((e) => new Set([...e.getClientRects()].map((r) => Math.round(r.top))).size));
+      const lineCounts = await page.getByRole("listitem").getByText(/streak/i).locator("visible=true").evaluateAll((els) => els.map((e) => new Set([...e.getClientRects()].map((r) => Math.round(r.top))).size));
       expect(lineCounts.length).toBeGreaterThan(0);
       expect(Math.max(...lineCounts)).toBe(1);
     });
@@ -209,9 +253,9 @@ for (const width of [320, 360, 390]) {
     });
 
     test("Today and Analytics: every tab fits the screen, and the open one is fully in view", async ({ signedIn: page, request }) => {
-      for (const seed of ["water-seed", "money-seed", "tasks-seed", "sleep-seed", "mood-seed"]) await request.post(`http://localhost:4000/__test/${seed}`, { data: {} });
+      for (const seed of ["water-seed", "money-seed", "tasks-seed", "sleep-seed", "mood-seed", "period-seed"]) await request.post(`http://localhost:4000/__test/${seed}`, { data: {} });
       for (const path of ["/", "/analytics"]) {
-        for (const tab of ["mood", "water", "sleep", "money"]) {
+        for (const tab of ["mood", "period", "water", "sleep", "money"]) {
           await page.goto(`${path}?tab=${tab}`);
           await expect(page.locator(`#panel-${tab}`)).toBeVisible();
           await page.waitForLoadState("networkidle");
@@ -261,9 +305,9 @@ for (const language of ["hi", "te"] as const) {
       test.use({ viewport: { width, height: 740 } });
 
       test("every page and the longest form fit the screen", async ({ signedIn: page, request }) => {
-        for (const seed of ["water-seed", "money-seed", "goals-seed", "tasks-seed", "sleep-seed", "mood-seed", "review-seed", "shared-seed", "break-seed"]) await request.post(`http://localhost:4000/__test/${seed}`, { data: {} });
+        for (const seed of ["water-seed", "money-seed", "goals-seed", "tasks-seed", "sleep-seed", "mood-seed", "review-seed", "shared-seed", "break-seed", "period-seed"]) await request.post(`http://localhost:4000/__test/${seed}`, { data: {} });
         await page.context().request.patch("http://localhost:3000/api/v1/me", { data: { language } });
-        for (const path of ["/", "/tasks", "/money", "/money/goals", "/analytics", "/habits/h1", "/review", "/settings", "/habits"]) {
+        for (const path of ["/", "/tasks", "/money", "/money/goals", "/analytics", "/?tab=period", "/analytics?tab=period", "/habits/h1", "/review", "/settings", "/habits"]) {
           await page.goto(path);
           await expect(page.locator("html")).toHaveAttribute("lang", language);
           await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
