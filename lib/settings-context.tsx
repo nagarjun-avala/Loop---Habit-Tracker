@@ -19,6 +19,8 @@ export interface Settings {
   timeFormat: TimeFormat | null;
   /** Mood shows on Today and Analytics. */
   moodEnabled: boolean;
+  /** Period shows on Today and Analytics. Off until turned on in Settings, which saves it through /period. */
+  periodEnabled: boolean;
   /** "Your week" shows on Today at the start of a new week. */
   reviewOnToday: boolean;
   /** The weekly review by email. */
@@ -33,6 +35,8 @@ interface SettingsContextValue {
   status: LoadStatus;
   reload: () => Promise<void>;
   update: (patch: Editable) => void;
+  /** Period tracking was turned on or off (already saved). */
+  setPeriodEnabled: (on: boolean) => void;
   /** Save any edit still waiting for the typing pause right away (call before signing out). */
   flush: () => Promise<void>;
   /** This device's IANA time zone ("" until known). May differ from the account's when travelling or on a second device. */
@@ -41,7 +45,7 @@ interface SettingsContextValue {
   adoptDeviceTimezone: () => Promise<void>;
 }
 
-const DEFAULTS: Settings = { name: "", timezone: "Asia/Kolkata", reminderEnabled: true, reminderTime: "20:00", locale: "en-IN", timeFormat: null, moodEnabled: true, reviewOnToday: true, reviewEmail: false };
+const DEFAULTS: Settings = { name: "", timezone: "Asia/Kolkata", reminderEnabled: true, reminderTime: "20:00", locale: "en-IN", timeFormat: null, moodEnabled: true, periodEnabled: false, reviewOnToday: true, reviewEmail: false };
 const SettingsContext = React.createContext<SettingsContextValue | null>(null);
 
 const fromMe = (me: MeDto): Settings => ({
@@ -52,6 +56,7 @@ const fromMe = (me: MeDto): Settings => ({
   locale: regionOf(me.locale),
   timeFormat: me.timeFormat ?? null,
   moodEnabled: me.moodEnabled !== false,
+  periodEnabled: me.periodEnabled === true,
   reviewOnToday: me.reviewOnToday !== false,
   reviewEmail: me.reviewEmail === true,
 });
@@ -104,6 +109,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     [send]
   );
 
+  const setPeriodEnabled = React.useCallback((on: boolean) => setSettings((s) => ({ ...s, periodEnabled: on })), []);
   const flush = React.useCallback(() => send(), [send]);
 
   // Don't lose an edit made just before closing or reloading the tab, switching apps on a phone, or leaving the app.
@@ -129,8 +135,8 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   }, [deviceTimezone]);
 
   const value = React.useMemo(
-    () => ({ settings, status, reload, update, flush, deviceTimezone, adoptDeviceTimezone }),
-    [settings, status, reload, update, flush, deviceTimezone, adoptDeviceTimezone]
+    () => ({ settings, status, reload, update, setPeriodEnabled, flush, deviceTimezone, adoptDeviceTimezone }),
+    [settings, status, reload, update, setPeriodEnabled, flush, deviceTimezone, adoptDeviceTimezone]
   );
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
 }

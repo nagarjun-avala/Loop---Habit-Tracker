@@ -18,6 +18,7 @@ export function AboutContent() {
         <li>{tr("Habits to break: every day counts clean until you log a slip")}</li>
         <li>{tr("Tasks with repeats, water and sleep tracking")}</li>
         <li>{tr("A mood log that shows which habits go with your better days")}</li>
+        <li>{tr("Private period tracking, off until you turn it on")}</li>
         <li>{tr("Analytics for habits, mood, sleep and water")}</li>
         <li>{tr("Import from other apps, export everything as CSV or JSON, two-step sign-in")}</li>
       </ul>

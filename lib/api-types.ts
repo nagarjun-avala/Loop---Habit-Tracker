@@ -92,6 +92,8 @@ export interface MeDto {
   twoStepEnabled?: boolean;
   /** Mood shows on Today and Analytics. Missing (an older API) means on. */
   moodEnabled?: boolean;
+  /** Missing from an older API: off. */
+  periodEnabled?: boolean;
   /** "Your week" shows on Today at the start of a new week. Missing means on. */
   reviewOnToday?: boolean;
   /** The weekly review email. */
@@ -207,7 +209,7 @@ export interface ImportPreview {
   source: "loop-json" | "loop-csv" | "loop-habit-tracker" | "csv";
   habits: { key: number; name: string; kind: "build" | "break"; checkIns: number; skips: number; slips: number; notes: number; from: string | null; to: string | null; match: { id: string; name: string } | null }[];
   existing: { id: string; name: string; kind: "build" | "break" }[];
-  extras: { pauses: number; tasks: number; waterEntries: number; sleepEntries: number; moodEntries?: number; moneyEntries?: number; goals?: number };
+  extras: { pauses: number; tasks: number; waterEntries: number; sleepEntries: number; moodEntries?: number; periodDays?: number; moneyEntries?: number; goals?: number };
   dropped: { future: number; tooOld: number; unreadable: number };
 }
 
@@ -225,6 +227,8 @@ export interface ImportSummary {
   waterEntries: number;
   sleepEntries: number;
   moodEntries?: number;
+  /** Periods and days with something noted. */
+  periodDays?: number;
   moneyEntries?: number;
   goals?: number;
   alreadyThere: number;

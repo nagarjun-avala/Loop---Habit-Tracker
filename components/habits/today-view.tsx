@@ -27,6 +27,7 @@ import { HabitGroup } from "./habit-group";
 import { StatCard } from "./stat-card";
 import { WeekStrip } from "./week-strip";
 import { MoodCard } from "@/components/mood/mood-card";
+import { PeriodCard } from "@/components/period/period-card";
 import { WaterCard } from "@/components/water/water-card";
 import { SleepCard } from "@/components/sleep/sleep-card";
 import { MoneyCard } from "@/components/money/money-card";
@@ -41,6 +42,7 @@ const TABS = [
   { id: "habits", label: msg("Habits") },
   { id: "tasks", label: msg("Tasks") },
   { id: "mood", label: msg("Mood") },
+  { id: "period", label: msg("Period") },
   { id: "water", label: msg("Water") },
   { id: "sleep", label: msg("Sleep") },
   { id: "money", label: msg("Money") },
@@ -68,7 +70,7 @@ export function TodayView() {
   const { overdue, dueToday } = tasksLeft(tasks.open, tasks.today);
   // an earlier day's Tasks tab shows that day, so what's left today isn't counted on it
   const left = isPast ? 0 : overdue.length + dueToday.length;
-  const tabs = TABS.filter((t) => (t.id !== "mood" || settings.moodEnabled) && (t.id !== "money" || !isPast)).map((t) =>
+  const tabs = TABS.filter((t) => (t.id !== "mood" || settings.moodEnabled) && (t.id !== "period" || settings.periodEnabled) && (t.id !== "money" || !isPast)).map((t) =>
     t.id === "tasks" ? { ...t, count: { n: left, text: trn(left, "{n} task is still open", "{n} tasks are still open") } } : t
   );
   const [tab, setTab] = useTab(tabs);
@@ -181,6 +183,7 @@ export function TodayView() {
             {!isPast && <ComingUpCard />}
           </TabPanel>
           {settings.moodEnabled && <TabPanel id="mood" active={tab}>{today && <MoodCard key={date} date={date} today={today} />}</TabPanel>}
+          {settings.periodEnabled && <TabPanel id="period" active={tab}>{today && <PeriodCard key={date} date={date} />}</TabPanel>}
           <TabPanel id="water" active={tab}>{today && <WaterCard date={date} today={today} />}</TabPanel>
           <TabPanel id="sleep" active={tab}>{today && <SleepCard date={date} />}</TabPanel>
           {!isPast && <TabPanel id="money" active={tab}><MoneyCard /></TabPanel>}

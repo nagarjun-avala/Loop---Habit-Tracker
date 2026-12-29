@@ -19,6 +19,7 @@ export default async function PrivacyPage(props: PolicyPageProps) {
       <ul>
         <li><strong>Account:</strong> your email address, name (if you give one), a scrambled form of your password (never the password itself), time zone, region and settings.</li>
         <li><strong>What you add:</strong> habits, check-ins, notes, skips and breaks, slips, tasks, water and sleep entries, moods with their notes, the focus you write for a week, and which habits you share with whom. Moods are never shown to other people or put in emails.</li>
+        <li><strong>Period tracking, only if you turn it on:</strong> the first and last days of your periods, and any flow, symptoms and notes you add. We use them only to show them to you and to estimate your next date. The flow, symptoms and notes are encrypted before they are stored. They are never shown to other people, put in emails or used for ads. Turning tracking off hides them; Settings → Period → Delete period data removes them.</li>
         <li><strong>Money, if you use it:</strong> the expenses and income you enter (amount, category, date, how it was paid and any note), repeating entries, budgets, savings goals and your currency. Loop doesn’t connect to your bank. Your money entries are never shown to other people or put in emails.</li>
         <li><strong>Body details for the water target:</strong> weight, height, birth year, sex and climate (and, for the fuller calculator, things like usual temperature and altitude), only if you turn water tracking on. They are used only to suggest a target and are shown nowhere else.</li>
         <li><strong>Sign-in:</strong> the browsers and phones you are signed in on (how the browser or phone app describes itself, and when it was last used), and, if you turn on two-step sign-in, an encrypted key for your authenticator app.</li>
@@ -32,7 +33,7 @@ export default async function PrivacyPage(props: PolicyPageProps) {
         <li>To keep accounts safe: sign-in, two-step codes, limits on repeated attempts.</li>
         <li>To take payments for Loop Plus and send account emails (verification, password resets and Plus notices).</li>
       </ul>
-      <p>We use your data on the basis of your consent when you sign up, and you can withdraw it by deleting your account.</p>
+      <p>We use your data on the basis of your consent when you sign up, and you can withdraw it by deleting your account. Period tracking asks for its own consent when you turn it on, and you can withdraw that by deleting your period data in Settings.</p>
 
       <h2>Sharing a habit with a friend</h2>
       <p>
@@ -95,7 +96,7 @@ export default async function PrivacyPage(props: PolicyPageProps) {
         <li><strong>If you can’t log in:</strong> write to <ContactLine inApp={inApp} /> from the email address of your account and ask us to delete it.</li>
       </ul>
       <p>
-        This removes your account and everything in it: habits, history, notes, tasks, water, sleep, moods, money and settings. It can’t be
+        This removes your account and everything in it: habits, history, notes, tasks, water, sleep, moods, period data, money and settings. It can’t be
         undone, so export your data first if you want a copy. If you have Loop Plus, deleting your account also stops it, so you aren’t charged again.
       </p>
 
