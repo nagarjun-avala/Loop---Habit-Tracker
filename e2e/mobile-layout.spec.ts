@@ -238,9 +238,9 @@ for (const width of [320, 360, 390]) {
     });
 
     test("Today and Analytics: every tab fits the screen, and the open one is fully in view", async ({ signedIn: page, request }) => {
-      for (const seed of ["water-seed", "money-seed", "tasks-seed", "sleep-seed", "mood-seed"]) await request.post(`http://localhost:4000/__test/${seed}`, { data: {} });
+      for (const seed of ["water-seed", "money-seed", "tasks-seed", "sleep-seed", "mood-seed", "period-seed"]) await request.post(`http://localhost:4000/__test/${seed}`, { data: {} });
       for (const path of ["/", "/analytics"]) {
-        for (const tab of ["mood", "water", "sleep", "money"]) {
+        for (const tab of ["mood", "period", "water", "sleep", "money"]) {
           await page.goto(`${path}?tab=${tab}`);
           await expect(page.locator(`#panel-${tab}`)).toBeVisible();
           await page.waitForLoadState("networkidle");
@@ -290,9 +290,9 @@ for (const language of ["hi", "te"] as const) {
       test.use({ viewport: { width, height: 740 } });
 
       test("every page and the longest form fit the screen", async ({ signedIn: page, request }) => {
-        for (const seed of ["water-seed", "money-seed", "goals-seed", "tasks-seed", "sleep-seed", "mood-seed", "review-seed", "shared-seed", "break-seed"]) await request.post(`http://localhost:4000/__test/${seed}`, { data: {} });
+        for (const seed of ["water-seed", "money-seed", "goals-seed", "tasks-seed", "sleep-seed", "mood-seed", "review-seed", "shared-seed", "break-seed", "period-seed"]) await request.post(`http://localhost:4000/__test/${seed}`, { data: {} });
         await page.context().request.patch("http://localhost:3000/api/v1/me", { data: { language } });
-        for (const path of ["/", "/tasks", "/money", "/money/goals", "/analytics", "/habits/h1", "/review", "/settings", "/habits"]) {
+        for (const path of ["/", "/tasks", "/money", "/money/goals", "/analytics", "/?tab=period", "/analytics?tab=period", "/habits/h1", "/review", "/settings", "/habits"]) {
           await page.goto(path);
           await expect(page.locator("html")).toHaveAttribute("lang", language);
           await expect(page.getByRole("heading", { level: 1 })).toBeVisible();

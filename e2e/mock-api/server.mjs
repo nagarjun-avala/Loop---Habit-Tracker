@@ -4,6 +4,7 @@
 // Test controls live under /__test/*.
 import http from "node:http";
 import { randomBytes } from "node:crypto";
+import * as periodRules from "./period.mjs";
 
 const PORT = Number(process.env.MOCK_API_PORT ?? 4000);
 /** "Today" is fixed so tests are repeatable. 2026-11-22 is a Sunday, so a weekdays-only habit is on a rest day. */
@@ -281,7 +282,7 @@ function billingRoute(m, path, body, u) {
   return null;
 }
 
-const userDto = (u) => ({ id: u.id, email: u.email, emailVerified: u.emailVerified, pendingEmail: u.pendingEmail, name: u.name, timezone: u.timezone, locale: u.locale, language: u.language ?? null, weekStartsOn: u.weekStartsOn, reminderEnabled: u.reminderEnabled, reminderTime: u.reminderTime, timeFormat: u.timeFormat ?? null, moodEnabled: u.moodEnabled !== false, reviewOnToday: u.reviewOnToday !== false, reviewEmail: !!u.reviewEmail, twoStepEnabled: !!u.twoStep });
+const userDto = (u) => ({ id: u.id, email: u.email, emailVerified: u.emailVerified, pendingEmail: u.pendingEmail, name: u.name, timezone: u.timezone, locale: u.locale, language: u.language ?? null, weekStartsOn: u.weekStartsOn, reminderEnabled: u.reminderEnabled, reminderTime: u.reminderTime, timeFormat: u.timeFormat ?? null, moodEnabled: u.moodEnabled !== false, periodEnabled: u.periodEnabled === true, reviewOnToday: u.reviewOnToday !== false, reviewEmail: !!u.reviewEmail, twoStepEnabled: !!u.twoStep });
 
 // the parsed JSON body; the raw text rides along (not enumerable) for file uploads like import
 function readBody(req) { return new Promise((resolve) => { let b = ""; req.on("data", (c) => (b += c)); req.on("end", () => { let o = {}; try { o = b ? JSON.parse(b) : {}; } catch { o = {}; } if (!o || typeof o !== "object") o = {}; Object.defineProperty(o, "__raw", { value: b }); resolve(o); }); }); }
@@ -696,6 +697,66 @@ function seedSleep(u) {
   }
   sl.entries.push({ id: `s${S.nextId++}`, date: TODAY, kind: "Night", minutes: 450, start: "23:15", end: "06:45" });
   sl.entries.push({ id: `s${S.nextId++}`, date: TODAY, kind: "Nap", minutes: 45, start: null, end: null });
+}
+
+// ---------- period (the rules are in period.mjs) ----------
+const PERIOD_EARLIEST = addDays(TODAY, -365);
+const periodOf = (u) => (u.period ??= { settings: null, periods: [], days: [] });
+function periodOverview(u) {
+  const { settings, periods, days } = periodOf(u), r = periodRules;
+  if (!settings) return { enabled: false, today: TODAY, earliest: PERIOD_EARLIEST, settings: null };
+  return {
+    enabled: u.periodEnabled === true, today: TODAY, earliest: PERIOD_EARLIEST, settings,
+    periods: periods.map((p) => ({ ...p, lastDay: r.lastDayOf(p, TODAY) })), days, askEnd: r.needsEnd(periods, TODAY)?.start ?? null,
+    usualCycle: r.usualCycle(periods, TODAY, settings), usualPeriod: r.usualPeriod(periods, settings), next: settings.predict ? r.nextPeriod(periods, TODAY, settings) : null,
+    doctor: r.doctorReason(periods, TODAY, settings.predict), cycles: r.cyclesOf(periods, TODAY).slice(0, 13), noted: r.symptomsNoted(periods, days, TODAY), flowByDay: r.flowByDay(periods, days, TODAY),
+  };
+}
+function periodRoute(u, what, m, body) {
+  const r = periodRules, d = periodOf(u);
+  const check = (date) => {
+    if (date > TODAY) throw new HttpError(400, "FUTURE_DATE", "That day hasn’t happened yet.");
+    if (date < PERIOD_EARLIEST) throw new HttpError(400, "TOO_OLD", "Days can be added up to a year back.");
+  };
+  if (what === "" && m === "GET") return periodOverview(u);
+  if (what === "" && m === "DELETE") { u.period = undefined; u.periodEnabled = false; return periodOverview(u); }
+  if (what === "/setup" && m === "POST") {
+    if (body.agree !== true) throw bad("Agree first to turn this on");
+    if (body.lastStart) check(body.lastStart);
+    d.settings = { cycleLength: body.cycleLength ?? null, periodLength: body.periodLength ?? null, predict: true, remind: false };
+    if (body.lastStart) d.periods = r.startPeriod(d.periods, body.lastStart, TODAY, body.periodLength ?? r.DEFAULT_PERIOD);
+    u.periodEnabled = true;
+    return periodOverview(u);
+  }
+  if (!d.settings) throw new HttpError(409, "PERIOD_NOT_SET_UP", "Turn on period tracking in Settings first.");
+  if (what === "/settings" && m === "PATCH") { const { enabled, ...rest } = body; Object.assign(d.settings, rest); if (enabled !== undefined) u.periodEnabled = enabled; return periodOverview(u); }
+  check(body.date);
+  if (what === "/start" && m === "POST") d.periods = r.startPeriod(d.periods, body.date, TODAY, r.usualPeriod(d.periods, d.settings).days);
+  else if (what === "/end" && m === "POST") d.periods = r.endPeriod(d.periods, body.date, TODAY);
+  else if (what === "/remove" && m === "POST") d.periods = r.removePeriod(d.periods, body.date);
+  else if (what === "/day" && m === "PUT") {
+    d.periods = r.setPeriodDay(d.periods, body.date, body.period, TODAY);
+    d.days = d.days.filter((x) => x.date !== body.date);
+    const n = { date: body.date, flow: body.period ? (body.flow ?? null) : null, symptoms: body.symptoms ?? [], note: body.note || null };
+    if (n.flow || n.symptoms.length || n.note) d.days.push(n);
+  } else throw new HttpError(404, "NOT_FOUND", "Not found");
+  d.days = d.days.map((x) => (r.periodOn(d.periods, x.date, TODAY) ? x : { ...x, flow: null })).filter((x) => x.flow || x.symptoms.length || x.note);
+  return periodOverview(u);
+}
+/** Test control: six periods with notes, turned on. `shift` moves them back (a late one); `now` adds one that started that many days ago; `empty` has none. */
+function seedPeriod(u, { shift = 0, now = null, empty = false } = {}) {
+  const at = (n) => addDays(TODAY, -n - shift);
+  const periods = empty ? [] : [[167, 5], [139, 5], [110, 4], [83, 5], [54, 6], [25, 5]].map(([n, len]) => ({ start: at(n), end: at(n - len + 1) }));
+  const days = [];
+  for (const [i, p] of periods.entries()) {
+    const flows = ["medium", "heavy", "medium", "light", "light", "spots"];
+    for (let k = 0, d = p.start; d <= p.end; k++, d = addDays(d, 1)) days.push({ date: d, flow: flows[k], symptoms: k < 2 ? ["cramps"] : [], note: null });
+    if (i > 1) days.push({ date: addDays(p.start, -3), flow: null, symptoms: ["tired", ...(i > 2 ? ["bloated"] : [])], note: null });
+    if (i === 3) days.push({ date: addDays(p.start, 12), flow: null, symptoms: ["headache"], note: null });
+  }
+  if (now !== null) periods.push({ start: addDays(TODAY, -now), end: null });
+  u.period = { settings: { cycleLength: null, periodLength: null, predict: true, remind: false }, periods, days };
+  u.periodEnabled = true;
 }
 
 // ---------- mood (a copy of loop-server src/lib/mood.ts) ----------
@@ -1554,6 +1615,8 @@ async function route(req, res, url, user) {
   if (path.startsWith("/api/v1/shared") || path.startsWith("/api/v1/share-invites")) { const out = sharedRoute(m, path, q, body, need); if (out) return out; }
   if (path === "/__test/habits-seed") { const u = S.users.get("demo@loop.local"); seedHabits(u); return [200, { ok: true }]; }
   if (path === "/__test/sleep-seed") { const u = S.users.get("demo@loop.local"); seedSleep(u); return [200, { ok: true }]; }
+  if (path === "/__test/period-seed") { seedPeriod(S.users.get("demo@loop.local"), body); return [200, { ok: true }]; }
+  if ((r = /^\/api\/v1\/period(\/\w+)?$/.exec(path))) return [200, periodRoute(need(), r[1] ?? "", m, body)];
   if (path === "/__test/mood-seed") { seedMood(S.users.get("demo@loop.local"), body); return [200, { ok: true }]; }
   if (path === "/api/v1/mood" && m === "GET") return [200, moodDay(need(), q.get("date") ?? TODAY)];
   if (path === "/api/v1/mood/entries" && m === "POST") {

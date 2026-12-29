@@ -6,6 +6,7 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { SectionCard } from "@/components/ui/section-card";
 import { MoodSetting } from "./mood-setting";
+import { PeriodSetting } from "./period-setting";
 import { MoneySetting } from "./money-setting";
 import { Switch } from "@/components/ui/switch";
 import { PageHeader } from "@/components/layout/page-header";
@@ -67,6 +68,10 @@ export function SettingsView() {
 
         <SectionCard title={tr("Mood")} description={tr("Never shown to other people, and never put in emails.")} className="lg:col-span-2">
           <MoodSetting />
+        </SectionCard>
+
+        <SectionCard id="period" title={tr("Period")} description={tr("Off until you turn it on. Never shown to other people, and never put in emails.")} className="scroll-mt-24 lg:col-span-2">
+          <PeriodSetting />
         </SectionCard>
 
         <SectionCard id="money" title={tr("Money")} description={tr("The currency for expenses and income, and the categories you pick from.")} className="scroll-mt-24 lg:col-span-2">
