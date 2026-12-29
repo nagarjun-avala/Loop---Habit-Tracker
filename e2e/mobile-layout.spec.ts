@@ -46,7 +46,7 @@ for (const width of [320, 360, 390]) {
       await page.getByRole("button", { name: "Add habit" }).click();
       const dialog = page.getByRole("dialog");
       await dialog.getByLabel("Habit name").fill("Evening walk");
-      await dialog.getByRole("switch", { name: "Count toward a goal" }).click();
+      await dialog.getByRole("radio", { name: "Count" }).click();
       await dialog.getByLabel("Daily goal").fill("10000");
       await dialog.getByLabel("Unit (optional)").fill("steps");
       await dialog.getByRole("button", { name: "Add habit" }).click();
@@ -68,6 +68,21 @@ for (const width of [320, 360, 390]) {
       // the name keeps its width: one line, not squeezed to nothing by the amount
       const name = row.getByText("Evening walk", { exact: true });
       expect((await name.boundingBox())!.height).toBeLessThan(30);
+    });
+
+    test("a timed habit fits the screen, on Today, in the corner and large", async ({ signedIn: page, request }) => {
+      await request.post("http://localhost:4000/__test/timed-seed");
+      await page.goto("/");
+      await page.getByRole("button", { name: "Start Read" }).tap();
+      await expect(page.getByRole("button", { name: "Pause Read" })).toBeVisible();
+      expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
+      await page.goto("/tasks");
+      const card = page.getByRole("region", { name: "Timer" });
+      await expect(card).toBeVisible();
+      expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
+      await card.getByRole("button", { name: "Large timer" }).tap();
+      const dialog = page.getByRole("dialog", { name: "Read" });
+      expect(await dialog.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
     });
 
     test("shared habits fit the screen: Today, history, Settings, the dialog and an invite", async ({ signedIn: page, request }) => {

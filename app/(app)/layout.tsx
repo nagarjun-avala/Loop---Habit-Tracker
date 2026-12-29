@@ -1,5 +1,6 @@
 import { AuthGate } from "@/components/auth/auth-gate";
 import { AppShell } from "@/components/layout/app-shell";
+import { TimerProvider } from "@/components/timer/timer-provider";
 import { HabitsProvider } from "@/lib/habits-context";
 import { SettingsProvider } from "@/lib/settings-context";
 import { SharedProvider } from "@/lib/shared-context";
@@ -14,7 +15,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <HabitsProvider>
           <SharedProvider>
             <TasksProvider>
-              <AppShell>{children}</AppShell>
+              <TimerProvider>
+                <AppShell>{children}</AppShell>
+              </TimerProvider>
             </TasksProvider>
           </SharedProvider>
         </HabitsProvider>

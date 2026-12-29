@@ -1,3 +1,4 @@
+import type { HabitTimer } from "@/lib/habit-timer";
 import type { HabitColor, HabitIcon } from "./habit-look";
 import type { RepeatRule, TaskRepeat } from "./repeat";
 
@@ -16,6 +17,8 @@ export type Schedule = { type: "daily" } | { type: "days"; days: number[] } | { 
 export interface Goal {
   target: number;
   unit: string | null;
+  /** Timed: the target is minutes, counted by a timer (lib/habit-timer.ts). */
+  timed?: boolean;
 }
 
 export interface Habit {
@@ -42,6 +45,8 @@ export interface Habit {
   goal: Goal | null;
   /** Count habits: how far the day shown got. */
   amount: number;
+  /** Timed habits: the day's timer, or null when it was never started (or the day was set by hand). */
+  timer: HabitTimer | null;
   /** Skipped on the day shown (on its own, or during a break): not expected, and not a miss. */
   skipped: boolean;
   /** A note on the day shown, or null. */

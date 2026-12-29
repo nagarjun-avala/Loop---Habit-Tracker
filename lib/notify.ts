@@ -2,21 +2,27 @@
 
 import * as React from "react";
 
-let message: string | null = null;
+/** A button in the message, such as Undo. */
+export interface NoticeAction {
+  label: string;
+  run: () => void;
+}
+
+let notice: { message: string; action?: NoticeAction } | null = null;
 let timer: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
-/** Show a short error message to the user (auto-dismisses). */
-export function notify(msg: string) {
-  message = msg;
+/** Show a short message to the user (auto-dismisses), with a button if there is something to do about it. */
+export function notify(message: string, action?: NoticeAction) {
+  notice = { message, action };
   emit();
   clearTimeout(timer);
-  timer = setTimeout(dismissNotice, 5000);
+  timer = setTimeout(dismissNotice, action ? 8000 : 5000);
 }
 
 export function dismissNotice() {
-  message = null;
+  notice = null;
   emit();
 }
 
@@ -26,7 +32,7 @@ export function useNotice() {
       listeners.add(cb);
       return () => listeners.delete(cb);
     },
-    () => message,
+    () => notice,
     () => null
   );
 }
