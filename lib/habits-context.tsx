@@ -6,6 +6,7 @@ import type { HabitDto } from "@/lib/api-types";
 import type { HabitColor, HabitIcon } from "@/lib/habit-look";
 import { notify } from "@/lib/notify";
 import { useSettings, type LoadStatus } from "@/lib/settings-context";
+import { hasEnded, paused, secondsOf, started, withTimer, type HabitTimer } from "@/lib/habit-timer";
 import { habitFromDto, skippedOptimistically, slippedOptimistically, toggledOptimistically, withAmount } from "@/lib/habit-mapper";
 import { parseDisplayTime } from "@/lib/time";
 import type { Goal, Habit, HabitKind, Schedule, TimeOfDay } from "@/lib/types";
@@ -47,6 +48,10 @@ interface HabitsContextValue {
   setSlip: (id: string, slipped: boolean, note?: string) => Promise<void>;
   /** Count habits: set how far today got. */
   setAmount: (id: string, amount: number) => Promise<void>;
+  /** Timed habits: start, pause or lengthen the timer of `date` (today unless given). Starting one pauses the one that runs. */
+  setTimer: (id: string, timer: HabitTimer, date?: string) => Promise<void>;
+  /** Yesterday's habit whose timer was still running at midnight. Its minutes count for the day it was started. */
+  overnight: { habit: Habit; date: string } | null;
   /** Put a note on today (empty text removes it). Rejects on failure so the editor can stay open. */
   setNote: (id: string, text: string) => Promise<void>;
   addHabit: (input: NewHabit) => Promise<void>;
@@ -78,6 +83,11 @@ function localDay(timeZone: string) {
   }
 }
 
+/** Timers run past midnight at most this far into the next day. */
+const OVERNIGHT_HOURS = 12;
+
+const dayBefore = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+
 /** How often an open tab checks whether midnight has passed. */
 const DAY_CHECK_MS = 60_000;
 
@@ -96,6 +106,8 @@ export function HabitsProvider({ children }: { children: React.ReactNode }) {
   const timeZoneRef = React.useRef(settings.timezone);
   timeZoneRef.current = settings.timezone;
   const inFlight = React.useRef(new Set<string>());
+  // +/- taps can overlap: each sends the absolute amount, and only the newest answer is applied
+  const amountSeq = React.useRef(new Map<string, number>());
   const bump = () => setVersion((v) => v + 1);
 
   const refresh = React.useCallback(async () => {
@@ -160,6 +172,7 @@ export function HabitsProvider({ children }: { children: React.ReactNode }) {
     if (!before || inFlight.current.has(id)) return;
     inFlight.current.add(id);
 
+    amountSeq.current.set(id, (amountSeq.current.get(id) ?? 0) + 1); // an amount or timer answer still on its way is older than this
     const next = !before.done;
     // the day on screen, not the server's "today": if midnight just passed, the tap still applies to the day the user sees
     const day = todayRef.current || "today";
@@ -180,6 +193,7 @@ export function HabitsProvider({ children }: { children: React.ReactNode }) {
     const before = habitsRef.current.find((h) => h.id === id);
     if (!before || inFlight.current.has(id)) return;
     inFlight.current.add(id);
+    amountSeq.current.set(id, (amountSeq.current.get(id) ?? 0) + 1);
     const skip = !before.skipped;
     const day = todayRef.current || "today";
     setHabits((hs) => hs.map((h) => (h.id === id ? skippedOptimistically(h, skip) : h)));
@@ -216,8 +230,6 @@ export function HabitsProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  // +/- taps can overlap: each sends the absolute amount, and only the newest answer is applied
-  const amountSeq = React.useRef(new Map<string, number>());
   const setAmount = React.useCallback(async (id: string, amount: number) => {
     const before = habitsRef.current.find((h) => h.id === id);
     if (!before?.goal || inFlight.current.has(id)) return;
@@ -234,6 +246,69 @@ export function HabitsProvider({ children }: { children: React.ReactNode }) {
       notify(tr("Couldn’t update that habit. Try again."));
     }
   }, []);
+
+  const [overnight, setOvernight] = React.useState<{ habit: Habit; date: string } | null>(null);
+  const overnightRef = React.useRef(overnight);
+  overnightRef.current = overnight;
+
+  // just after midnight, a timer started yesterday may still be running: today's list doesn't have it
+  const hasTimed = habits.some((h) => h.goal?.timed);
+  React.useEffect(() => {
+    setOvernight(null);
+    if (!today || !hasTimed || new Date().getHours() >= OVERNIGHT_HOURS) return;
+    let cancelled = false;
+    const date = dayBefore(today);
+    api
+      .get<{ habits: HabitDto[] }>(`/habits?date=${date}`)
+      .then((r) => {
+        const habit = r.habits.map(habitFromDto).find((h) => h.timer?.running);
+        if (!cancelled && habit) setOvernight({ habit, date });
+      })
+      .catch(() => {}); // it keeps running on the server either way
+    return () => {
+      cancelled = true;
+    };
+  }, [today, hasTimed]);
+
+  const setTimerRef = React.useRef<HabitsContextValue["setTimer"] | null>(null);
+  const setTimer = React.useCallback(async (id: string, timer: HabitTimer, date?: string) => {
+    const day = date ?? todayRef.current;
+    const find = (of: string, on: string) => (on === todayRef.current ? habitsRef.current.find((h) => h.id === of) : overnightRef.current?.date === on && overnightRef.current.habit.id === of ? overnightRef.current.habit : undefined);
+    const patch = (of: string, on: string, fn: (h: Habit) => Habit) => {
+      if (on === todayRef.current) setHabits((hs) => hs.map((h) => (h.id === of ? fn(h) : h)));
+      else setOvernight((o) => (o && o.date === on && o.habit.id === of ? { ...o, habit: fn(o.habit) } : o));
+    };
+    const before = find(id, day);
+    if (!before?.goal || inFlight.current.has(id)) return;
+    const seq = (amountSeq.current.get(id) ?? 0) + 1;
+    amountSeq.current.set(id, seq);
+
+    // one timer at a time: the server pauses the other one too
+    const all = [...habitsRef.current.map((habit) => ({ habit, date: todayRef.current })), ...(overnightRef.current ? [overnightRef.current] : [])];
+    const other = timer.running ? all.find((o) => !(o.habit.id === id && o.date === day) && o.habit.timer?.running && !hasEnded(o.habit.timer)) : undefined;
+    if (other) patch(other.habit.id, other.date, (h) => (h.timer ? withTimer(h, paused(h.timer)) : h));
+    patch(id, day, (h) => withTimer(h, timer));
+    try {
+      const { running, seconds, target } = timer;
+      const dto = await api.put<HabitDto>(`/habits/${id}/timer/${day || "today"}`, { running, seconds, target, agoMs: Math.max(0, Date.now() - timer.at) });
+      if (amountSeq.current.get(id) === seq) patch(id, day, () => habitFromDto(dto));
+      if (other) {
+        notify(tr("{name} is paused at {n} min.", { name: other.habit.name, n: Math.floor(secondsOf(other.habit.timer!) / 60) }), {
+          label: tr("Undo"),
+          run: () => {
+            const back = find(other.habit.id, other.date);
+            if (back) void setTimerRef.current?.(other.habit.id, started(back), other.date);
+          },
+        });
+      }
+      bump();
+    } catch {
+      if (amountSeq.current.get(id) === seq) patch(id, day, () => before);
+      if (other) patch(other.habit.id, other.date, () => other.habit);
+      notify(tr("Couldn’t update that habit. Try again."));
+    }
+  }, []);
+  setTimerRef.current = setTimer;
 
   const setNote = React.useCallback(async (id: string, text: string) => {
     const day = todayRef.current || "today";
@@ -299,8 +374,8 @@ export function HabitsProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = React.useMemo(
-    () => ({ habits, today, status, version, refresh, syncToday, toggleHabit, toggleSkip, setSlip, setAmount, setNote, addHabit, updateHabit, deleteHabit, restoreHabit, reorderGroup }),
-    [habits, today, status, version, refresh, syncToday, toggleHabit, toggleSkip, setSlip, setAmount, setNote, addHabit, updateHabit, deleteHabit, restoreHabit, reorderGroup]
+    () => ({ habits, today, status, version, refresh, syncToday, toggleHabit, toggleSkip, setSlip, setAmount, setTimer, overnight, setNote, addHabit, updateHabit, deleteHabit, restoreHabit, reorderGroup }),
+    [habits, today, status, version, refresh, syncToday, toggleHabit, toggleSkip, setSlip, setAmount, setTimer, overnight, setNote, addHabit, updateHabit, deleteHabit, restoreHabit, reorderGroup]
   );
   return <HabitsContext.Provider value={value}>{children}</HabitsContext.Provider>;
 }

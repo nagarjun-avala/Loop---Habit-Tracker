@@ -24,8 +24,11 @@ export function describeSchedule(s: Schedule): string {
   return [...s.days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => dayName(d)).join(", "); // Monday first
 }
 
-/** A count habit's goal: "8 glasses", or just "8". */
-export const goalText = (g: { target: number; unit?: string | null }) => `${g.target}${g.unit ? ` ${g.unit}` : ""}`;
+/** What a goal is counted in: "glasses", "min" for a timed one, or nothing. */
+export const unitText = (g: { unit?: string | null; timed?: boolean }) => (g.timed ? tr("min") : (g.unit ?? ""));
+
+/** A goal: "8 glasses", "20 min", or just "8". */
+export const goalText = (g: { target: number | string; unit?: string | null; timed?: boolean }) => [g.target, unitText(g)].filter(Boolean).join(" ");
 
 /** "12 day streak" / "3 week streak" / "No streak". A custom habit counts its own days in a row: "4 in a row". */
 export const streakLabel = (h: Pick<Habit, "streak" | "streakUnit"> & { schedule?: Schedule; kind?: Habit["kind"] }) =>

@@ -10,6 +10,7 @@ import { HabitAnalyticsSkeleton } from "@/components/skeletons/blocks";
 import type { HabitRef, HabitStats } from "@/lib/api-types";
 import { useAuth } from "@/lib/auth-context";
 import { formatShortDate } from "@/lib/calendar";
+import { unitText } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
 import { PlusTag } from "@/components/ui/plus-tag";
 import { PlusNote } from "./plus-note";
@@ -338,7 +339,7 @@ function CountHabits({ list }: { list: HabitStats["countHabits"] }) {
     <Panel title={tr("Count habits")} caption={tr("Average amount on days the habit counted, and how often the goal was reached")} className="mt-4">
       <ul className="mt-2" aria-label={tr("Count habits")}>
         {list.map((c) => {
-          const unit = c.goalUnit ?? "";
+          const unit = unitText({ unit: c.goalUnit, timed: c.goalUnit === "minutes" });
           return (
             <li
               key={c.id}

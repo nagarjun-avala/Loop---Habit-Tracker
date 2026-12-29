@@ -1,6 +1,7 @@
 import type { HabitDto } from "@/lib/api-types";
 import { colorFrom, iconFrom } from "@/lib/habit-look";
 import { formatTimeInput } from "@/lib/time";
+import { timerFromDto } from "@/lib/habit-timer";
 import type { Habit } from "@/lib/types";
 
 /** Server habit -> what the UI shows (24-hour "HH:mm" becomes "7:30 AM"). */
@@ -20,6 +21,7 @@ export const habitFromDto = (d: HabitDto): Habit => ({
   rate7: d.rate7,
   goal: d.goal ?? null,
   amount: d.amount ?? (d.done ? 1 : 0),
+  timer: timerFromDto(d.timer),
   skipped: d.skipped ?? false,
   note: d.note ?? null,
   position: d.position ?? null,
@@ -45,6 +47,7 @@ export function toggledOptimistically(h: Habit, next: boolean): Habit {
   return {
     ...h,
     done: next,
+    timer: null, // a day set by hand has no timer; its minutes are the amount
     skipped: false, // doing it anyway replaces a skip; unticking leaves the day expected
     // ticking a count habit fills it to its goal; unticking empties it
     amount: h.goal ? (next ? Math.max(h.amount, h.goal.target) : 0) : next ? 1 : 0,
@@ -57,12 +60,12 @@ export function toggledOptimistically(h: Habit, next: boolean): Habit {
 export function withAmount(h: Habit, amount: number): Habit {
   if (!h.goal) return h;
   const done = amount >= h.goal.target;
-  return done === h.done ? { ...h, amount } : { ...toggledOptimistically(h, done), amount };
+  return done === h.done ? { ...h, amount, timer: null } : { ...toggledOptimistically(h, done), amount };
 }
 
 /** What the UI shows the instant you skip a day or take the skip back. */
 export function skippedOptimistically(h: Habit, skip: boolean): Habit {
   if (!skip) return { ...h, skipped: false, due: h.schedule.type === "daily" ? true : h.due };
   const cleared = h.done ? toggledOptimistically(h, false) : h;
-  return { ...cleared, skipped: true, due: false, amount: 0 };
+  return { ...cleared, skipped: true, due: false, amount: 0, timer: null };
 }

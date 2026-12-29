@@ -203,7 +203,23 @@ function assertBreakFields(b) {
   if (b.reminders?.length) throw bad("A habit to break has no reminders");
 }
 const assertBuild = (h) => { if (isBreak(h)) throw bad("This is a habit to break: log a slip instead"); };
-const dto = (h, asOf = TODAY, sk = skipsOf(h)) => ({
+// Timers, like the real API: nothing ticks, how far one is comes from the clock. POST /__test/advance { seconds } moves that clock on.
+let skewMs = 0;
+const nowMs = () => Date.now() + skewMs;
+const timerSeconds = (t) => (t.since === null ? t.seconds : Math.min(t.target, t.seconds + Math.max(0, Math.floor((nowMs() - t.since) / 1000))));
+function settleTimer(h) {
+  const t = h.timer;
+  if (!t) return;
+  const seconds = timerSeconds(t), minutes = Math.floor(seconds / 60);
+  if (t.since !== null && seconds >= t.target) Object.assign(t, { seconds, since: null });
+  if (minutes < 1) return;
+  (h.amounts ??= new Map()).set(t.date, Math.max(h.amounts.get(t.date) ?? 0, minutes));
+  h.skips?.delete(t.date);
+  if (minutes >= h.goal.target) h.dates.add(t.date);
+}
+const timerView = (h, date) => (h.timer?.date === date ? { running: h.timer.since !== null, seconds: timerSeconds(h.timer), target: h.timer.target } : null);
+const dto = (h, asOf = TODAY, sk = skipsOf(h)) => (settleTimer(h), {
+  timer: timerView(h, asOf),
   kind: h.kind ?? "build", cleanSince: h.cleanSince ?? null, slipped: isBreak(h) && h.slips.has(asOf),
   id: h.id, name: h.name, group: h.group, time: h.time ?? null, done: h.dates.has(asOf),
   streak: isBreak(h) && h.slips.has(asOf) ? 0 : streak(h.schedule, h.dates, asOf, sk), streakUnit: h.schedule.type === "weekly" ? "week" : "day",
@@ -226,7 +242,11 @@ const remindersFrom = (r) => {
   if (!Array.isArray(r) || r.length > 5 || r.some((t) => !/^([01]\d|2[0-3]):[0-5]\d$/.test(t))) throw bad("Reminders must be up to 5 HH:mm times");
   return [...new Set(r)].sort();
 };
-const goalFrom = (g) => (g ? { target: g.target, unit: g.unit || null } : null);
+const goalFrom = (g) => {
+  if (!g) return null;
+  if (g.timed && !(g.target >= 1 && g.target <= 480)) throw bad("At most 480 minutes");
+  return { target: g.target, unit: g.unit || null, ...(g.timed ? { timed: true } : {}) };
+};
 function dayStats(u, date) {
   let total = 0, done = 0;
   for (const h of u.habits) {
@@ -1294,7 +1314,7 @@ async function route(req, res, url, user) {
   let r;
 
   // --- test controls ---
-  if (path === "/__test/reset") { S = fresh(); return [200, { ok: true }]; }
+  if (path === "/__test/reset") { S = fresh(); skewMs = 0; return [200, { ok: true }]; }
   if (path === "/__test/config") { if ("blockCookie" in body) S.blockCookie = !!body.blockCookie; if (body.failNext) S.failNext = body.failNext; return [200, { ok: true }]; }
   // body.userAgent: what that "device" reported, for the signed-in devices list
   if (path === "/__test/session") { const token = randomBytes(16).toString("hex"); S.sessions.set(token, "demo@loop.local"); meta(token, body.userAgent ?? null); return [200, { token }]; }
@@ -1527,6 +1547,7 @@ async function route(req, res, url, user) {
   if ((r = /^\/api\/v1\/habits\/([^/]+)\/completions\/([^/]+)$/.exec(path)) && (m === "PUT" || m === "DELETE")) {
     need(); const h = habitById(r[1]); const date = r[2] === "today" ? TODAY : r[2];
     assertBuild(h);
+    if (h.timer?.date === date) h.timer = null;
     if (m === "PUT") {
       if (date > TODAY) throw bad("Can't record a check-in for a future date");
       if (date < h.created) throw bad("This habit didn't exist yet on that day");
@@ -1547,9 +1568,18 @@ async function route(req, res, url, user) {
   if ((r = /^\/api\/v1\/habits\/([^/]+)\/skips\/([^/]+)$/.exec(path)) && (m === "PUT" || m === "DELETE")) {
     need(); const h = habitById(r[1]); const date = r[2] === "today" ? TODAY : r[2];
     assertBuild(h);
+    if (m === "PUT" && h.timer?.date === date) h.timer = null;
     if (m === "PUT") { if (date < h.created) throw bad("This habit didn't exist yet on that day"); (h.skips ??= new Set()).add(date); h.dates.delete(date); h.amounts?.delete(date); }
     else h.skips?.delete(date);
     return [200, dto(h, date > TODAY ? TODAY : date)];
+  }
+  if ((r = /^\/api\/v1\/habits\/([^/]+)\/timer\/([^/]+)$/.exec(path)) && m === "PUT") {
+    const u = need(); const h = habitById(r[1]); const date = r[2] === "today" ? TODAY : r[2];
+    if (!h.goal?.timed) throw bad("This habit has no timer");
+    if (date !== TODAY && h.timer?.date !== date) throw bad("A timer can only be started today");
+    if (body.running) for (const o of u.habits) if (o !== h && o.timer?.since != null) { settleTimer(o); Object.assign(o.timer, { seconds: timerSeconds(o.timer), since: null }); }
+    h.timer = { date, seconds: Math.min(body.seconds, body.target), since: body.running ? nowMs() - (body.agoMs ?? 0) : null, target: body.target };
+    return [200, dto(h, date)];
   }
   if ((r = /^\/api\/v1\/habits\/([^/]+)\/progress\/([^/]+)$/.exec(path)) && m === "PUT") {
     need(); const h = habitById(r[1]); const date = r[2] === "today" ? TODAY : r[2];
@@ -1557,6 +1587,7 @@ async function route(req, res, url, user) {
     if (!h.goal) throw bad("This habit has no count goal");
     if (date > TODAY) throw bad("Can't record a check-in for a future date");
     const amount = body.amount;
+    if (h.timer?.date === date) h.timer = null;
     if (!Number.isInteger(amount) || amount < 0 || amount > 10000) throw bad("Invalid amount");
     (h.amounts ??= new Map()).set(date, amount);
     if (amount >= h.goal.target) h.dates.add(date); else h.dates.delete(date);
@@ -1613,6 +1644,16 @@ async function route(req, res, url, user) {
   // body.unverified: the demo account hasn't confirmed its email. body.noName: it has no name yet.
   if (path === "/__test/shared-seed") { const u = S.users.get("demo@loop.local"); seedShared(u, body); if (body.unverified) u.emailVerified = false; if (body.noName) u.name = null; return [200, { ok: true }]; }
   if (path.startsWith("/api/v1/shared") || path.startsWith("/api/v1/share-invites")) { const out = sharedRoute(m, path, q, body, need); if (out) return out; }
+  if (path === "/__test/advance") { skewMs += Number(body.seconds) * 1000; return [200, { ok: true }]; }
+  if (path === "/__test/timed-seed") {
+    // Read (20 min) and Practise guitar (30 min, 12 done), beside the usual habits
+    const u = S.users.get("demo@loop.local"), read = u.habits.find((h) => h.id === "h5");
+    Object.assign(read, { name: "Read", goal: { target: 20, unit: "minutes", timed: true }, icon: "book-open", color: "amber" });
+    read.dates.delete(TODAY);
+    const dates = new Set(); for (let i = 1; i <= 12; i++) dates.add(addDays(TODAY, -i));
+    u.habits.push({ id: `h${S.nextId++}`, name: "Practise guitar", group: "Evening", time: "18:00", schedule: { type: "daily" }, goal: { target: 30, unit: "minutes", timed: true }, icon: "music", color: "pink", reminders: [], amounts: new Map([[TODAY, 12]]), created: addDays(TODAY, -60), dates });
+    return [200, { ok: true }];
+  }
   if (path === "/__test/habits-seed") { const u = S.users.get("demo@loop.local"); seedHabits(u); return [200, { ok: true }]; }
   if (path === "/__test/sleep-seed") { const u = S.users.get("demo@loop.local"); seedSleep(u); return [200, { ok: true }]; }
   if (path === "/__test/period-seed") { seedPeriod(S.users.get("demo@loop.local"), body); return [200, { ok: true }]; }

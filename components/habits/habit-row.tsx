@@ -7,6 +7,7 @@ import { FriendChip } from "@/components/shared/friend-chip";
 import { AmountStepper } from "./amount-stepper";
 import { HabitBadge } from "./habit-badge";
 import { HabitCheck } from "./habit-check";
+import { TimerControl } from "./timer-control";
 import { NoteDialog } from "./note-dialog";
 import { StreakDots } from "./streak-dots";
 import { tr } from "@/lib/i18n";
@@ -42,12 +43,16 @@ function detail(h: Habit) {
 const ICON_BUTTON =
   "flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
+/** On its own line, in line with the name. */
+const UNDER_NAME = "order-1 basis-full pl-14 max-[359px]:pl-5 md:pl-28 lg:max-xl:pl-[60px]";
+
 export function HabitRow({ habit, onToggle, onAmount, onSkip, onNote, share, past = false }: HabitRowProps) {
   // A rest day is shown in the quieter text colour. (Fading the whole row with opacity made the text fail contrast.)
   const rest = isRestDay(habit) || habit.skipped;
   const counts = !!habit.goal && !!onAmount && !habit.skipped;
+  const running = !past && !!habit.timer?.running;
   return (
-    <li className={cn("flex items-center gap-x-3 border-b border-muted py-2.5 last:border-0 md:gap-x-4", (share || counts) && "flex-wrap gap-y-1")}>
+    <li className={cn("flex items-center gap-x-3 border-b border-muted py-2.5 last:border-0 md:gap-x-4", running && "-mx-3 rounded-2xl border-transparent bg-accent px-3 md:-mx-4 md:px-4", (share || counts) && "flex-wrap gap-y-1")}>
       <HabitCheck
         checked={habit.done}
         label={habit.done ? tr("Mark {name} incomplete", { name: habit.name }) : tr("Mark {name} done", { name: habit.name })}
@@ -64,7 +69,12 @@ export function HabitRow({ habit, onToggle, onAmount, onSkip, onNote, share, pas
         {habit.note && <p className="mt-0.5 line-clamp-2 whitespace-pre-line break-words text-sm italic text-foreground/80">{habit.note}</p>}
       </div>
       {/* on its own line under the name: next to it, a big amount leaves the name no width and pushes the row out of the card */}
-      {counts && <AmountStepper name={habit.name} goal={habit.goal!} amount={habit.amount} onChange={(a) => onAmount!(habit.id, a)} className="order-1 basis-full pl-14 max-[359px]:pl-5 md:pl-28 lg:max-xl:pl-[60px]" />}
+      {counts &&
+        (habit.goal!.timed && !past ? (
+          <TimerControl habit={habit} onAmount={(a) => onAmount!(habit.id, a)} className={UNDER_NAME} />
+        ) : (
+          <AmountStepper name={habit.name} goal={habit.goal!} amount={habit.amount} onChange={(a) => onAmount!(habit.id, a)} className={UNDER_NAME} />
+        ))}
       <StreakDots history={habit.history} className="hidden sm:max-md:flex xl:flex" />
       <p className={cn("hidden w-[100px] shrink-0 text-right text-sm font-semibold sm:max-md:block xl:block", rest ? "text-muted-foreground" : "text-success")}>{streakLabel(habit)}</p>
       {/* phones: skip and note stack in one column, so the name keeps its width */}

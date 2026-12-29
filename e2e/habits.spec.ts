@@ -201,7 +201,7 @@ test.describe("count goals", () => {
     await page.getByRole("button", { name: "Add habit" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Habit name").fill("Drink water");
-    await dialog.getByRole("switch", { name: "Count toward a goal" }).click();
+    await dialog.getByRole("radio", { name: "Count" }).click();
     await dialog.getByLabel("Daily goal").fill("3");
     await dialog.getByLabel("Unit (optional)").fill("glasses");
     await dialog.getByRole("button", { name: "Add habit" }).click();
@@ -229,7 +229,7 @@ test.describe("count goals", () => {
     await page.getByRole("button", { name: "Add habit" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Habit name").fill("Push-ups");
-    await dialog.getByRole("switch", { name: "Count toward a goal" }).click();
+    await dialog.getByRole("radio", { name: "Count" }).click();
     await dialog.getByLabel("Daily goal").fill("20");
     await dialog.getByRole("button", { name: "Add habit" }).click();
     const amount = page.getByLabel("Amount for Push-ups");
@@ -244,7 +244,7 @@ test.describe("count goals", () => {
     await page.getByRole("button", { name: "Add habit" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Habit name").fill("Steps");
-    await dialog.getByRole("switch", { name: "Count toward a goal" }).click();
+    await dialog.getByRole("radio", { name: "Count" }).click();
     await dialog.getByLabel("Daily goal").fill("1000");
     await dialog.getByRole("button", { name: "Add habit" }).click();
     const amount = page.getByLabel("Amount for Steps");
@@ -314,7 +314,7 @@ test.describe("count goals", () => {
     await page.getByRole("button", { name: "Add habit" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Habit name").fill("Steps");
-    await dialog.getByRole("switch", { name: "Count toward a goal" }).click();
+    await dialog.getByRole("radio", { name: "Count" }).click();
     await dialog.getByLabel("Daily goal").fill("0");
     await dialog.getByRole("button", { name: "Add habit" }).click();
     await expect(dialog.getByRole("alert")).toHaveText("Enter a whole number from 1 to 10,000.");
