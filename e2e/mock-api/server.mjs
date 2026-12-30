@@ -127,10 +127,10 @@ function streakRuns(h, sk) {
   return { best, current: run };
 }
 function history(h, year) {
-  const sk = skipsOf(h), goal = h.goal;
+  const sk = skipsOf(h), paused = pausedOf(h), goal = h.goal;
   const amountOn = (d, st) => Math.max(h.amounts?.get(d) ?? 0, st === "done" ? goal.target : 0);
   const days = [];
-  for (let d = `${year}-01-01`; d <= `${year}-12-31`; d = addDays(d, 1)) { const status = dayStatus(h, d, sk); days.push(goal ? { date: d, status, amount: amountOn(d, status) } : { date: d, status }); }
+  for (let d = `${year}-01-01`; d <= `${year}-12-31`; d = addDays(d, 1)) { const status = dayStatus(h, d, sk); days.push({ date: d, status, ...(status === "skipped" && paused.has(d) ? { onBreak: true } : {}), ...(goal ? { amount: amountOn(d, status) } : {}) }); }
   const sum = (l) => l.reduce((n, d) => n + (d.amount ?? 0), 0);
   const months = Array.from({ length: 12 }, (_, i) => { const month = `${year}-${String(i + 1).padStart(2, "0")}`, l = days.filter((d) => d.date.startsWith(month)); return { month, ...tally(l.map((d) => d.status)), ...(goal ? { amount: sum(l) } : {}) }; });
   const all = []; for (let d = h.created; d <= TODAY; d = addDays(d, 1)) all.push(dayStatus(h, d, sk));
@@ -172,11 +172,26 @@ let S = fresh();
 const byTime = (a, b) => (a.time && b.time ? a.time.localeCompare(b.time) : a.time ? -1 : b.time ? 1 : 0);
 // like the real API: habits put in order first, by position; the rest by time
 const byOrder = (a, b) => (a.position != null && b.position != null ? a.position - b.position : a.position != null ? -1 : b.position != null ? 1 : byTime(a, b));
-/** A habit's skipped days: its own, plus every day of a break. */
-function skipsOf(h) {
-  const out = new Set(h.skips ?? []);
-  for (const p of S.pauses ?? []) for (let d = p.from; d <= p.to; d = addDays(d, 1)) out.add(d);
+/** The days breaks pause a habit: not the ones it keeps going in, and never a habit to break. */
+function pausedOf(h) {
+  const out = new Set();
+  if (!isBreak(h)) for (const p of S.pauses ?? []) if (!p.keepGoing.includes(h.id)) for (let d = p.from; d <= p.to; d = addDays(d, 1)) out.add(d);
   return out;
+}
+/** A habit's skipped days: its own, plus those of breaks. */
+const skipsOf = (h) => new Set([...(h.skips ?? []), ...pausedOf(h)]);
+/** Checks a break like the real API (loop-server/src/services/skips.ts) and returns the habits it keeps going. */
+function pauseInput(user, { from, to, keepGoing = [] }, old) {
+  if (!from || !to) throw bad("Use YYYY-MM-DD");
+  if (to < from) throw bad("The last day must be on or after the first day");
+  if (from !== old?.from && from < addDays(TODAY, -30)) throw bad("A break can start at most 30 days ago");
+  if (addDays(from, 89) < to) throw bad("A break can last at most 90 days");
+  const other = S.pauses.find((p) => p !== old && p.from <= to && p.to >= from);
+  const short = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
+  if (other) throw new HttpError(409, "BREAK_OVERLAP", `This overlaps your break from ${short(other.from)} to ${short(other.to)}. Change that one instead.`);
+  const pausable = user.habits.filter((h) => !isBreak(h)).map((h) => h.id), kept = pausable.filter((id) => keepGoing.includes(id));
+  if (kept.length && kept.length === pausable.length) throw bad("Pick at least one habit to pause");
+  return kept;
 }
 // habits to break (mirror loop-server/src/lib/break.ts): every day from cleanSince is clean (done) unless slipped
 const isBreak = (h) => h.kind === "break";
@@ -227,6 +242,7 @@ const dto = (h, asOf = TODAY, sk = skipsOf(h)) => (settleTimer(h), {
   ...(h.schedule.type === "weekly" ? { weekDone: countIn(h.dates, startOfWeek(asOf), asOf), weekTarget: weekTarget(h.schedule, sk, startOfWeek(asOf)) } : {}),
   rate7: rate7(h.schedule, h.dates, asOf, sk),
   skipped: !h.dates.has(asOf) && sk.has(asOf),
+  onBreak: pausedOf(h).has(asOf),
   history: Array.from({ length: 7 }, (_, i) => h.dates.has(addDays(asOf, i - 7))),
   goal: h.goal ?? null,
   note: h.notes?.get(asOf) ?? null,
@@ -535,7 +551,7 @@ function seedHabits(u) {
   const look = { h1: ["sun", "blue"], h4: ["brain", "violet"], h5: ["book-open", "amber"], h7: ["pen-line", "teal"], h8: ["phone-off", "pink"] };
   for (const h of u.habits) if (look[h.id]) [h.icon, h.color] = look[h.id];
   for (const n of [4, 11, 19]) { const h = u.habits.find((x) => x.id === "h7"); h.skips.add(addDays(TODAY, -n)); h.dates.delete(addDays(TODAY, -n)); }
-  S.pauses = [{ id: "p1", from: addDays(TODAY, -9), to: addDays(TODAY, -8) }];
+  S.pauses = [{ id: "p1", from: addDays(TODAY, -9), to: addDays(TODAY, -8), keepGoing: [] }];
 }
 
 // ---------- shared habits (mirrors loop-server src/lib/shared.ts and services/shared.ts) ----------
@@ -1376,16 +1392,26 @@ async function route(req, res, url, user) {
 
   // --- me ---
   if (path === "/api/v1/me/pauses") {
-    need();
-    if (m === "GET") return [200, { pauses: (S.pauses ?? []).filter((p) => p.to >= TODAY) }];
+    const u = need(); S.pauses ??= [];
+    if (m === "GET") return [200, { pauses: S.pauses.filter((p) => p.to >= TODAY).sort((a, b) => a.from.localeCompare(b.from)) }];
     if (m === "POST") {
-      if (!body.from || !body.to) throw bad("Use YYYY-MM-DD");
-      if (body.to < body.from) throw bad("The last day must be on or after the first day");
-      if (addDays(body.from, 89) < body.to) throw bad("A break can last at most 90 days");
-      const p = { id: `p${S.nextId++}`, from: body.from, to: body.to };
-      (S.pauses ??= []).push(p);
+      const keepGoing = pauseInput(u, body);
+      const p = { id: `p${S.nextId++}`, from: body.from, to: body.to, keepGoing };
+      S.pauses.push(p);
       return [201, p];
     }
+  }
+  if ((r = /^\/api\/v1\/me\/pauses\/([^/]+)$/.exec(path)) && m === "PUT") {
+    const u = need(), p = (S.pauses ?? []).find((x) => x.id === r[1] && x.to >= TODAY);
+    if (!p) throw new HttpError(404, "NOT_FOUND", "Break not found");
+    if (body.to < TODAY) throw bad("The last day can’t be in the past. End the break instead.");
+    const keepGoing = pauseInput(u, { ...body, keepGoing: body.keepGoing ?? p.keepGoing }, p);
+    // which habits pause changes from today: the days so far stay as they were
+    const same = keepGoing.length === p.keepGoing.length && keepGoing.every((id) => p.keepGoing.includes(id));
+    const split = p.from < TODAY && body.from < TODAY && !same;
+    if (split) S.pauses.push({ id: `p${S.nextId++}`, from: body.from, to: addDays(TODAY, -1), keepGoing: p.keepGoing });
+    Object.assign(p, { from: split ? TODAY : body.from, to: body.to, keepGoing });
+    return [200, p];
   }
   if ((r = /^\/api\/v1\/me\/pauses\/([^/]+)$/.exec(path)) && m === "DELETE") {
     need(); const p = (S.pauses ?? []).find((x) => x.id === r[1]);

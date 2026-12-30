@@ -22,6 +22,7 @@ import { useDayHabits } from "@/lib/use-day-habits";
 import { useNow } from "@/lib/use-now";
 import { AddHabitDialog } from "./add-habit-dialog";
 import { DailyProgressCard } from "./daily-progress-card";
+import { BreakCard } from "@/components/breaks/break-card";
 import { BreakRow } from "./break-row";
 import { HabitGroup } from "./habit-group";
 import { StatCard } from "./stat-card";
@@ -79,10 +80,12 @@ export function TodayView() {
   const habits = day.habits;
   // What counts today: habits that are expected, or that you did anyway. Rest days and "N a week" habits with slack don't.
   const counted = habits.filter(counts);
-  const rest = habits.filter(isRestDay);
+  const rest = habits.filter((h) => isRestDay(h) && !h.onBreak);
   // habits to break get their own section: there's nothing to tick, only a slip to log
   const breaking = habits.filter((h) => h.kind === "break");
-  const listed = habits.filter((h) => !isRestDay(h) && h.kind !== "break");
+  // habits a break pauses go last, on their own
+  const pausedHabits = habits.filter((h) => h.onBreak);
+  const listed = habits.filter((h) => !isRestDay(h) && !h.onBreak && h.kind !== "break");
   const done = habits.filter((h) => h.done).length;
   const nextUp = isPast ? undefined : counted.find((h) => !h.done && h.kind !== "break");
   // compare streaks in days so a 4-week streak can beat a 10-day one
@@ -139,6 +142,7 @@ export function TodayView() {
         </div>
         <div className="flex min-w-0 flex-col lg:col-start-1 lg:row-span-2 lg:row-start-1">
           <TabPanel id="habits" active={tab}>
+            {today && !isPast && <BreakCard />}
             {!longest ? (
               <EmptyState
                 icon={CircleCheck}
@@ -173,6 +177,7 @@ export function TodayView() {
                         </ul>
                       </section>
                     )}
+                    <HabitGroup title={tr("Paused##habits")} habits={pausedHabits} onToggle={day.toggle} onAmount={day.setAmount} onSkip={day.toggleSkip} onNote={day.setNote} shared={shared} past={isPast} />
                   </>
                 )}
               </Card>

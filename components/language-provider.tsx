@@ -41,7 +41,7 @@ function remember(language: Language) {
 export const PAGE_TITLES = msgs(
   "Today", "Habits", "Habit history", "Tasks", "Money", "Goals", "Goal", "Analytics", "Weekly review", "Settings", "Log in", "Sign up",
   "Forgot password", "Reset password", "Verify email", "Confirm new email", "Unsubscribe", "Share a habit", "About", "Pricing", "Contact",
-  "Terms", "Privacy", "Cancellation and refunds"
+  "Terms", "Privacy", "Cancellation and refunds", "A calm habit tracker"
 );
 const PREFIX = "Loop – ";
 

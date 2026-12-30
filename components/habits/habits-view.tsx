@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useHabits } from "@/lib/habits-context";
 import { groupOrder } from "@/lib/constants";
+import { TakeBreakButton } from "@/components/breaks/take-break-button";
 import { AddHabitDialog } from "./add-habit-dialog";
 import { DeletedHabits } from "./deleted-habits";
 import { cn } from "@/lib/utils";
@@ -29,6 +30,7 @@ export function HabitsView() {
         actions={
           <>
             <ThemeToggle />
+            {habits.some((h) => h.kind !== "break") && <TakeBreakButton />}
             <AddHabitDialog trigger={addButton} />
           </>
         }

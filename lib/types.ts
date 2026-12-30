@@ -49,6 +49,8 @@ export interface Habit {
   timer: HabitTimer | null;
   /** Skipped on the day shown (on its own, or during a break): not expected, and not a miss. */
   skipped: boolean;
+  /** Paused by a break on the day shown (also when it was done anyway). */
+  onBreak: boolean;
   /** A note on the day shown, or null. */
   note: string | null;
   /** Place in the user's own order (lowest first), or null if never put in order. */

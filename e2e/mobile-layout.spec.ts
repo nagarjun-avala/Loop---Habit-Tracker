@@ -41,6 +41,40 @@ for (const width of [320, 360, 390]) {
       }
     }
 
+    test("the landing page fits the screen in every language", async ({ page }) => {
+      await page.goto("/");
+      for (const [code, name] of [["en", "English"], ["hi", "हिन्दी"], ["te", "తెలుగు"]] as const) {
+        await page.getByRole("button", { name, exact: true }).click();
+        await expect(page.locator("html")).toHaveAttribute("lang", code);
+        // the page clips what sticks out, so look at the boxes rather than at sideways scrolling
+        const outside = await page.evaluate(() => [...document.querySelectorAll("h1, h2, h3, p, li, dd, a, button, figure, section")].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && (b.right > innerWidth + 0.5 || b.left < -0.5); }).map((e) => e.textContent!.slice(0, 40)));
+        expect(outside, code).toEqual([]);
+      }
+    });
+
+    test("a break fits the screen in every language: Today, the dialog, Habits and Settings", async ({ signedIn: page }) => {
+      const { request } = page.context();
+      await request.post("http://localhost:3000/api/v1/me/pauses", { data: { from: "2026-11-20", to: "2026-11-28", keepGoing: ["h1"] } });
+      for (const language of ["en", "hi", "te"]) {
+        await request.patch("http://localhost:3000/api/v1/me", { data: { language } });
+        await page.goto("/");
+        const card = page.locator("section.bg-pause");
+        await expect(card).toBeVisible();
+        await expect(page.locator("html")).toHaveAttribute("lang", language);
+        expect(await sidewaysOverflow(page), `Today, ${language}`).toBeLessThanOrEqual(0);
+        await card.getByRole("button").first().click();
+        const dialog = page.getByRole("dialog");
+        await settled(dialog);
+        expect(await dialog.evaluate((e) => e.scrollWidth - e.clientWidth), `dialog, ${language}`).toBeLessThanOrEqual(0);
+        for (const path of ["/habits", "/settings"]) {
+          await page.goto(path);
+          await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+          if (path === "/settings") await expect(page.locator(".bg-pause")).toBeVisible();
+          expect(await sidewaysOverflow(page), `${path}, ${language}`).toBeLessThanOrEqual(0);
+        }
+      }
+    });
+
     test("a count habit with a big goal fits the screen, and its amount can be typed", async ({ signedIn: page }) => {
       await page.goto("/habits");
       await page.getByRole("button", { name: "Add habit" }).click();

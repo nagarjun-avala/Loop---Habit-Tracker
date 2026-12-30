@@ -36,7 +36,7 @@ for (const scheme of ["light", "dark"] as const) {
       });
     }
 
-    for (const p of [{ name: "Log in", path: "/login" }, { name: "Sign up", path: "/register" }, { name: "Forgot password", path: "/forgot-password" }]) {
+    for (const p of [{ name: "The landing page", path: "/" }, { name: "Log in", path: "/login" }, { name: "Sign up", path: "/register" }, { name: "Forgot password", path: "/forgot-password" }]) {
       test(`${p.name} has no serious accessibility problems`, async ({ page }) => {
         await page.goto(p.path);
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -54,6 +54,24 @@ for (const scheme of ["light", "dark"] as const) {
       expect(await scan(page)).toEqual([]);
       await dialog.getByRole("switch", { name: "Set a time" }).click(); // the no-time version of the form
       expect(await scan(page)).toEqual([]);
+    });
+
+    test("a break has no serious accessibility problems: Today, the dialog, Settings and history", async ({ signedIn: page }) => {
+      await page.context().request.post("http://localhost:3000/api/v1/me/pauses", { data: { from: "2026-11-20", to: "2026-11-28", keepGoing: ["h1"] } });
+      await page.goto("/");
+      await expect(page.getByRole("region", { name: "On a break" })).toBeVisible();
+      await fullyShown(page);
+      expect(await scan(page)).toEqual([]);
+      await page.getByRole("button", { name: "Change", exact: true }).click();
+      await expect(page.getByRole("dialog")).toHaveCSS("opacity", "1");
+      await expect(page.getByText("Keeps going")).toBeVisible();
+      expect(await scan(page)).toEqual([]);
+      for (const [path, ready] of [["/settings", "20 – 28 Nov"], ["/habits/h5", "On a break"]] as const) {
+        await page.goto(path);
+        await expect(page.getByText(ready).first()).toBeVisible();
+        await fullyShown(page);
+        expect(await scan(page), path).toEqual([]);
+      }
     });
 
     test("shared habits have no serious accessibility problems: Today, history, Settings, the dialog and an invite", async ({ signedIn: page, request }) => {

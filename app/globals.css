@@ -23,6 +23,9 @@
   --check-border: #A9A493;
   --sidebar: #FBFAF6;
   --sidebar-border: #E4E0D5;
+  --pause: #E0F2FE;
+  --pause-foreground: #0369A1;
+  --pause-border: #BAE0F5;
 }
 
 .dark {
@@ -47,6 +50,9 @@
   --check-border: #6F7872;
   --sidebar: #161B18;
   --sidebar-border: #2A312D;
+  --pause: #12303F;
+  --pause-foreground: #A5DBF9;
+  --pause-border: #1F4A60;
 }
 
 @layer base {
