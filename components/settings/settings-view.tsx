@@ -16,6 +16,7 @@ import { useSettings } from "@/lib/settings-context";
 import { AppearanceSetting } from "./appearance-setting";
 import { api } from "@/lib/api";
 import { ChangeEmailDialog } from "./change-email-dialog";
+import { BREAK_HELP } from "@/components/breaks/break-dialog";
 import { BreakSetting } from "./break-setting";
 import { DataExport } from "./data-export";
 import { ImportDialog } from "./import-dialog";
@@ -138,7 +139,7 @@ export function SettingsView() {
           </div>
         </SectionCard>
 
-        <SectionCard title={tr("Take a break")} description={tr("Going away or unwell? Nothing is expected on these days, your streaks are kept, and no reminders are sent.")}>
+        <SectionCard title={tr("Take a break")} description={tr(BREAK_HELP)}>
           <BreakSetting />
         </SectionCard>
 

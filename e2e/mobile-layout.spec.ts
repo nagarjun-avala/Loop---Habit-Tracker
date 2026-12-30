@@ -41,6 +41,29 @@ for (const width of [320, 360, 390]) {
       }
     }
 
+    test("a break fits the screen in every language: Today, the dialog, Habits and Settings", async ({ signedIn: page }) => {
+      const { request } = page.context();
+      await request.post("http://localhost:3000/api/v1/me/pauses", { data: { from: "2026-11-20", to: "2026-11-28", keepGoing: ["h1"] } });
+      for (const language of ["en", "hi", "te"]) {
+        await request.patch("http://localhost:3000/api/v1/me", { data: { language } });
+        await page.goto("/");
+        const card = page.locator("section.bg-pause");
+        await expect(card).toBeVisible();
+        await expect(page.locator("html")).toHaveAttribute("lang", language);
+        expect(await sidewaysOverflow(page), `Today, ${language}`).toBeLessThanOrEqual(0);
+        await card.getByRole("button").first().click();
+        const dialog = page.getByRole("dialog");
+        await settled(dialog);
+        expect(await dialog.evaluate((e) => e.scrollWidth - e.clientWidth), `dialog, ${language}`).toBeLessThanOrEqual(0);
+        for (const path of ["/habits", "/settings"]) {
+          await page.goto(path);
+          await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+          if (path === "/settings") await expect(page.locator(".bg-pause")).toBeVisible();
+          expect(await sidewaysOverflow(page), `${path}, ${language}`).toBeLessThanOrEqual(0);
+        }
+      }
+    });
+
     test("a count habit with a big goal fits the screen, and its amount can be typed", async ({ signedIn: page }) => {
       await page.goto("/habits");
       await page.getByRole("button", { name: "Add habit" }).click();

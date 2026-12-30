@@ -24,6 +24,8 @@ export interface HabitDto {
   /** Timed habits: how far the day's timer is at the moment of the answer. Missing from an API older than timers. */
   timer?: TimerDto | null;
   skipped?: boolean;
+  /** A break pauses this habit on the day asked about (done anyway or not). Missing from an API older than choosing habits for a break. */
+  onBreak?: boolean;
   /** Missing from an API older than notes. */
   note?: string | null;
   /** Place in the user's own order, or null if never put in order. Missing from an API older than reordering. */
@@ -39,11 +41,13 @@ export interface HabitDto {
   slipped?: boolean;
 }
 
-/** A break from every habit, "from" to "to" inclusive. */
+/** A break, "from" to "to" inclusive. */
 export interface PauseDto {
   id: string;
   from: string;
   to: string;
+  /** The habits that go on as usual; every other habit is paused. */
+  keepGoing?: string[];
 }
 
 /** A browser signed in to the account. */
@@ -166,7 +170,7 @@ export interface HabitHistory {
   today: string;
   startDate: string;
   /** every day of the year, 1 January first; `amount` only for count habits */
-  days: { date: string; status: DayStatus; amount?: number }[];
+  days: { date: string; status: DayStatus; /** beside "skipped": a break did it */ onBreak?: true; amount?: number }[];
   months: (Tally & { month: string; amount?: number })[];
   yearTotal: Tally & { amount?: number };
   allTime: Tally & { checkIns: number; bestStreak: StreakRun | null; currentStreak: number; streakUnit: "day" | "week" };
