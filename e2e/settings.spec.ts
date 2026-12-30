@@ -129,7 +129,7 @@ test.describe("account", () => {
     await dialog.getByLabel("Confirm with your password").fill("password123");
     await dialog.getByRole("button", { name: "Delete account" }).click();
     await expect(page).toHaveURL(/\/login$/);
-    await page.goto("/");
+    await page.goto("/settings");
     await expect(page).toHaveURL(/\/login$/);
   });
 });
