@@ -36,7 +36,7 @@ for (const scheme of ["light", "dark"] as const) {
       });
     }
 
-    for (const p of [{ name: "Log in", path: "/login" }, { name: "Sign up", path: "/register" }, { name: "Forgot password", path: "/forgot-password" }]) {
+    for (const p of [{ name: "The landing page", path: "/" }, { name: "Log in", path: "/login" }, { name: "Sign up", path: "/register" }, { name: "Forgot password", path: "/forgot-password" }]) {
       test(`${p.name} has no serious accessibility problems`, async ({ page }) => {
         await page.goto(p.path);
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();

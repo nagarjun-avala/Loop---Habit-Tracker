@@ -23,7 +23,8 @@ The image on its own: `docker build --build-arg API_ORIGIN=https://your-api.exam
 Vercel still builds this as a Next.js project and ignores the `Dockerfile`. Don't rename it to `Dockerfile.vercel`: that name switches Vercel to it.
 
 ## Pages
-- `/login`, `/register`, `/forgot-password`: for signed-out visitors. Everything else redirects to login until you are signed in.
+- `/` signed out: the landing page (`app/welcome`, `components/landing/`), with parts of Loop to try; nothing on it is saved. `middleware.ts` picks it when there is no sign-in cookie, so signed-in people never see it. The installed app goes to login instead, and so does everyone with `API_MODE=direct`, where the cookie can't be seen. `app/welcome/opengraph-image.png` is the picture on shared links.
+- `/login`, `/register`, `/forgot-password`: for signed-out visitors. Other pages of the app redirect to login until you are signed in.
 - `/reset-password`, `/verify-email`, `/confirm-email-change` and `/unsubscribe` (each with `?token=…`; the weekly email's stop link adds `list=weekly`): where the links in emails land (work signed in or out).
 - `/` Today: check off habits (saved instantly, rolled back if the server says no), add habits. Tap any earlier day in the week strip (arrows move between weeks) to see and fix that day. Tabs under the strip hold Habits, Tasks, Mood, Water, Sleep and Money; the open one is in the address (`?tab=water`). The "This week" card compares with the same days last week.
 - `/analytics` Analytics: a tab each for Habits (week bars, 12-week heatmap, overview stats, trends, per-habit rates), Mood, Water, Sleep and Money (all from the server). `?tab=` opens one directly, and a tab with nothing logged says where to start.

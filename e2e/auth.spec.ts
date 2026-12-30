@@ -1,8 +1,8 @@
 import { alert, expect, openToday, ring, test } from "./support/test";
 
 test.describe("signing in and out", () => {
-  test("signed-out visitors are sent to the login page", async ({ page }) => {
-    await page.goto("/");
+  test("signed-out visitors who open a page of the app are sent to the login page", async ({ page }) => {
+    await page.goto("/habits");
     await expect(page).toHaveURL(/\/login$/);
     await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
   });
@@ -45,7 +45,7 @@ test.describe("signing in and out", () => {
     await page.goto("/settings");
     await page.getByRole("main").getByRole("button", { name: "Log out" }).click();
     await expect(page).toHaveURL(/\/login$/);
-    await page.goto("/");
+    await page.goto("/habits");
     await expect(page).toHaveURL(/\/login$/);
   });
 

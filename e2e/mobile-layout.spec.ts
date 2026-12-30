@@ -41,6 +41,17 @@ for (const width of [320, 360, 390]) {
       }
     }
 
+    test("the landing page fits the screen in every language", async ({ page }) => {
+      await page.goto("/");
+      for (const [code, name] of [["en", "English"], ["hi", "हिन्दी"], ["te", "తెలుగు"]] as const) {
+        await page.getByRole("button", { name, exact: true }).click();
+        await expect(page.locator("html")).toHaveAttribute("lang", code);
+        // the page clips what sticks out, so look at the boxes rather than at sideways scrolling
+        const outside = await page.evaluate(() => [...document.querySelectorAll("h1, h2, h3, p, li, dd, a, button, figure, section")].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && (b.right > innerWidth + 0.5 || b.left < -0.5); }).map((e) => e.textContent!.slice(0, 40)));
+        expect(outside, code).toEqual([]);
+      }
+    });
+
     test("a break fits the screen in every language: Today, the dialog, Habits and Settings", async ({ signedIn: page }) => {
       const { request } = page.context();
       await request.post("http://localhost:3000/api/v1/me/pauses", { data: { from: "2026-11-20", to: "2026-11-28", keepGoing: ["h1"] } });
