@@ -14,7 +14,7 @@ export function BreakCard() {
   const { breaks, current, changed, end, busy } = useBreaks();
   if (!current) return null;
   return (
-    <section aria-label={tr("On a break")} className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-3xl border border-pause-border bg-pause px-5 py-4">
+    <section aria-label={tr("On a break")} className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-3xl border border-pause-border bg-pause px-5 py-4">
       <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-card text-pause-foreground">
         <TreePalm className="h-5 w-5" />
       </span>
