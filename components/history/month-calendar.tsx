@@ -1,10 +1,10 @@
-import type { DayStatus, HabitHistory } from "@/lib/api-types";
+import type { HabitHistory } from "@/lib/api-types";
 import { goalText } from "@/lib/schedule";
 import { formatLongDate, monthGrid, weekdayLabels } from "@/lib/calendar";
 import type { Habit } from "@/lib/types";
 import { formatMonth } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { BREAK_STATUS_LABEL, STATUS_CLASS, STATUS_LABEL } from "./day-status";
+import { BREAK_STATUS_LABEL, STATUS_CLASS, STATUS_LABEL, kindOf } from "./day-status";
 import { midSentence, tr } from "@/lib/i18n";
 
 interface MonthCalendarProps {
@@ -30,7 +30,7 @@ export function MonthCalendar({ month, days, weekStartsOn, goal, today, breaking
         {monthGrid(month, weekStartsOn).map((date, i) => {
           if (!date) return <li key={`blank-${i}`} aria-hidden />;
           const day = byDate.get(date);
-          const status: DayStatus = day?.status ?? "none";
+          const status = kindOf(day);
           const amount = goal && day?.amount ? `${day.amount}/${goal.target}` : null;
           return (
             <li

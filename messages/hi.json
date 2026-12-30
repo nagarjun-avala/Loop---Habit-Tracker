@@ -1461,7 +1461,6 @@
   "Waiting for you to confirm <b>{email}</b>. Open the link we sent there to finish the change.": "<b>{email}</b> की पुष्टि का इंतज़ार है। बदलाव पूरा करने के लिए वहाँ भेजा गया लिंक खोलें।",
   "Cancel change": "बदलाव रद्द करें",
   "Deleting your account removes all of your data.": "अकाउंट हटाने पर आपका सारा डेटा हट जाता है।",
-  "Going away or unwell? Nothing is expected on these days, your streaks are kept, and no reminders are sent.": "बाहर जा रहे हैं या तबीयत ठीक नहीं? इन दिनों कुछ भी ज़रूरी नहीं, स्ट्रीक बनी रहती है, और कोई रिमाइंडर नहीं आता।",
   "Sign-in and security": "साइन-इन और सुरक्षा",
   "How you sign in to Loop.": "Loop में साइन इन कैसे करते हैं।",
   "Signed-in devices": "साइन इन किए डिवाइस",
@@ -2338,5 +2337,18 @@
     "{n} पीरियड एंट्री",
     "{n} पीरियड एंट्री"
   ],
-  "Period entries": "पीरियड एंट्री"
+  "Period entries": "पीरियड एंट्री",
+  "On a break until {date}": "{date} तक ब्रेक पर",
+  "Your streaks are kept, and paused habits send no reminders.": "आपकी स्ट्रीक बनी रहेंगी, और रुकी हुई आदतों के रिमाइंडर नहीं आएँगे।",
+  "Paused##habits": "रुकी हुई",
+  "Habits to pause": "कौन सी आदतें रोकनी हैं",
+  "All habits": "सभी आदतें",
+  "Let me choose": "खुद चुनें",
+  "Keeps going": "जारी रहेगी",
+  "{n} of {total} habits": "{total} में से {n} आदतें",
+  "Start break": "ब्रेक शुरू करें",
+  "Change break": "ब्रेक बदलें",
+  "Pick at least one habit to pause.": "रोकने के लिए कम से कम एक आदत चुनें।",
+  "Tasks still show and remind you. Habits to break keep counting clean days.": "काम पहले की तरह दिखेंगे और उनके रिमाइंडर आते रहेंगे। छोड़ने वाली आदतों के दिन गिने जाते रहेंगे।",
+  "Going away or unwell? Paused habits expect nothing, keep their streaks and send no reminders.": "बाहर जा रहे हैं या तबीयत ठीक नहीं? रुकी हुई आदतों में कुछ करना ज़रूरी नहीं, उनकी स्ट्रीक बनी रहती है और रिमाइंडर नहीं आते।"
 }

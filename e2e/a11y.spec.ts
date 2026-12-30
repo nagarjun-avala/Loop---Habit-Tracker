@@ -56,6 +56,24 @@ for (const scheme of ["light", "dark"] as const) {
       expect(await scan(page)).toEqual([]);
     });
 
+    test("a break has no serious accessibility problems: Today, the dialog, Settings and history", async ({ signedIn: page }) => {
+      await page.context().request.post("http://localhost:3000/api/v1/me/pauses", { data: { from: "2026-11-20", to: "2026-11-28", keepGoing: ["h1"] } });
+      await page.goto("/");
+      await expect(page.getByRole("region", { name: "On a break" })).toBeVisible();
+      await fullyShown(page);
+      expect(await scan(page)).toEqual([]);
+      await page.getByRole("button", { name: "Change", exact: true }).click();
+      await expect(page.getByRole("dialog")).toHaveCSS("opacity", "1");
+      await expect(page.getByText("Keeps going")).toBeVisible();
+      expect(await scan(page)).toEqual([]);
+      for (const [path, ready] of [["/settings", "20 – 28 Nov"], ["/habits/h5", "On a break"]] as const) {
+        await page.goto(path);
+        await expect(page.getByText(ready).first()).toBeVisible();
+        await fullyShown(page);
+        expect(await scan(page), path).toEqual([]);
+      }
+    });
+
     test("shared habits have no serious accessibility problems: Today, history, Settings, the dialog and an invite", async ({ signedIn: page, request }) => {
       await request.post("http://localhost:4000/__test/shared-seed", { data: {} });
       for (const [path, ready] of [["/", "Ravi has done it"], ["/habits/h1", "With Ravi"], ["/settings", "With Ravi since 8 Nov 2026"], ["/join?token=good-token-0123456789abcdef", "Join Kiran"]] as const) {

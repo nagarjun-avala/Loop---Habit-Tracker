@@ -1,7 +1,7 @@
-import type { DayStatus, HabitHistory } from "@/lib/api-types";
+import type { HabitHistory } from "@/lib/api-types";
 import { formatMonth, formatMonthShort, monthGrid } from "@/lib/calendar";
 import { cn } from "@/lib/utils";
-import { STATUS_CLASS } from "./day-status";
+import { STATUS_CLASS, kindOf } from "./day-status";
 import { tr } from "@/lib/i18n";
 
 interface YearGridProps {
@@ -13,7 +13,7 @@ interface YearGridProps {
 
 /** Twelve small month grids with each month's rate. Picking one opens it in the month view. */
 export function YearGrid({ months, days, weekStartsOn, onPickMonth }: YearGridProps) {
-  const statusOf = new Map(days.map((d) => [d.date, d.status]));
+  const statusOf = new Map(days.map((d) => [d.date, kindOf(d)]));
   return (
     <ol className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 lg:grid-cols-4">
       {months.map((m) => (
@@ -30,7 +30,7 @@ export function YearGrid({ months, days, weekStartsOn, onPickMonth }: YearGridPr
             </span>
             <span className="grid grid-cols-7 gap-[3px]" aria-hidden>
               {monthGrid(m.month, weekStartsOn).map((date, i) => {
-                const status: DayStatus = date ? (statusOf.get(date) ?? "none") : "none";
+                const status = date ? (statusOf.get(date) ?? "none") : "none";
                 return <span key={date ?? `b-${i}`} data-status={date ? status : undefined} className={cn("aspect-square rounded-[3px]", !date ? "invisible" : status === "none" || status === "future" ? "bg-muted" : STATUS_CLASS[status])} />;
               })}
             </span>

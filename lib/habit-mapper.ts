@@ -23,6 +23,7 @@ export const habitFromDto = (d: HabitDto): Habit => ({
   amount: d.amount ?? (d.done ? 1 : 0),
   timer: timerFromDto(d.timer),
   skipped: d.skipped ?? false,
+  onBreak: d.onBreak ?? false,
   note: d.note ?? null,
   position: d.position ?? null,
   icon: iconFrom(d.icon),
@@ -48,7 +49,7 @@ export function toggledOptimistically(h: Habit, next: boolean): Habit {
     ...h,
     done: next,
     timer: null, // a day set by hand has no timer; its minutes are the amount
-    skipped: false, // doing it anyway replaces a skip; unticking leaves the day expected
+    skipped: h.onBreak && !next, // doing it anyway replaces a skip; unticking leaves the day expected, unless a break pauses it
     // ticking a count habit fills it to its goal; unticking empties it
     amount: h.goal ? (next ? Math.max(h.amount, h.goal.target) : 0) : next ? 1 : 0,
     streak: h.schedule.type === "daily" ? Math.max(0, h.streak + step) : h.streak,

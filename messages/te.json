@@ -1461,7 +1461,6 @@
   "Waiting for you to confirm <b>{email}</b>. Open the link we sent there to finish the change.": "మీరు <b>{email}</b> ధృవీకరించడం కోసం ఎదురుచూస్తున్నాం. మార్పు పూర్తి చేయడానికి అక్కడికి పంపిన లింక్ తెరవండి.",
   "Cancel change": "మార్పును రద్దు చేయండి",
   "Deleting your account removes all of your data.": "మీ ఖాతాను తొలగిస్తే మీ డేటా మొత్తం తొలగిపోతుంది.",
-  "Going away or unwell? Nothing is expected on these days, your streaks are kept, and no reminders are sent.": "ఊరు వెళ్తున్నారా, ఒంట్లో బాగోలేదా? ఈ రోజుల్లో ఏమీ చేయనవసరం లేదు, మీ స్ట్రీక్‌లు అలాగే ఉంటాయి, రిమైండర్లు రావు.",
   "Sign-in and security": "సైన్-ఇన్, భద్రత",
   "How you sign in to Loop.": "మీరు Loop లో ఎలా సైన్ ఇన్ అవుతారు.",
   "Signed-in devices": "సైన్ ఇన్ అయిన పరికరాలు",
@@ -2338,5 +2337,18 @@
     "{n} పీరియడ్ ఎంట్రీ",
     "{n} పీరియడ్ ఎంట్రీలు"
   ],
-  "Period entries": "పీరియడ్ ఎంట్రీలు"
+  "Period entries": "పీరియడ్ ఎంట్రీలు",
+  "On a break until {date}": "{date} వరకు విరామంలో",
+  "Your streaks are kept, and paused habits send no reminders.": "మీ స్ట్రీక్‌లు అలాగే ఉంటాయి, ఆపిన అలవాట్లకు రిమైండర్లు రావు.",
+  "Paused##habits": "ఆపినవి",
+  "Habits to pause": "ఆపాల్సిన అలవాట్లు",
+  "All habits": "అన్ని అలవాట్లు",
+  "Let me choose": "నేను ఎంచుకుంటాను",
+  "Keeps going": "కొనసాగుతుంది",
+  "{n} of {total} habits": "{total}లో {n} అలవాట్లు",
+  "Start break": "విరామం మొదలుపెట్టండి",
+  "Change break": "విరామం మార్చండి",
+  "Pick at least one habit to pause.": "ఆపడానికి కనీసం ఒక అలవాటు ఎంచుకోండి.",
+  "Tasks still show and remind you. Habits to break keep counting clean days.": "పనులు ఎప్పటిలాగే కనిపిస్తాయి, వాటి రిమైండర్లు వస్తాయి. మానేయాల్సిన అలవాట్ల రోజుల లెక్క కొనసాగుతుంది.",
+  "Going away or unwell? Paused habits expect nothing, keep their streaks and send no reminders.": "ఊరు వెళ్తున్నారా, ఒంట్లో బాగోలేదా? ఆపిన అలవాట్లలో ఏమీ చేయనవసరం లేదు, వాటి స్ట్రీక్‌లు అలాగే ఉంటాయి, రిమైండర్లు రావు."
 }

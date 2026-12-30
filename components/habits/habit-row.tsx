@@ -30,12 +30,14 @@ const thisWeek = (done: number | undefined, total: number) => tr("{done} of {tot
 
 /** Second line under the name: time, plus how often it's expected (when that isn't simply every day). */
 function detail(h: Habit) {
+  // on a break nothing is expected, so say how often it is due instead of "2 of 0 this week"
+  const weekly = h.schedule.type === "weekly" && (h.onBreak ? describeSchedule(h.schedule) : thisWeek(h.weekDone, h.weekTarget ?? h.schedule.times));
   if (h.goal) {
     const goal = tr("Goal {goal}", { goal: goalText(h.goal) });
-    if (h.schedule.type === "weekly") return `${goal} · ${thisWeek(h.weekDone, h.weekTarget ?? h.schedule.times)}`;
+    if (weekly) return `${goal} · ${weekly}`;
     return h.schedule.type === "days" || h.schedule.type === "custom" ? `${goal} · ${describeSchedule(h.schedule)}` : goal;
   }
-  if (h.schedule.type === "weekly") return thisWeek(h.weekDone, h.weekTarget ?? h.schedule.times);
+  if (weekly) return weekly;
   if (h.schedule.type === "days" || h.schedule.type === "custom") return describeSchedule(h.schedule);
   return null;
 }
@@ -50,6 +52,8 @@ export function HabitRow({ habit, onToggle, onAmount, onSkip, onNote, share, pas
   // A rest day is shown in the quieter text colour. (Fading the whole row with opacity made the text fail contrast.)
   const rest = isRestDay(habit) || habit.skipped;
   const counts = !!habit.goal && !!onAmount && !habit.skipped;
+  // a break pauses it: there is no skip to add or take back
+  const canSkip = !habit.onBreak && (habit.skipped || !habit.done);
   const running = !past && !!habit.timer?.running;
   return (
     <li className={cn("flex items-center gap-x-3 border-b border-muted py-2.5 last:border-0 md:gap-x-4", running && "-mx-3 rounded-2xl border-transparent bg-accent px-3 md:-mx-4 md:px-4", (share || counts) && "flex-wrap gap-y-1")}>
@@ -62,7 +66,7 @@ export function HabitRow({ habit, onToggle, onAmount, onSkip, onNote, share, pas
       <div className="min-w-0 flex-1">
         <p className={cn("text-base font-medium", (habit.done || rest) && "text-muted-foreground", habit.done && "line-through")}>{habit.name}</p>
         <p className="text-sm text-muted-foreground">
-          {habit.skipped ? tr("Skipped") : [habit.time, detail(habit)].filter(Boolean).join(" · ") || tr("Any time")}
+          {habit.skipped && !habit.onBreak ? tr("Skipped") : [habit.time, detail(habit)].filter(Boolean).join(" · ") || tr("Any time")}
           {/* phones, and tablets (where the sidebar takes the room): the streak goes here, on the second line, instead of taking width from the name */}
           <span className={cn("whitespace-nowrap font-semibold sm:max-md:hidden xl:hidden", rest ? "text-muted-foreground" : "text-success")}> · {streakLabel(habit)}</span>
         </p>
@@ -79,7 +83,7 @@ export function HabitRow({ habit, onToggle, onAmount, onSkip, onNote, share, pas
       <p className={cn("hidden w-[100px] shrink-0 text-right text-sm font-semibold sm:max-md:block xl:block", rest ? "text-muted-foreground" : "text-success")}>{streakLabel(habit)}</p>
       {/* phones: skip and note stack in one column, so the name keeps its width */}
       <div className="flex shrink-0 flex-col sm:flex-row">
-        {onSkip && (habit.skipped || !habit.done) && (
+        {onSkip && canSkip && (
           <button
             type="button"
             onClick={() => onSkip(habit.id)}
@@ -90,8 +94,8 @@ export function HabitRow({ habit, onToggle, onAmount, onSkip, onNote, share, pas
             {habit.skipped ? <Undo2 className="h-4 w-4" aria-hidden /> : <SkipForward className="h-4 w-4" aria-hidden />}
           </button>
         )}
-        {onSkip && onNote && !habit.skipped && habit.done && <span aria-hidden className="hidden h-9 w-9 shrink-0 sm:block" />}
-        {onSkip && !onNote && !habit.skipped && habit.done && <span aria-hidden className="h-9 w-9 shrink-0" />}
+        {onSkip && onNote && !canSkip && <span aria-hidden className="hidden h-9 w-9 shrink-0 sm:block" />}
+        {onSkip && !onNote && !canSkip && <span aria-hidden className="h-9 w-9 shrink-0" />}
         {onNote && (
           <NoteDialog
             habitName={habit.name}

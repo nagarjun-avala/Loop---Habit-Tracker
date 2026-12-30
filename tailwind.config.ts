@@ -25,6 +25,7 @@ const config: Config = {
         track: "var(--track)",
         dot: "var(--dot-empty)",
         check: "var(--check-border)",
+        pause: { DEFAULT: "var(--pause)", foreground: "var(--pause-foreground)", border: "var(--pause-border)" },
         sidebar: { DEFAULT: "var(--sidebar)", border: "var(--sidebar-border)" },
       },
       borderRadius: { xl: "12px", "2xl": "16px", "3xl": "20px" },
