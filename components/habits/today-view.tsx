@@ -27,6 +27,7 @@ import { BreakRow } from "./break-row";
 import { HabitGroup } from "./habit-group";
 import { StatCard } from "./stat-card";
 import { WeekStrip } from "./week-strip";
+import { NewYear } from "@/components/new-year/new-year";
 import { MoodCard } from "@/components/mood/mood-card";
 import { PeriodCard } from "@/components/period/period-card";
 import { WaterCard } from "@/components/water/water-card";
@@ -107,6 +108,7 @@ export function TodayView() {
 
   return (
     <>
+      {!isPast && <NewYear />}
       <PageHeader
         eyebrow={isPast ? tr("Editing a past day") : dateLabel}
         title={isPast ? formatLongDate(date) : name ? tr("{greeting}, {name}. Let’s build the day.", { greeting, name }) : tr("{greeting}. Let’s build the day.", { greeting })}
