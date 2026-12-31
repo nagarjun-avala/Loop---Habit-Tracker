@@ -2405,5 +2405,10 @@
   "Write a journal entry": "डायरी लिखना",
   "Yoga class": "योग क्लास",
   "Your days stay yours": "आपके दिन आपके ही रहते हैं",
-  "reps": "बार"
+  "reps": "बार",
+  "Happy New Year": "नया साल मुबारक",
+  "Happy New Year, {name}": "नया साल मुबारक, {name}",
+  "Small things, every day. Welcome to {year}.": "छोटी-छोटी बातें, हर दिन। {year} में आपका स्वागत है।",
+  "Press anywhere to skip": "आगे बढ़ने के लिए कहीं भी दबाएँ",
+  "Remove this greeting": "यह शुभकामना हटाएँ"
 }
