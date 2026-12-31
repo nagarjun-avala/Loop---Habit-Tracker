@@ -260,7 +260,7 @@ export function TasksListSkeleton() {
 export function TasksSkeleton() {
   return (
     <>
-      <LoadingAnnouncement what="your tasks" />
+      <LoadingAnnouncement what="your to-dos" />
       <HeaderSkeleton titleWidth="w-32 md:w-40" />
       <Skeleton className="h-11 w-full max-w-sm rounded-xl" />
       <TasksListSkeleton />

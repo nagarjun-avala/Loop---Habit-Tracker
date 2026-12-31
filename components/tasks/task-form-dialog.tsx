@@ -78,7 +78,7 @@ export function TaskFormDialog({ trigger, task, defaultDate }: TaskFormDialogPro
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) return setError(tr("Give the task a name."));
+    if (!title.trim()) return setError(tr("Give the to-do a name."));
     if (hasDate && !date) return setFormError(tr("Pick a date, or turn off the date."));
     const repeats = hasDate && preset !== "none";
     let repeat: TaskRepeatInput | null = null;
@@ -89,7 +89,7 @@ export function TaskFormDialog({ trigger, task, defaultDate }: TaskFormDialogPro
         if (!(Number.isInteger(n) && n >= 1 && n <= 999)) return setFormError(tr("Enter how many times, from 1 to 999."));
         end = { type: "after", count: n };
       }
-      if (end.type === "on" && (!end.date || end.date < date)) return setFormError(tr("Pick an end date on or after the task’s date."));
+      if (end.type === "on" && (!end.date || end.date < date)) return setFormError(tr("Pick an end date on or after the to-do’s date."));
       repeat = { rule: { ...rule, start: date }, ends: end, fromDone };
     } else if (repeats && preset !== "custom") {
       repeat = { rule: presetRule(preset, date), ends: { type: "never" }, fromDone: false };
@@ -114,12 +114,12 @@ export function TaskFormDialog({ trigger, task, defaultDate }: TaskFormDialogPro
       <DialogContent>
         <form onSubmit={onSubmit} noValidate>
           <DialogHeader>
-            <DialogTitle>{editing ? tr("Edit task") : tr("Add task")}</DialogTitle>
+            <DialogTitle>{editing ? tr("Edit to-do") : tr("Add to-do")}</DialogTitle>
             <DialogDescription>{editing ? tr("Changes apply from now on. Past ticks stay.") : tr("A one-off to-do, or one that comes back.")}</DialogDescription>
           </DialogHeader>
 
           <div className="flex flex-col gap-4">
-            <Field label={tr("Task")} htmlFor="task-title" error={error}>
+            <Field label={tr("To-do")} htmlFor="task-title" error={error}>
               <Input
                 id="task-title"
                 autoFocus
@@ -218,13 +218,13 @@ export function TaskFormDialog({ trigger, task, defaultDate }: TaskFormDialogPro
                 setOpen(false);
                 void deleteTask(task.id);
               }}>
-                {tr("Delete task")}
+                {tr("Delete to-do")}
               </Button>
             )}
             <DialogClose asChild>
               <Button type="button" variant="outline">{tr("Cancel")}</Button>
             </DialogClose>
-            <Button type="submit" disabled={submitting}>{submitting ? tr("Saving…") : editing ? tr("Save changes") : tr("Add task")}</Button>
+            <Button type="submit" disabled={submitting}>{submitting ? tr("Saving…") : editing ? tr("Save changes") : tr("Add to-do")}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

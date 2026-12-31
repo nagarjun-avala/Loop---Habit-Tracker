@@ -4,7 +4,7 @@ import { expect, openToday, test } from "./support/test";
 // The stand-in API's today is Sunday 22 November 2026.
 const MOCK = "http://localhost:4000";
 const taskBox = (page: Page, title: string) => page.getByRole("checkbox", { name: title, exact: true });
-const tasksCard = (page: Page) => page.getByRole("region", { name: "Today’s tasks" });
+const tasksCard = (page: Page) => page.getByRole("region", { name: "Today’s to-dos" });
 
 async function seed(page: Page) {
   await page.request.post(`${MOCK}/__test/tasks-seed`);
@@ -15,8 +15,8 @@ test.describe("tasks", () => {
     await openToday(page, "tasks");
     const card = tasksCard(page);
     await expect(card.getByText("Nothing due today.")).toBeVisible();
-    await card.getByRole("textbox", { name: "Add a task for today" }).fill("Buy milk");
-    await card.getByRole("textbox", { name: "Add a task for today" }).press("Enter");
+    await card.getByRole("textbox", { name: "Add a to-do for today" }).fill("Buy milk");
+    await card.getByRole("textbox", { name: "Add a to-do for today" }).press("Enter");
     await expect(taskBox(page, "Buy milk")).not.toBeChecked();
     await expect(card.getByText("1 of 1 left")).toBeVisible();
     await taskBox(page, "Buy milk").click();
@@ -25,7 +25,7 @@ test.describe("tasks", () => {
     await page.reload();
     await expect(taskBox(page, "Buy milk")).toBeChecked();
     // and it is on the Done list
-    await card.getByRole("link", { name: /All tasks/ }).click();
+    await card.getByRole("link", { name: /All to-dos/ }).click();
     await page.getByRole("radio", { name: "Done", exact: true }).click();
     await expect(page.getByRole("region", { name: "Today" }).getByText("Buy milk")).toBeVisible();
   });
@@ -41,11 +41,11 @@ test.describe("tasks", () => {
 
   test("a weekly task rolls on to next week when it's ticked", async ({ signedIn: page }) => {
     await page.goto("/tasks");
-    await page.getByRole("button", { name: "Add task" }).first().click();
+    await page.getByRole("button", { name: "Add to-do" }).first().click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("Task", { exact: true }).fill("Call Mum");
+    await dialog.getByLabel("To-do", { exact: true }).fill("Call Mum");
     await dialog.getByLabel("Repeat").selectOption({ label: "Every week on Sunday" });
-    await dialog.getByRole("button", { name: "Add task" }).click();
+    await dialog.getByRole("button", { name: "Add to-do" }).click();
     await expect(dialog).toBeHidden();
     const row = page.getByTestId("task-row").filter({ hasText: "Call Mum" });
     await expect(row.getByText("Every week on Sun").locator("visible=true")).toBeVisible();
@@ -71,9 +71,9 @@ test.describe("tasks", () => {
 
   test("a custom repeat shows its next dates before saving", async ({ signedIn: page }) => {
     await page.goto("/tasks");
-    await page.getByRole("button", { name: "Add task" }).first().click();
+    await page.getByRole("button", { name: "Add to-do" }).first().click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("Task", { exact: true }).fill("Book club");
+    await dialog.getByLabel("To-do", { exact: true }).fill("Book club");
     await dialog.getByLabel("Repeat").selectOption("custom");
     await dialog.getByRole("radio", { name: "Month", exact: true }).click();
     await dialog.getByRole("radio", { name: "A weekday of the month" }).check();
@@ -83,22 +83,22 @@ test.describe("tasks", () => {
     await expect(dialog.getByTestId("repeat-summary")).toContainText("Next: Fri 27 Nov, Fri 25 Dec, Fri 29 Jan.");
     await dialog.getByRole("radio", { name: "After N times", exact: true }).click();
     await dialog.getByLabel("Times", { exact: true }).fill("3");
-    await dialog.getByRole("button", { name: "Add task" }).click();
+    await dialog.getByRole("button", { name: "Add to-do" }).click();
     await expect(dialog).toBeHidden();
     await expect(page.getByTestId("task-row").filter({ hasText: "Book club" }).getByText("Every month on the last Friday").locator("visible=true")).toBeVisible();
   });
 
   test("count from when I finish: the next date follows the tick", async ({ signedIn: page }) => {
     await page.goto("/tasks");
-    await page.getByRole("button", { name: "Add task" }).first().click();
+    await page.getByRole("button", { name: "Add to-do" }).first().click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("Task", { exact: true }).fill("Water the plants");
+    await dialog.getByLabel("To-do", { exact: true }).fill("Water the plants");
     await dialog.getByLabel("Date", { exact: true }).fill("2026-11-20");
     await dialog.getByLabel("Repeat").selectOption("custom");
     await dialog.getByRole("switch", { name: "Count from when I finish" }).click();
     await dialog.getByLabel("Every", { exact: true }).fill("3");
     await dialog.getByRole("radio", { name: "Days", exact: true }).click();
-    await dialog.getByRole("button", { name: "Add task" }).click();
+    await dialog.getByRole("button", { name: "Add to-do" }).click();
     await expect(dialog).toBeHidden();
     await taskBox(page, "Water the plants").click();
     await expect(page.getByTestId("task-row").filter({ hasText: "Water the plants" }).getByText("Next: Wed 25 Nov")).toBeVisible();
@@ -119,12 +119,12 @@ test.describe("tasks", () => {
     await page.goto("/tasks");
     await page.getByRole("button", { name: "Edit Renew passport" }).click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("Task", { exact: true }).fill("Renew passport (online)");
+    await dialog.getByLabel("To-do", { exact: true }).fill("Renew passport (online)");
     await dialog.getByRole("switch", { name: "Set a date" }).click();
     await dialog.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByRole("region", { name: "No date" }).getByText("Renew passport (online)")).toBeVisible();
     await page.getByRole("button", { name: "Delete Sort out old photos" }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "Delete task" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Delete to-do" }).click();
     await expect(page.getByText("Sort out old photos")).toHaveCount(0);
   });
 
@@ -132,7 +132,7 @@ test.describe("tasks", () => {
     await seed(page);
     await openToday(page, "tasks");
     await page.getByRole("button", { name: /Fri 20/ }).click();
-    await expect(page.getByRole("heading", { name: "Tasks on Fri 20 Nov" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "To-dos on Fri 20 Nov" })).toBeVisible();
     await expect(page.getByText("Book dentist")).toBeVisible();
     await expect(page.getByText("Was due Thu 19 Nov")).toBeVisible();
   });

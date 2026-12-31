@@ -143,3 +143,6 @@ html[data-language-pending] body { visibility: hidden; }
   .info-body a { @apply font-medium text-primary underline underline-offset-2 dark:text-success; }
   .info-body strong { @apply font-semibold; }
 }
+
+/* The night behind the New Year greeting (components/new-year): the same in light and dark mode. */
+.new-year-sky { background: linear-gradient(180deg, #1B2547, #4B3D73 62%, #8A5B80); }

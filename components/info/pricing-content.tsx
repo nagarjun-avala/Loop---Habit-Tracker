@@ -7,7 +7,7 @@ import { msgs, tr } from "@/lib/i18n";
 import { trx } from "@/lib/i18n-rich";
 
 const ROWS = msgs(
-  "Habits, tasks, streaks, notes and reminders",
+  "Habits, to-dos, streaks, notes and reminders",
   "Water, sleep and mood tracking",
   "How your habits and mood go together",
   "Analytics for the last 7, 30 and 90 days",

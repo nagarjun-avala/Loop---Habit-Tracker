@@ -64,9 +64,9 @@ export function TaskRow({ task, hideToday, manage = true }: TaskRowProps) {
       )}
       {manage && (
         <ConfirmDialog
-          title={tr("Delete this task?")}
+          title={tr("Delete this to-do?")}
           description={task.repeat ? tr("“{name}” and its repeats will be removed.", { name: task.title }) : tr("“{name}” will be removed.", { name: task.title })}
-          confirmLabel={tr("Delete task")}
+          confirmLabel={tr("Delete to-do")}
           destructive
           onConfirm={() => void deleteTask(task.id)}
           trigger={<button type="button" aria-label={tr("Delete {title}", { title: task.title })} className={cn(ICON_BUTTON, !task.done && "max-sm:hidden")}><Trash2 className="h-4 w-4" aria-hidden /></button>}

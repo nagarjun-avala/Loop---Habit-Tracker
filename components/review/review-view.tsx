@@ -51,7 +51,7 @@ function tilesOf(r: Review): Tile[] {
   if (r.sleep) out.push({ area: "sleep", label: tr("Sleep"), value: hm(r.sleep.averageMinutes), note: daily(r.sleep.delta, (n) => signed(n, hm)) });
   if (r.water) out.push({ area: "water", label: tr("Water"), value: r.water.averageMl === null ? "–" : litres(r.water.averageMl), note: r.water.averageMl === null ? tr("Counts once today is over") : daily(r.water.delta, (n) => signed(n, litres)) });
   if (r.mood) out.push({ area: "mood", label: tr("Mood"), value: moodName(r.mood.average), note: <>{r.mood.delta !== null && <><Delta good={null}>{signed(r.mood.delta, moodNumber)}</Delta> · </>}{tr("{n} out of 5", { n: moodNumber(r.mood.average) })}</> });
-  if (r.tasks) out.push({ area: "tasks", label: tr("Tasks"), value: tr("{n} done", { n: r.tasks.done }), note: change(r.tasks.delta, (n) => signed(n), r.tasks.openCount ? tr("{n} still open", { n: r.tasks.openCount }) : tr("none left open")) });
+  if (r.tasks) out.push({ area: "tasks", label: tr("To-dos"), value: tr("{n} done", { n: r.tasks.done }), note: change(r.tasks.delta, (n) => signed(n), r.tasks.openCount ? tr("{n} still open", { n: r.tasks.openCount }) : tr("none left open")) });
   if (r.money) {
     const m = r.money;
     const percent = m.previousSpent ? percentChange(m.spent, m.previousSpent) : null;
@@ -254,7 +254,7 @@ export function ReviewView() {
         <ReviewBody review={data} />
       ) : (
         <>
-          <EmptyState icon={CalendarCheck2} title={data.current ? tr("Nothing to look back on yet") : tr("Nothing logged this week")} description={data.current ? tr("Your habits, sleep, water, mood, tasks and money will add up here as the week goes on.") : tr("Habits, sleep, water, mood, tasks and money you log show up here, side by side.")} />
+          <EmptyState icon={CalendarCheck2} title={data.current ? tr("Nothing to look back on yet") : tr("Nothing logged this week")} description={data.current ? tr("Your habits, sleep, water, mood, to-dos and money will add up here as the week goes on.") : tr("Habits, sleep, water, mood, to-dos and money you log show up here, side by side.")} />
           <FocusCard key={data.focus.week} focus={data.focus} />
         </>
       )}

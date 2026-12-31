@@ -89,7 +89,7 @@ export function TasksProvider({ children }: { children: React.ReactNode }) {
     try {
       await api.del(`/tasks/${id}`);
     } catch (err) {
-      notify(err instanceof Error ? err.message : tr("Couldn’t delete that task. Try again."));
+      notify(err instanceof Error ? err.message : tr("Couldn’t delete that to-do. Try again."));
     }
     await reload();
   }, [reload]);
