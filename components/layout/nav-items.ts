@@ -12,7 +12,7 @@ export const isActive = (href: string, pathname: string) => pathname === href ||
 
 export const navItems: NavItem[] = [
   { label: msg("Today"), href: "/", icon: CircleCheck },
-  { label: msg("Tasks"), href: "/tasks", icon: ListTodo },
+  { label: msg("To-dos"), href: "/tasks", icon: ListTodo },
   { label: msg("Money"), href: "/money", icon: Wallet },
   { label: msg("Analytics"), href: "/analytics", icon: BarChart3 },
   { label: msg("Habits"), href: "/habits", icon: ListChecks },

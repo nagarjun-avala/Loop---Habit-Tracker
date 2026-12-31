@@ -2,7 +2,7 @@ import { expect, openTab, openToday, ring, test } from "./support/test";
 
 const MOCK = "http://localhost:4000";
 const PAGES = [
-  { path: "/", list: "Sections of the day", tabs: ["Habits", "Tasks", "Mood", "Water", "Sleep", "Money"] },
+  { path: "/", list: "Sections of the day", tabs: ["Habits", "To-dos", "Mood", "Water", "Sleep", "Money"] },
   { path: "/analytics", list: "Analytics sections", tabs: ["Habits", "Mood", "Water", "Sleep", "Money"] },
 ];
 
@@ -81,18 +81,18 @@ test.describe("tabs on Today and Analytics", () => {
   });
 
   test("the Tasks tab counts what's still to do today, late tasks included", async ({ signedIn: page, request }) => {
-    const tab = page.getByRole("tab", { name: /^Tasks/ });
+    const tab = page.getByRole("tab", { name: /^To-dos/ });
     await openToday(page);
-    await expect(tab).toHaveAccessibleName("Tasks"); // no number when nothing is due
+    await expect(tab).toHaveAccessibleName("To-dos"); // no number when nothing is due
     await request.post(`${MOCK}/__test/tasks-seed`);
     await page.reload();
-    await expect(tab).toHaveAccessibleName("Tasks, 3 tasks are still open");
+    await expect(tab).toHaveAccessibleName("To-dos, 3 to-dos are still open");
     await tab.click();
     await page.getByRole("checkbox", { name: "Call Mum" }).click();
-    await expect(tab).toHaveAccessibleName("Tasks, 2 tasks are still open");
+    await expect(tab).toHaveAccessibleName("To-dos, 2 to-dos are still open");
     // an earlier day's tab is about that day
     await page.getByRole("button", { name: /Fri 20/ }).click();
-    await expect(tab).toHaveAccessibleName("Tasks");
+    await expect(tab).toHaveAccessibleName("To-dos");
   });
 
   test("a section that can't load says so in its tab", async ({ signedIn: page }) => {

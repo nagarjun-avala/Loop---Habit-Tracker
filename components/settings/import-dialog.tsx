@@ -31,7 +31,7 @@ const range = (from: string | null, to: string | null) => (!from || !to ? tr("No
 /** "3 tasks, 12 drinks": what a Loop backup holds besides habits. */
 const extrasText = (e: NonNullable<ImportPreview["extras"]>) =>
   [
-    e.tasks && trn(e.tasks, "{n} task", "{n} tasks", num(e.tasks)),
+    e.tasks && trn(e.tasks, "{n} to-do", "{n} to-dos", num(e.tasks)),
     e.waterEntries && trn(e.waterEntries, "{n} drink", "{n} drinks", num(e.waterEntries)),
     e.sleepEntries && trn(e.sleepEntries, "{n} sleep", "{n} sleeps", num(e.sleepEntries)),
     e.moodEntries && trn(e.moodEntries, "{n} mood", "{n} moods", num(e.moodEntries)),
@@ -265,7 +265,7 @@ function SummaryView({ summary: s }: { summary: ImportSummary }) {
     [tr("Skipped days"), s.skips],
     [tr("Slips"), s.slips],
     [tr("Notes"), s.notes],
-    [tr("Tasks"), s.tasks],
+    [tr("To-dos"), s.tasks],
     [tr("Drinks"), s.waterEntries],
     [tr("Sleeps"), s.sleepEntries],
     [tr("Moods"), s.moodEntries ?? 0],

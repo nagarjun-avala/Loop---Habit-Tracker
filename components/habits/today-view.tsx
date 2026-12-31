@@ -41,7 +41,7 @@ import { countOf, msg, tr, trn } from "@/lib/i18n";
 
 const TABS = [
   { id: "habits", label: msg("Habits") },
-  { id: "tasks", label: msg("Tasks") },
+  { id: "tasks", label: msg("To-dos") },
   { id: "mood", label: msg("Mood") },
   { id: "period", label: msg("Period") },
   { id: "water", label: msg("Water") },
@@ -72,7 +72,7 @@ export function TodayView() {
   // an earlier day's Tasks tab shows that day, so what's left today isn't counted on it
   const left = isPast ? 0 : overdue.length + dueToday.length;
   const tabs = TABS.filter((t) => (t.id !== "mood" || settings.moodEnabled) && (t.id !== "period" || settings.periodEnabled) && (t.id !== "money" || !isPast)).map((t) =>
-    t.id === "tasks" ? { ...t, count: { n: left, text: trn(left, "{n} task is still open", "{n} tasks are still open") } } : t
+    t.id === "tasks" ? { ...t, count: { n: left, text: trn(left, "{n} to-do is still open", "{n} to-dos are still open") } } : t
   );
   const [tab, setTab] = useTab(tabs);
   // the side column goes with the habits; on a phone it would only sit under the other tabs
@@ -118,7 +118,7 @@ export function TodayView() {
               </Button>
             )}
             <ThemeToggle />
-            <TaskFormDialog defaultDate={date} trigger={<Button variant="outline"><Plus className="h-4 w-4" aria-hidden /> {tr("Add task")}</Button>} />
+            <TaskFormDialog defaultDate={date} trigger={<Button variant="outline"><Plus className="h-4 w-4" aria-hidden /> {tr("Add to-do")}</Button>} />
             <AddHabitDialog trigger={addButton} />
           </>
         }

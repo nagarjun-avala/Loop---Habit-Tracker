@@ -91,7 +91,7 @@ export function SchedulePicker({ value, onChange, weekStartsOn, today }: Schedul
               <Plus className="h-4 w-4" aria-hidden />
             </Button>
           </div>
-          <p className="text-sm text-muted-foreground">{tr("Any days you like. It only becomes a to-do when you’re running out of days to reach it.")}</p>
+          <p className="text-sm text-muted-foreground">{tr("Any days you like. It’s only due when you’re running out of days to reach it.")}</p>
         </div>
       )}
     </div>

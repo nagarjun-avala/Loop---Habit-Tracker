@@ -151,10 +151,10 @@ export function describeHighlight(h: ReviewHighlight, r: Review): { title: strin
       return { title: tr("Water goal missed on {n} days", { n: h.missed.length }), detail: days };
     }
     case "tasks": {
-      if (h.openCount === 0) return { title: tr("Every task done"), detail: tr("{done} done, nothing left open", { done: h.done }) };
+      if (h.openCount === 0) return { title: tr("Every to-do done"), detail: tr("{done} done, nothing left open", { done: h.done }) };
       const more = h.openCount - h.open.length;
       const names = h.open.map((t) => `${t.title} (${formatWeekdayShort(t.date)})`).join(", ");
-      return { title: trn(h.openCount, "{n} task is still open", "{n} tasks are still open"), detail: more > 0 ? tr("{names} and {more} more", { names, more }) : names };
+      return { title: trn(h.openCount, "{n} to-do is still open", "{n} to-dos are still open"), detail: more > 0 ? tr("{names} and {more} more", { names, more }) : names };
     }
     case "money": {
       const currency = r.money?.currency ?? "INR";

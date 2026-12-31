@@ -63,7 +63,7 @@ export function ReviewTodayCards({ today, className }: { today: string; classNam
           <dl className="flex flex-col gap-1.5 text-[15px]">
             {card.habits?.percent != null && row(tr("Habits"), `${card.habits.percent}%`, card.habits.delta, (n) => tr("{change} pts", { change: signed(n) }))}
             {card.sleep && row(tr("Sleep a day"), hm(card.sleep.averageMinutes), card.sleep.delta, (n) => signed(n, hm))}
-            {card.tasks && row(tr("Tasks done"), String(card.tasks.done), card.tasks.delta, (n) => signed(n))}
+            {card.tasks && row(tr("To-dos done"), String(card.tasks.done), card.tasks.delta, (n) => signed(n))}
           </dl>
           <Button asChild className="mt-1"><Link href={`/review?week=${card.week}`}>{tr("Open review")}</Link></Button>
         </Card>

@@ -39,7 +39,7 @@ function remember(language: Language) {
 
 /** The name of each page as it stands in the browser tab, after "Loop – " (the pages' own metadata is English). */
 export const PAGE_TITLES = msgs(
-  "Today", "Habits", "Habit history", "Tasks", "Money", "Goals", "Goal", "Analytics", "Weekly review", "Settings", "Log in", "Sign up",
+  "Today", "Habits", "Habit history", "To-dos", "Money", "Goals", "Goal", "Analytics", "Weekly review", "Settings", "Log in", "Sign up",
   "Forgot password", "Reset password", "Verify email", "Confirm new email", "Unsubscribe", "Share a habit", "About", "Pricing", "Contact",
   "Terms", "Privacy", "Cancellation and refunds", "A calm habit tracker"
 );

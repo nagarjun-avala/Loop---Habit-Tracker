@@ -17,7 +17,7 @@ export function ReviewTasksCard({ tasks, className }: { tasks: ReviewTasks; clas
   const more = tasks.openCount - tasks.open.length;
 
   return (
-    <AreaCard area="tasks" title={tr("Tasks")} line={tasksLine(tasks)} className={className}>
+    <AreaCard area="tasks" title={tr("To-dos")} line={tasksLine(tasks)} className={className}>
       {listed.length > 0 && (
         <>
           <h3 className="mt-4 border-b pb-1.5 font-sans text-sm font-semibold">{tr("Still open")}</h3>
@@ -36,7 +36,7 @@ export function ReviewTasksCard({ tasks, className }: { tasks: ReviewTasks; clas
               );
             })}
           </ul>
-          {more > 0 && <p className="mt-1 text-sm text-muted-foreground">{tr("and {more} more on the Tasks page", { more })}</p>}
+          {more > 0 && <p className="mt-1 text-sm text-muted-foreground">{tr("and {more} more on the To-dos page", { more })}</p>}
         </>
       )}
     </AreaCard>
