@@ -137,7 +137,7 @@ export function BreakDialog({ trigger, pause, breaks, onSaved }: BreakDialogProp
               )}
             </div>
           )}
-          <p className="mt-4 text-sm text-muted-foreground">{tr("Tasks still show and remind you. Habits to break keep counting clean days.")}</p>
+          <p className="mt-4 text-sm text-muted-foreground">{tr("To-dos still show and remind you. Habits to break keep counting clean days.")}</p>
           {error && <p role="alert" className="mt-3 text-sm text-red-600 dark:text-red-400">{error}</p>}
           <DialogFooter>
             <DialogClose asChild>

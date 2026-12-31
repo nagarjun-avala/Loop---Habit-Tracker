@@ -18,7 +18,7 @@ for (const language of ["hi", "te"] as const) {
       const problems: string[] = [];
       page.on("pageerror", (e) => problems.push(e.message));
       for (const [path, heading, title] of [
-        ["/tasks", "Tasks", "Tasks"], ["/habits", "Your habits", "Habits"], ["/analytics", "Analytics", "Analytics"], ["/settings", "Settings", "Settings"],
+        ["/tasks", "To-dos", "To-dos"], ["/habits", "Your habits", "Habits"], ["/analytics", "Analytics", "Analytics"], ["/settings", "Settings", "Settings"],
       ] as const) {
         await page.goto(path);
         await expect(page.getByRole("heading", { level: 1, name: t(heading), exact: true })).toBeVisible();

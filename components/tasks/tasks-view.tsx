@@ -29,13 +29,13 @@ export function TasksView() {
   const { open, today, status } = useTasks();
   const [tab, setTab] = React.useState<Tab>("Open##tasks");
   const late = open.filter((t) => daysLate(t, today) > 0).length;
-  const addButton = <Button><Plus className="h-4 w-4" aria-hidden /> {tr("Add task")}</Button>;
+  const addButton = <Button><Plus className="h-4 w-4" aria-hidden /> {tr("Add to-do")}</Button>;
 
   return (
     <>
       <PageHeader
-        eyebrow={status === "ready" ? `${tr("{n} open", { n: open.length })}${late ? ` · ${tr("{n} late", { n: late })}` : ""}` : tr("Tasks")}
-        title={tr("Tasks")}
+        eyebrow={status === "ready" ? `${tr("{n} open", { n: open.length })}${late ? ` · ${tr("{n} late", { n: late })}` : ""}` : tr("To-dos")}
+        title={tr("To-dos")}
         actions={
           <>
             <ThemeToggle />
@@ -46,7 +46,7 @@ export function TasksView() {
       {status === "loading" ? (
         <TasksListSkeleton />
       ) : status === "error" ? (
-        <p role="alert" className="text-sm text-red-600 dark:text-red-400">{tr("Couldn’t load your tasks. Try again in a moment.")}</p>
+        <p role="alert" className="text-sm text-red-600 dark:text-red-400">{tr("Couldn’t load your to-dos. Try again in a moment.")}</p>
       ) : (
         <>
           <SegmentedControl label={tr("Show")} className="w-full max-w-sm" value={tab} options={TABS} onChange={setTab} />
@@ -64,8 +64,8 @@ function OpenList({ repeatingOnly, addButton }: { repeatingOnly: boolean; addBut
     return (
       <EmptyState
         icon={ListTodo}
-        title={repeatingOnly ? tr("No repeating tasks") : tr("No open tasks")}
-        description={repeatingOnly ? tr("Pick a repeat when you add a task, like every week or the 1st of each month.") : tr("Add a to-do. It can be one-off or repeat, like every 3 days or once a year.")}
+        title={repeatingOnly ? tr("No repeating to-dos") : tr("No open to-dos")}
+        description={repeatingOnly ? tr("Pick a repeat when you add a to-do, like every week or the 1st of each month.") : tr("Add a to-do. It can be one-off or repeat, like every 3 days or once a year.")}
         action={<TaskFormDialog trigger={addButton} />}
       />
     );
@@ -73,7 +73,7 @@ function OpenList({ repeatingOnly, addButton }: { repeatingOnly: boolean; addBut
   if (repeatingOnly) {
     return (
       <Card className="px-5 py-3 md:px-7">
-        <ul aria-label={tr("Repeating tasks")}>{tasks.map((t) => <TaskRow key={t.id} task={t} />)}</ul>
+        <ul aria-label={tr("Repeating to-dos")}>{tasks.map((t) => <TaskRow key={t.id} task={t} />)}</ul>
       </Card>
     );
   }
@@ -94,7 +94,7 @@ function DoneList() {
   const { version, today } = useTasks();
   const res = useApi<{ today: string; done: TaskTick[] }>("/tasks/done", version);
   if (!res.data) return res.error ? <p role="alert" className="text-sm text-red-600 dark:text-red-400">{tr("Couldn’t load what you’ve done. {error}", { error: res.error })}</p> : <TasksListSkeleton />;
-  if (res.data.done.length === 0) return <EmptyState icon={ListTodo} title={tr("Nothing done yet")} description={tr("Tasks you tick off in the last 30 days show here.")} />;
+  if (res.data.done.length === 0) return <EmptyState icon={ListTodo} title={tr("Nothing done yet")} description={tr("To-dos you tick off in the last 30 days show here.")} />;
   const byDay = new Map<string, TaskTick[]>();
   for (const t of res.data.done) byDay.set(t.doneOn, [...(byDay.get(t.doneOn) ?? []), t]);
   return (

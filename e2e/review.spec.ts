@@ -13,7 +13,7 @@ test.describe("the weekly review page", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("9 – 15 November");
 
     const figures = page.getByRole("list", { name: "The week in figures" }).getByRole("listitem");
-    await expect(figures).toHaveText([/Habits80%\+6 pts · \d+ of \d+ done/, /Sleep7h 39m\+25m a day/, /Water2\.34 L−0\.12 L a day/, /MoodGood\+0\.3 · 3\.8 out of 5/, /Tasks14 done\+3 · 2 still open/, /Spent₹7,420−14% · ₹5,000 in/]);
+    await expect(figures).toHaveText([/Habits80%\+6 pts · \d+ of \d+ done/, /Sleep7h 39m\+25m a day/, /Water2\.34 L−0\.12 L a day/, /MoodGood\+0\.3 · 3\.8 out of 5/, /To-dos14 done\+3 · 2 still open/, /Spent₹7,420−14% · ₹5,000 in/]);
 
     await expect(page.getByRole("list", { name: "Went well" }).getByRole("listitem")).toHaveText([
       "Read 20 pages, every day7 of 7 days, up from 4 the week before",
@@ -23,7 +23,7 @@ test.describe("the weekly review page", () => {
     await expect(page.getByRole("list", { name: "Keep an eye on" }).getByRole("listitem")).toHaveText([
       "Meditate for 10 minutes slipped3 of 7 days, down from 6 the week before",
       "Water goal missed on 3 daysWed, Sat and Sun were under 2.5 L",
-      "2 tasks are still openBook dentist (Fri), Renew bike insurance (Sun)",
+      "2 to-dos are still openBook dentist (Fri), Renew bike insurance (Sun)",
     ]);
 
     const habits = page.getByRole("region", { name: "Habits" });
@@ -57,15 +57,15 @@ test.describe("the weekly review page", () => {
   test("a task still open can be ticked off, and unticked, right there", async ({ signedIn: page, request }) => {
     await seed(request);
     await page.goto("/review");
-    const tasks = page.getByRole("region", { name: "Tasks" });
+    const tasks = page.getByRole("region", { name: "To-dos" });
     const dentist = tasks.getByRole("checkbox", { name: "Book dentist" });
     await expect(dentist).not.toBeChecked();
     await dentist.click();
     await expect(dentist).toBeChecked();
-    await expect(page.getByText("1 task is still open")).toBeVisible();
+    await expect(page.getByText("1 to-do is still open")).toBeVisible();
     await dentist.click();
     await expect(dentist).not.toBeChecked();
-    await expect(page.getByText("2 tasks are still open")).toBeVisible();
+    await expect(page.getByText("2 to-dos are still open")).toBeVisible();
   });
 
   test("a week that can’t load says so", async ({ signedIn: page }) => {

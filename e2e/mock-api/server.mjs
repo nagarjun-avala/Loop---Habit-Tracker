@@ -886,7 +886,7 @@ function afterTick(t) {
 }
 function taskRepeatFrom(rep, date) {
   if (!rep) return null;
-  if (!date) throw bad("Pick a date for a repeating task");
+  if (!date) throw bad("Pick a date for a repeating to-do");
   return { rule: { ...rep.rule, start: rep.rule.start ?? date }, ends: rep.ends ?? { type: "never" }, fromDone: !!rep.fromDone };
 }
 const tickDto = (u, d) => { const t = tasksOf(u).find((x) => x.id === d.taskId); return { id: d.id, taskId: d.taskId, title: t?.title ?? "", doneOn: d.doneOn, due: d.due, repeating: !!t?.repeat }; };
@@ -923,7 +923,7 @@ async function taskRoute(m, path, q, body, user) {
   }
   if (path === "/api/v1/tasks" && m === "POST") {
     const title = (body.title ?? "").trim();
-    if (!title) throw bad("Give the task a name");
+    if (!title) throw bad("Give the to-do a name");
     if (body.time && !body.date) throw bad("Pick a date to set a time");
     const t = { id: `t${S.nextId++}`, title, date: body.date ?? null, time: body.date ? body.time ?? null : null, repeat: taskRepeatFrom(body.repeat, body.date), doneCount: 0, doneAt: null, createdAt: new Date().toISOString() };
     tasksOf(user).push(t);
@@ -931,7 +931,7 @@ async function taskRoute(m, path, q, body, user) {
   }
   if ((r = /^\/api\/v1\/tasks\/([^/]+)(\/done)?$/.exec(path))) {
     const t = tasksOf(user).find((x) => x.id === r[1]);
-    if (!t) throw new HttpError(404, "NOT_FOUND", "Task not found");
+    if (!t) throw new HttpError(404, "NOT_FOUND", "To-do not found");
     if (!r[2] && m === "PATCH") {
       if ("title" in body) t.title = body.title.trim();
       if ("date" in body) t.date = body.date;
@@ -942,7 +942,7 @@ async function taskRoute(m, path, q, body, user) {
     }
     if (!r[2] && m === "DELETE") { user.tasks = tasksOf(user).filter((x) => x !== t); user.taskDones = ticksOf(user).filter((d) => d.taskId !== t.id); return [204]; }
     if (r[2] && m === "POST") {
-      if (t.doneAt) throw new HttpError(409, "ALREADY_DONE", "This task is already done.");
+      if (t.doneAt) throw new HttpError(409, "ALREADY_DONE", "This to-do is already done.");
       const next = afterTick(t);
       ticksOf(user).push({ id: `d${S.nextId++}`, taskId: t.id, doneOn: TODAY, due: t.date });
       t.doneCount++;
@@ -951,7 +951,7 @@ async function taskRoute(m, path, q, body, user) {
     }
     if (r[2] && m === "DELETE") {
       const ticks = ticksOf(user), i = ticks.map((d) => d.taskId).lastIndexOf(t.id);
-      if (i < 0) throw bad("This task hasn’t been done yet");
+      if (i < 0) throw bad("This to-do hasn’t been done yet");
       const [last] = ticks.splice(i, 1);
       t.date = last.due ?? t.date; t.doneAt = null; t.doneCount = Math.max(0, t.doneCount - 1);
       return [200, taskDto(user, t)];

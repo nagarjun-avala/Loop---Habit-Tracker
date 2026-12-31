@@ -94,7 +94,7 @@ test.describe("habit timer", () => {
     await openToday(page);
     await press(page, page.getByRole("button", { name: "Start Read" }));
     await expect(page.getByRole("button", { name: "Pause Read" })).toBeVisible();
-    await page.getByRole("link", { name: "Tasks" }).first().click();
+    await page.getByRole("link", { name: "To-dos" }).first().click();
     await expect(card(page)).toContainText("left");
     await pass(page, request, 5 * 60);
     await card(page).getByRole("button", { name: "Large timer" }).click();

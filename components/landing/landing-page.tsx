@@ -20,7 +20,7 @@ import { MoodExample } from "./mood-example";
 import { TodayDemo } from "./today-demo";
 
 const ALSO = [
-  { Icon: CheckSquare, name: msg("Tasks"), text: msg("One-off jobs and repeating ones, next to your habits.") },
+  { Icon: CheckSquare, name: msg("To-dos"), text: msg("One-off jobs and repeating ones, next to your habits.") },
   { Icon: Droplet, name: msg("Water"), text: msg("A daily goal worked out for you, logged a glass at a time.") },
   { Icon: Moon, name: msg("Sleep"), text: msg("Bedtimes, naps and how close you get to your goal.") },
   { Icon: Wallet, name: msg("Money"), text: msg("Spending, income, budgets and savings goals.") },
@@ -132,7 +132,7 @@ export function LandingPage({ monthlyPrice }: { monthlyPrice: number }) {
             <div className="flex flex-col rounded-3xl border-2 border-primary bg-card p-6">
               <h3 className="font-semibold">{tr("Free")}</h3>
               <p className="mt-1 font-display text-4xl font-semibold">₹0</p>
-              <p className="mb-6 mt-3 flex-1 text-muted-foreground">{tr("Habits, tasks, tracking, reminders and 90 days of analytics.")}</p>
+              <p className="mb-6 mt-3 flex-1 text-muted-foreground">{tr("Habits, to-dos, tracking, reminders and 90 days of analytics.")}</p>
               <Button asChild className="whitespace-normal py-2 text-center"><Link href="/register">{tr("Start for free")}</Link></Button>
             </div>
             <div className="flex flex-col rounded-3xl border bg-card p-6">
