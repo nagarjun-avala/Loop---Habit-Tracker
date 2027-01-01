@@ -141,6 +141,8 @@ export interface MonthView {
   goals?: { setAside: number; released: number; free: number };
   /** What the months before left over, or below zero what they overspent. Not part of `left`; `goals.free` counts it. */
   carried?: number;
+  /** What earlier months overspent and this month left out by starting from 0 (0 or less). */
+  leftOut?: number;
   today: string;
   currency: string;
   month: string;
