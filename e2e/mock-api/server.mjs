@@ -1162,13 +1162,10 @@ const goalDays = (g) => { let saved = 0; const by = new Map(); for (const m of [
 const goalDto = (g) => ({ id: g.id, name: g.name, icon: g.icon, color: g.color, target: g.target, date: g.date, schedule: g.schedule && { ...g.schedule, label: describeRule(g.schedule.rule) }, startedOn: g.startedOn, reachedOn: goalDays(g).find((d) => d.saved >= g.target)?.date ?? null, finished: g.finished, createdAt: g.createdAt, status: goalStatusOf(g) });
 const goalRank = (g) => (g.status.pace === "reached" ? 2 : g.date ? 0 : 1);
 const openGoals = (u) => { goalCatchUp(u); return moneyOf(u).goals.filter((g) => !g.finished).map(goalDto).sort((a, b) => goalRank(a) - goalRank(b) || (a.date ?? "").localeCompare(b.date ?? "") || a.createdAt.localeCompare(b.createdAt)); };
-/** What the months before left over; one that ends below zero passes on nothing. */
+/** What the months before left over, or below zero what they overspent. */
 function carriedInto(u, month) {
-  const mo = moneyOf(u), net = {};
-  const add = (date, n) => { const k = date.slice(0, 7); if (k < month) net[k] = (net[k] ?? 0) + n; };
-  for (const e of mo.entries) add(e.date, e.kind === "Income" ? e.amount : -e.amount);
-  for (const g of mo.goals) for (const m of g.moves) if (m.kind !== "Opening") add(m.date, -m.amount);
-  return Object.keys(net).sort().reduce((left, k) => Math.max(0, left + net[k]), 0);
+  const mo = moneyOf(u), before = (x) => x.date.slice(0, 7) < month;
+  return sumOf(mo.entries.filter((e) => before(e) && e.kind === "Income")) - sumOf(mo.entries.filter((e) => before(e) && e.kind === "Expense")) - sumOf(mo.goals.flatMap((g) => g.moves).filter((m) => before(m) && m.kind !== "Opening"));
 }
 function goalsMonth(u, month, left) {
   goalCatchUp(u);
@@ -1198,7 +1195,7 @@ function goalRoute(m, path, body, u) {
     const income = sumOf(entries.filter((e) => e.kind === "Income")), left = income - sumOf(entries.filter((e) => e.kind === "Expense"));
     return [200, {
       today: TODAY, currency: currencyOfUser(u), saved: goals.reduce((a, g) => a + g.status.saved, 0), target: goals.reduce((a, g) => a + g.target, 0),
-      month: { income, left, carried: carriedInto(u, TODAY.slice(0, 7)), ...goalsMonth(u, TODAY.slice(0, 7), left), tracked: entries.length > 0 || carriedInto(u, TODAY.slice(0, 7)) > 0 }, goals, finished: mo.goals.filter((g) => g.finished).map(goalDto),
+      month: { income, left, carried: carriedInto(u, TODAY.slice(0, 7)), ...goalsMonth(u, TODAY.slice(0, 7), left), tracked: entries.length > 0 || carriedInto(u, TODAY.slice(0, 7)) !== 0 }, goals, finished: mo.goals.filter((g) => g.finished).map(goalDto),
       next: goals.filter((g) => g.schedule?.next).map((g) => ({ goalId: g.id, name: g.name, date: g.schedule.next, amount: Math.min(g.schedule.amount, g.status.toGo), label: g.schedule.label })).sort((a, b) => a.date.localeCompare(b.date)), limits: { maxOpen: 20, max: 100 },
     }];
   }

@@ -146,7 +146,7 @@ function LeftAfterGoals({ view }: { view: MonthView }) {
   const { setAside, released, free } = view.goals ?? { setAside: 0, released: 0, free: view.left };
   const money = (n: number) => formatMoney(n, view.currency, { whole: true });
   const carried = view.carried ?? 0;
-  const from = carried > 0 && <span className="block">{tr("Includes {amount} from earlier months", { amount: money(carried) })}</span>;
+  const from = carried !== 0 && <span className="block">{tr("Includes {amount} from earlier months", { amount: money(carried) })}</span>;
   if (!setAside && !released) return from || <>{tr("Income minus spent")}</>;
   return (
     <>

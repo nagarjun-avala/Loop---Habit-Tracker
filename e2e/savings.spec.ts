@@ -51,6 +51,8 @@ test.describe("savings goals", () => {
   test("pace, free to spend, Today and Analytics; finishing logs the purchase", async ({ signedIn: page, request }) => {
     await request.post(`${MOCK}/__test/money-seed`);
     await request.post(`${MOCK}/__test/goals-seed`);
+    // what went into the goals in earlier months came from somewhere, so nothing carries into this one
+    expect((await page.request.post("/api/v1/money/entries", { data: { kind: "Income", amount: 8_500_000, category: "salary", date: "2026-10-31" } })).status()).toBe(201);
     await page.goto("/money/goals");
     const goals = page.getByRole("list", { name: "Goals" }).getByRole("listitem");
     await expect(goals.filter({ hasText: "Goa trip" })).toContainText("On track");

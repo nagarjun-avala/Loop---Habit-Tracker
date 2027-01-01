@@ -139,7 +139,7 @@ export interface BudgetStatus {
 export interface MonthView {
   /** Savings goals this month: added minus taken out, what finished goals gave back, and what's left after both. */
   goals?: { setAside: number; released: number; free: number };
-  /** What the months before left over. Not part of `left`; `goals.free` counts it. */
+  /** What the months before left over, or below zero what they overspent. Not part of `left`; `goals.free` counts it. */
   carried?: number;
   today: string;
   currency: string;
