@@ -1029,11 +1029,12 @@ function moneyMonth(u, month) {
   const daysLeft = inProgress ? daysBetween(TODAY, last) + 1 : 0;
   const comingUp = mo.repeats.filter((r) => r.nextDate && r.nextDate <= addDays(TODAY, 30)).map((r) => ({ repeatId: r.id, date: r.nextDate, kind: r.kind, amount: r.amount, category: r.category, subcategory: r.subcategory, note: r.note, repeatLabel: repeatLabelOf(r), endsLabel: endsLabelOf(r) })).sort((a, b) => a.date.localeCompare(b.date));
   const first = mo.entries.map((e) => e.date).sort()[0];
+  const prevSoFar = inProgress ? prev.filter((e) => e.date.slice(8) <= TODAY.slice(8)) : prev;
   const prevSpent = sumOf(prev.filter((e) => e.kind === "Expense")), prevIncome = sumOf(prev.filter((e) => e.kind === "Income"));
   return {
     today: TODAY, currency: currencyOfUser(u), month, income, spent, left: income - spent, savingsRate: rateOf(income, spent),
     carried: carriedInto(u, month), leftOut: mo.fresh && inProgress ? Math.min(0, balanceBefore(u, month)) : 0,
-    previous: { income: prevIncome, spent: prevSpent, spentSoFar: prevSpent, savingsRate: rateOf(prevIncome, prevSpent), hasData: prev.length > 0 },
+    previous: { income: prevIncome, spent: prevSpent, incomeSoFar: sumOf(prevSoFar.filter((e) => e.kind === "Income")), spentSoFar: sumOf(prevSoFar.filter((e) => e.kind === "Expense")), savingsRate: rateOf(prevIncome, prevSpent), hasData: prev.length > 0 },
     averagePerDay: Math.round(spent / (inProgress ? Number(TODAY.slice(8)) : days.length)),
     expenseCategories: totalsBy(exp), incomeCategories: totalsBy(inc), days, budgets,
     pace: overall && inProgress && overall > spent ? { left: overall - spent, daysLeft, perDay: Math.floor((overall - spent) / daysLeft) } : null,

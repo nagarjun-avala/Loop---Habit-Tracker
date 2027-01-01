@@ -52,6 +52,9 @@ test.describe("money", () => {
     await expect(page.getByText("Includes ₹1,244 from earlier months")).toBeVisible();
     await expect(page.getByText("₹1,244", { exact: true })).toBeVisible();
     await expect(page.getByText("Nothing logged this month yet")).toBeVisible();
+    // nothing yet isn't a fall of 100%
+    await expect(page.getByText("Nothing yet this month")).toHaveCount(2);
+    await expect(page.getByText("100%")).toHaveCount(0);
 
     // overspending carries over too
     await add("+ Expense", "1500");
