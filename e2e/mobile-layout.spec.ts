@@ -173,7 +173,9 @@ for (const width of [320, 360, 390]) {
       await expect(page.getByRole("dialog")).toBeVisible();
       await fits();
       await page.goto("/money");
-      await expect(page.getByText("₹42,730 free")).toBeVisible();
+      // the goals got ₹85,000 in earlier months, with no income logged for it
+      await expect(page.getByText("Includes −₹85,000 from earlier months")).toBeVisible();
+      await expect(page.getByText("−₹42,270 free")).toBeVisible();
       await fits();
       const next = (await page.getByRole("button", { name: "Next month" }).boundingBox())!;
       expect(next.x + next.width, "the month arrows stay inside the page margin").toBeLessThanOrEqual(width - 19);

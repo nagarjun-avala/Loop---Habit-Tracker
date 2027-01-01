@@ -53,6 +53,11 @@ test.describe("money", () => {
     await expect(page.getByText("₹1,244", { exact: true })).toBeVisible();
     await expect(page.getByText("Nothing logged this month yet")).toBeVisible();
 
+    // overspending carries over too
+    await add("+ Expense", "1500");
+    await expect(page.getByText("Includes −₹256 from earlier months")).toBeVisible();
+    await expect(page.getByText("−₹256", { exact: true })).toBeVisible();
+
     await page.getByRole("button", { name: "Previous month" }).click();
     await expect(page.getByText("October 2026")).toBeVisible();
     await expect(page.getByText("Income minus spent")).toBeVisible(); // nothing came before it
