@@ -58,9 +58,17 @@ test.describe("money", () => {
     await expect(page.getByText("Includes −₹256 from earlier months")).toBeVisible();
     await expect(page.getByText("−₹256", { exact: true })).toBeVisible();
 
+    // or the month starts from 0, and back
+    await page.getByRole("button", { name: "Start from ₹0" }).click();
+    await expect(page.getByText("−₹256 from earlier months is left out")).toBeVisible();
+    await expect(page.getByText("Includes −₹256 from earlier months")).toHaveCount(0);
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(page.getByText("Includes −₹256 from earlier months")).toBeVisible();
+
     await page.getByRole("button", { name: "Previous month" }).click();
     await expect(page.getByText("October 2026")).toBeVisible();
     await expect(page.getByText("Income minus spent")).toBeVisible(); // nothing came before it
+    await expect(page.getByRole("button", { name: "Start from ₹0" })).toHaveCount(0);
   });
 
   test("a month shows categories, subcategories and budgets; Today and Analytics sum it up", async ({ signedIn: page, request }) => {

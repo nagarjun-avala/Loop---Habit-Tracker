@@ -158,6 +158,37 @@ function LeftAfterGoals({ view }: { view: MonthView }) {
   );
 }
 
+/** Earlier months ended below zero: this month can start from 0 instead, and go back. */
+function FreshStart({ view }: { view: MonthView }) {
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string>();
+  const money = (n: number) => formatMoney(n, view.currency, { whole: true });
+  const leftOut = view.leftOut ?? 0;
+  const started = leftOut < 0;
+  const set = async (on: boolean) => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await api.put("/money/start-from-zero", { on });
+      bumpMoney();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-4">
+      <div className="min-w-0 flex-[1_1_240px]">
+        <h2 className="text-lg font-semibold">{started ? tr("Started from {amount}", { amount: money(0) }) : tr("{amount} below zero from earlier months", { amount: money(-(view.carried ?? 0)) })}</h2>
+        <p className="text-sm text-muted-foreground">{started ? tr("{amount} from earlier months is left out", { amount: money(leftOut) }) : tr("Keep it in this month, or leave it out and start fresh.")}</p>
+        {error && <p role="alert" className="mt-1 text-sm text-red-700 dark:text-red-400">{error}</p>}
+      </div>
+      <Button variant={started ? "ghost" : "outline"} className={started ? undefined : "max-sm:w-full"} disabled={busy} onClick={() => void set(!started)}>{started ? tr("Undo") : tr("Start from {amount}", { amount: money(0) })}</Button>
+    </Card>
+  );
+}
+
 function MonthBody({ view, meta, onOpen, onBudgets }: { view: MonthView; meta: MoneyMeta; onOpen: (t: EntryDialogTarget) => void; onBudgets: () => void }) {
   const index = React.useMemo(() => categoryIndex(meta.categories), [meta.categories]);
   const prevName = formatMonth(shiftMonth(view.month, -1)).split(" ")[0]!;
@@ -186,6 +217,8 @@ function MonthBody({ view, meta, onOpen, onBudgets }: { view: MonthView; meta: M
           )}
         />
       </div>
+
+      {inProgress && ((view.carried ?? 0) < 0 || (view.leftOut ?? 0) < 0) && <FreshStart view={view} />}
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         {/* on a phone the side cards sit between the main ones (budgets after categories), not after a long list */}

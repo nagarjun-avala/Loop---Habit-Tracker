@@ -1032,7 +1032,7 @@ function moneyMonth(u, month) {
   const prevSpent = sumOf(prev.filter((e) => e.kind === "Expense")), prevIncome = sumOf(prev.filter((e) => e.kind === "Income"));
   return {
     today: TODAY, currency: currencyOfUser(u), month, income, spent, left: income - spent, savingsRate: rateOf(income, spent),
-    carried: carriedInto(u, month),
+    carried: carriedInto(u, month), leftOut: mo.fresh && inProgress ? Math.min(0, balanceBefore(u, month)) : 0,
     previous: { income: prevIncome, spent: prevSpent, spentSoFar: prevSpent, savingsRate: rateOf(prevIncome, prevSpent), hasData: prev.length > 0 },
     averagePerDay: Math.round(spent / (inProgress ? Number(TODAY.slice(8)) : days.length)),
     expenseCategories: totalsBy(exp), incomeCategories: totalsBy(inc), days, budgets,
@@ -1083,6 +1083,7 @@ function moneyRoute(m, path, q, body, u) {
   let r;
   if (path === "/api/v1/money/meta" && m === "GET") { moneyCatchUp(u); return [200, moneyMetaOf(u)]; }
   if (path === "/api/v1/money/month" && m === "GET") return [200, moneyMonth(u, q.get("month") ?? TODAY.slice(0, 7))];
+  if (path === "/api/v1/money/start-from-zero" && m === "PUT") { mo.fresh = body.on; return [200, moneyMonth(u, TODAY.slice(0, 7))]; }
   if (path === "/api/v1/money/today" && m === "GET") return [200, moneyToday(u)];
   if (path === "/api/v1/money/currency" && m === "PUT") { mo.currency = body.currency ?? null; return [200, moneyMetaOf(u)]; }
   if (path === "/api/v1/money/budgets" && m === "PUT") { if (body.amount == null) mo.budgets.delete(body.category); else mo.budgets.set(body.category, body.amount); return [200, moneyMetaOf(u)]; }
@@ -1162,8 +1163,10 @@ const goalDays = (g) => { let saved = 0; const by = new Map(); for (const m of [
 const goalDto = (g) => ({ id: g.id, name: g.name, icon: g.icon, color: g.color, target: g.target, date: g.date, schedule: g.schedule && { ...g.schedule, label: describeRule(g.schedule.rule) }, startedOn: g.startedOn, reachedOn: goalDays(g).find((d) => d.saved >= g.target)?.date ?? null, finished: g.finished, createdAt: g.createdAt, status: goalStatusOf(g) });
 const goalRank = (g) => (g.status.pace === "reached" ? 2 : g.date ? 0 : 1);
 const openGoals = (u) => { goalCatchUp(u); return moneyOf(u).goals.filter((g) => !g.finished).map(goalDto).sort((a, b) => goalRank(a) - goalRank(b) || (a.date ?? "").localeCompare(b.date ?? "") || a.createdAt.localeCompare(b.createdAt)); };
+/** What carries into a month: the balance before it, or 0 when this month was started from 0. */
+const carriedInto = (u, month) => (moneyOf(u).fresh && month === TODAY.slice(0, 7) ? Math.max(0, balanceBefore(u, month)) : balanceBefore(u, month));
 /** What the months before left over, or below zero what they overspent. */
-function carriedInto(u, month) {
+function balanceBefore(u, month) {
   const mo = moneyOf(u), before = (x) => x.date.slice(0, 7) < month;
   return sumOf(mo.entries.filter((e) => before(e) && e.kind === "Income")) - sumOf(mo.entries.filter((e) => before(e) && e.kind === "Expense")) - sumOf(mo.goals.flatMap((g) => g.moves).filter((m) => before(m) && m.kind !== "Opening"));
 }

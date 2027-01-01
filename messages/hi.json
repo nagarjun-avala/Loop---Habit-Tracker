@@ -2411,5 +2411,10 @@
   "Small things, every day. Welcome to {year}.": "छोटी-छोटी बातें, हर दिन। {year} में आपका स्वागत है।",
   "Press anywhere to skip": "आगे बढ़ने के लिए कहीं भी दबाएँ",
   "Remove this greeting": "यह शुभकामना हटाएँ",
-  "Includes {amount} from earlier months": "पिछले महीनों के {amount} मिलाकर"
+  "Includes {amount} from earlier months": "पिछले महीनों के {amount} मिलाकर",
+  "{amount} below zero from earlier months": "पिछले महीनों से शून्य से {amount} नीचे",
+  "Keep it in this month, or leave it out and start fresh.": "इसे इस महीने में रखें, या छोड़कर नई शुरुआत करें।",
+  "Start from {amount}": "{amount} से शुरू करें",
+  "Started from {amount}": "{amount} से शुरू किया",
+  "{amount} from earlier months is left out": "पिछले महीनों के {amount} नहीं जोड़े गए"
 }
