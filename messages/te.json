@@ -2410,5 +2410,6 @@
   "Happy New Year, {name}": "నూతన సంవత్సర శుభాకాంక్షలు, {name}",
   "Small things, every day. Welcome to {year}.": "ప్రతి రోజూ చిన్న చిన్న పనులు. {year}కు స్వాగతం.",
   "Press anywhere to skip": "దాటవేయడానికి ఎక్కడైనా నొక్కండి",
-  "Remove this greeting": "ఈ శుభాకాంక్షను తీసివేయండి"
+  "Remove this greeting": "ఈ శుభాకాంక్షను తీసివేయండి",
+  "Includes {amount} from earlier months": "గత నెలల {amount} కలిపి"
 }

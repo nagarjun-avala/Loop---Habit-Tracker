@@ -141,13 +141,16 @@ function Change({ pct, good, suffix, none }: { pct: number | null; good: "up" | 
   );
 }
 
-/** Under "Left": what goals took this month, and what that leaves free. */
+/** Under "Left": what earlier months add to it, what goals took this month, and what that leaves free. */
 function LeftAfterGoals({ view }: { view: MonthView }) {
   const { setAside, released, free } = view.goals ?? { setAside: 0, released: 0, free: view.left };
   const money = (n: number) => formatMoney(n, view.currency, { whole: true });
-  if (!setAside && !released) return <>{tr("Income minus spent")}</>;
+  const carried = view.carried ?? 0;
+  const from = carried > 0 && <span className="block">{tr("Includes {amount} from earlier months", { amount: money(carried) })}</span>;
+  if (!setAside && !released) return from || <>{tr("Income minus spent")}</>;
   return (
     <>
+      {from}
       {setAside > 0 && `${tr("{amount} to goals", { amount: money(setAside) })}, `}
       {setAside < 0 && `${tr("{amount} from goals", { amount: money(-setAside) })}, `}
       <span className="font-semibold text-foreground">{tr("{amount} free", { amount: money(free) })}</span>
@@ -169,7 +172,7 @@ function MonthBody({ view, meta, onOpen, onBudgets }: { view: MonthView; meta: M
       <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
         <Kpi label={tr("Income")} tone="income" value={formatMoney(view.income, cur, { whole: true })} change={<Change pct={view.previous.hasData ? percentChange(view.income, view.previous.income) : null} good="up" suffix={vsPrev} none={nonePrev} />} />
         <Kpi label={tr("Spent")} value={formatMoney(view.spent, cur, { whole: true })} change={<Change pct={view.previous.hasData ? percentChange(view.spent, view.previous.spentSoFar) : null} good="down" suffix={inProgress ? tr("vs this point in {month}", { month: prevName }) : vsPrev} none={nonePrev} />} />
-        <Kpi label={tr("Left")} value={formatMoney(view.left, cur, { whole: true })} change={<LeftAfterGoals view={view} />} />
+        <Kpi label={tr("Left")} value={formatMoney(view.left + (view.carried ?? 0), cur, { whole: true })} change={<LeftAfterGoals view={view} />} />
         <Kpi
           label={tr("Savings rate")}
           value={view.savingsRate === null ? "–" : `${view.savingsRate}%`}

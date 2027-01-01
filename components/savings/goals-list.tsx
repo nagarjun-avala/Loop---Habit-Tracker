@@ -78,7 +78,7 @@ function Body({ view, onAdd, onFinish }: { view: GoalsView; onAdd: (g: Goal) => 
   const m = view.month;
   const monthName = formatMonth(view.today.slice(0, 7)).split(" ")[0]!;
   const count = view.goals.length;
-  const freeParts = [tr("{amount} left", { amount: whole(m.left) }), m.setAside > 0 && tr("minus {amount} set aside", { amount: whole(m.setAside) }), m.setAside < 0 && tr("plus {amount} taken out", { amount: whole(-m.setAside) }), m.released > 0 && tr("plus {amount} from finished goals", { amount: whole(m.released) })].filter(Boolean).join(" ");
+  const freeParts = [tr("{amount} left", { amount: whole(m.left + (m.carried ?? 0)) }), m.setAside > 0 && tr("minus {amount} set aside", { amount: whole(m.setAside) }), m.setAside < 0 && tr("plus {amount} taken out", { amount: whole(-m.setAside) }), m.released > 0 && tr("plus {amount} from finished goals", { amount: whole(m.released) })].filter(Boolean).join(" ");
   return (
     <>
       {/* on a phone the last two share a row, unless an amount is too long for half of it */}
