@@ -193,16 +193,20 @@ function MonthBody({ view, meta, onOpen, onBudgets }: { view: MonthView; meta: M
   const index = React.useMemo(() => categoryIndex(meta.categories), [meta.categories]);
   const prevName = formatMonth(shiftMonth(view.month, -1)).split(" ")[0]!;
   const vsPrev = tr("vs {month}", { month: prevName });
-  const nonePrev = tr("Nothing in {month} to compare", { month: prevName });
   const inProgress = view.month === view.today.slice(0, 7);
+  const vsSoFar = inProgress ? tr("vs this point in {month}", { month: prevName }) : vsPrev;
+  // early in a month, nothing logged yet isn't a fall of 100%
+  const soFar = (now: number, before: number) => (view.previous.hasData && (now > 0 || !inProgress) ? percentChange(now, before) : null);
+  const none = (now: number) =>
+    !view.previous.hasData || !inProgress ? tr("Nothing in {month} to compare", { month: prevName }) : now > 0 ? tr("Nothing by this point in {month}", { month: prevName }) : tr("Nothing yet this month");
   const cur = view.currency;
   const nothing = view.entries.length === 0;
 
   return (
     <>
       <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
-        <Kpi label={tr("Income")} tone="income" value={formatMoney(view.income, cur, { whole: true })} change={<Change pct={view.previous.hasData ? percentChange(view.income, view.previous.income) : null} good="up" suffix={vsPrev} none={nonePrev} />} />
-        <Kpi label={tr("Spent")} value={formatMoney(view.spent, cur, { whole: true })} change={<Change pct={view.previous.hasData ? percentChange(view.spent, view.previous.spentSoFar) : null} good="down" suffix={inProgress ? tr("vs this point in {month}", { month: prevName }) : vsPrev} none={nonePrev} />} />
+        <Kpi label={tr("Income")} tone="income" value={formatMoney(view.income, cur, { whole: true })} change={<Change pct={soFar(view.income, view.previous.incomeSoFar ?? view.previous.income)} good="up" suffix={vsSoFar} none={none(view.income)} />} />
+        <Kpi label={tr("Spent")} value={formatMoney(view.spent, cur, { whole: true })} change={<Change pct={soFar(view.spent, view.previous.spentSoFar)} good="down" suffix={vsSoFar} none={none(view.spent)} />} />
         <Kpi label={tr("Left")} value={formatMoney(view.left + (view.carried ?? 0), cur, { whole: true })} change={<LeftAfterGoals view={view} />} />
         <Kpi
           label={tr("Savings rate")}

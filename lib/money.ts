@@ -151,7 +151,8 @@ export interface MonthView {
   /** Income minus spending. */
   left: number;
   savingsRate: number | null;
-  previous: { income: number; spent: number; spentSoFar: number; savingsRate: number | null; hasData: boolean };
+  /** `incomeSoFar` and `spentSoFar`: to the same day of the month, for the month in progress. An older API has no `incomeSoFar`. */
+  previous: { income: number; incomeSoFar?: number; spent: number; spentSoFar: number; savingsRate: number | null; hasData: boolean };
   averagePerDay: number;
   expenseCategories: CategoryTotal[];
   incomeCategories: CategoryTotal[];

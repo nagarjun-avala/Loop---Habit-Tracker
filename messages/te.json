@@ -2416,5 +2416,7 @@
   "Keep it in this month, or leave it out and start fresh.": "దీన్ని ఈ నెలలో ఉంచండి, లేదా వదిలేసి కొత్తగా మొదలుపెట్టండి.",
   "Start from {amount}": "{amount} నుంచి మొదలుపెట్టండి",
   "Started from {amount}": "{amount} నుంచి మొదలైంది",
-  "{amount} from earlier months is left out": "గత నెలల {amount} కలపలేదు"
+  "{amount} from earlier months is left out": "గత నెలల {amount} కలపలేదు",
+  "Nothing by this point in {month}": "{month}లో ఈ సమయానికి ఏమీ లేదు",
+  "Nothing yet this month": "ఈ నెలలో ఇంకా ఏమీ లేదు"
 }

@@ -2416,5 +2416,7 @@
   "Keep it in this month, or leave it out and start fresh.": "इसे इस महीने में रखें, या छोड़कर नई शुरुआत करें।",
   "Start from {amount}": "{amount} से शुरू करें",
   "Started from {amount}": "{amount} से शुरू किया",
-  "{amount} from earlier months is left out": "पिछले महीनों के {amount} नहीं जोड़े गए"
+  "{amount} from earlier months is left out": "पिछले महीनों के {amount} नहीं जोड़े गए",
+  "Nothing by this point in {month}": "{month} में इस समय तक कुछ नहीं था",
+  "Nothing yet this month": "इस महीने अभी कुछ नहीं"
 }
