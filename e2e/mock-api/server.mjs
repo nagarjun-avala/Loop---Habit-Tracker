@@ -1032,6 +1032,7 @@ function moneyMonth(u, month) {
   const prevSpent = sumOf(prev.filter((e) => e.kind === "Expense")), prevIncome = sumOf(prev.filter((e) => e.kind === "Income"));
   return {
     today: TODAY, currency: currencyOfUser(u), month, income, spent, left: income - spent, savingsRate: rateOf(income, spent),
+    carried: carriedInto(u, month),
     previous: { income: prevIncome, spent: prevSpent, spentSoFar: prevSpent, savingsRate: rateOf(prevIncome, prevSpent), hasData: prev.length > 0 },
     averagePerDay: Math.round(spent / (inProgress ? Number(TODAY.slice(8)) : days.length)),
     expenseCategories: totalsBy(exp), incomeCategories: totalsBy(inc), days, budgets,
@@ -1161,11 +1162,19 @@ const goalDays = (g) => { let saved = 0; const by = new Map(); for (const m of [
 const goalDto = (g) => ({ id: g.id, name: g.name, icon: g.icon, color: g.color, target: g.target, date: g.date, schedule: g.schedule && { ...g.schedule, label: describeRule(g.schedule.rule) }, startedOn: g.startedOn, reachedOn: goalDays(g).find((d) => d.saved >= g.target)?.date ?? null, finished: g.finished, createdAt: g.createdAt, status: goalStatusOf(g) });
 const goalRank = (g) => (g.status.pace === "reached" ? 2 : g.date ? 0 : 1);
 const openGoals = (u) => { goalCatchUp(u); return moneyOf(u).goals.filter((g) => !g.finished).map(goalDto).sort((a, b) => goalRank(a) - goalRank(b) || (a.date ?? "").localeCompare(b.date ?? "") || a.createdAt.localeCompare(b.createdAt)); };
+/** What the months before left over; one that ends below zero passes on nothing. */
+function carriedInto(u, month) {
+  const mo = moneyOf(u), net = {};
+  const add = (date, n) => { const k = date.slice(0, 7); if (k < month) net[k] = (net[k] ?? 0) + n; };
+  for (const e of mo.entries) add(e.date, e.kind === "Income" ? e.amount : -e.amount);
+  for (const g of mo.goals) for (const m of g.moves) if (m.kind !== "Opening") add(m.date, -m.amount);
+  return Object.keys(net).sort().reduce((left, k) => Math.max(0, left + net[k]), 0);
+}
 function goalsMonth(u, month, left) {
   goalCatchUp(u);
   const moves = moneyOf(u).goals.flatMap((g) => g.moves).filter((m) => m.date.startsWith(month) && m.kind !== "Opening");
   const setAside = sumOf(moves.filter((m) => m.kind !== "Finish")), released = -sumOf(moves.filter((m) => m.kind === "Finish")) || 0;
-  return { setAside, released, free: left - setAside + released };
+  return { setAside, released, free: carriedInto(u, month) + left - setAside + released };
 }
 function goalsRange(u, from) {
   goalCatchUp(u);
@@ -1189,7 +1198,7 @@ function goalRoute(m, path, body, u) {
     const income = sumOf(entries.filter((e) => e.kind === "Income")), left = income - sumOf(entries.filter((e) => e.kind === "Expense"));
     return [200, {
       today: TODAY, currency: currencyOfUser(u), saved: goals.reduce((a, g) => a + g.status.saved, 0), target: goals.reduce((a, g) => a + g.target, 0),
-      month: { income, left, ...goalsMonth(u, TODAY.slice(0, 7), left), tracked: entries.length > 0 }, goals, finished: mo.goals.filter((g) => g.finished).map(goalDto),
+      month: { income, left, carried: carriedInto(u, TODAY.slice(0, 7)), ...goalsMonth(u, TODAY.slice(0, 7), left), tracked: entries.length > 0 || carriedInto(u, TODAY.slice(0, 7)) > 0 }, goals, finished: mo.goals.filter((g) => g.finished).map(goalDto),
       next: goals.filter((g) => g.schedule?.next).map((g) => ({ goalId: g.id, name: g.name, date: g.schedule.next, amount: Math.min(g.schedule.amount, g.status.toGo), label: g.schedule.label })).sort((a, b) => a.date.localeCompare(b.date)), limits: { maxOpen: 20, max: 100 },
     }];
   }

@@ -36,6 +36,28 @@ test.describe("money", () => {
     await expect(page.getByRole("button", { name: /Lunch with Ravi/ })).toContainText("₹520");
   });
 
+  test("what a month leaves over carries into the next", async ({ signedIn: page }) => {
+    const add = async (button: string, amount: string) => {
+      await page.getByRole("button", { name: button, exact: true }).click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByLabel("Amount").fill(amount);
+      await dialog.getByLabel("Date").fill("2026-10-31");
+      await dialog.getByRole("button", { name: /^Add (expense|income)$/ }).click();
+      await expect(dialog).toHaveCount(0);
+    };
+    await page.goto("/money");
+    await expect(page.getByText("Income minus spent")).toBeVisible();
+    await add("+ Income", "2000");
+    await add("+ Expense", "756");
+    await expect(page.getByText("Includes ₹1,244 from earlier months")).toBeVisible();
+    await expect(page.getByText("₹1,244", { exact: true })).toBeVisible();
+    await expect(page.getByText("Nothing logged this month yet")).toBeVisible();
+
+    await page.getByRole("button", { name: "Previous month" }).click();
+    await expect(page.getByText("October 2026")).toBeVisible();
+    await expect(page.getByText("Income minus spent")).toBeVisible(); // nothing came before it
+  });
+
   test("a month shows categories, subcategories and budgets; Today and Analytics sum it up", async ({ signedIn: page, request }) => {
     await request.post(`${MOCK}/__test/money-seed`);
     await page.goto("/money");

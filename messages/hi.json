@@ -2410,5 +2410,6 @@
   "Happy New Year, {name}": "नया साल मुबारक, {name}",
   "Small things, every day. Welcome to {year}.": "छोटी-छोटी बातें, हर दिन। {year} में आपका स्वागत है।",
   "Press anywhere to skip": "आगे बढ़ने के लिए कहीं भी दबाएँ",
-  "Remove this greeting": "यह शुभकामना हटाएँ"
+  "Remove this greeting": "यह शुभकामना हटाएँ",
+  "Includes {amount} from earlier months": "पिछले महीनों के {amount} मिलाकर"
 }

@@ -84,7 +84,7 @@ export interface GoalsView {
   currency: string;
   saved: number;
   target: number;
-  month: { income: number; left: number; setAside: number; released: number; free: number; tracked: boolean };
+  month: { income: number; left: number; carried?: number; setAside: number; released: number; free: number; tracked: boolean };
   goals: Goal[];
   finished: Goal[];
   next: { goalId: string; name: string; date: string; amount: number; label: string }[];
